@@ -1,0 +1,24 @@
+## S3 deleting state/.<id>.open-decisions-cursor by hand is safe and forces one full re-fold (disposable FM_HOME=/tmp/fm-nmtest.IS8P4h/s3/home)
+status log size: 8226 bytes
+### Drain 1 (bootstrap)
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+task1 [key=api-shape] needs-decision: pick REST or RPC
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+fm-wake-drain exit=0
+cursor present: .task1.open-decisions-cursor
+probe last read bytes: 8226
+### Drain 2 (incremental, 10 new lines)
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+task1 [key=api-shape] needs-decision: pick REST or RPC
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+fm-wake-drain exit=0
+probe last read bytes: 240
+### Delete the cursor by hand: rm state/.task1.open-decisions-cursor
+### Drain 3 (after deletion)
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+task1 [key=api-shape] needs-decision: pick REST or RPC
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+fm-wake-drain exit=0
+cursor recreated: .task1.open-decisions-cursor
+probe last read bytes: 8466 (status log is 8466 bytes -> full re-fold)
+RESULT: rebuilt cursor is byte-identical to the pre-deletion cursor

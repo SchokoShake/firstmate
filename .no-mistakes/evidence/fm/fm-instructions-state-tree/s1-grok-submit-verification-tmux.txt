@@ -1,0 +1,41 @@
+## S1 Submit verification: a pane change after the first Enter is not proof of submission (isolated tmux server at TMUX_TMPDIR=/tmp/fm-nmtest.IS8P4h/tmuxsock, grok-shaped stand-in TUI)
+### Initial composer verdict (fm_tmux_composer_state): empty
+### Part A: type /no-mistakes, press one Enter by hand, observe
+--- pane before Enter #1:
+  grok-like fake TUI (disposable test stand-in)
+    > /no-mistakes   run the no-mistakes gate
+  ╭────────────────────────────────────────╮
+  │ ❯ /no-mistakes                         │
+  ╰──────────────── Composer ──────────────╯
+  Enter:send
+--- pane after Enter #1:
+  grok-like fake TUI (disposable test stand-in)
+  ╭────────────────────────────────────────╮
+  │ ❯ /no-mistakes task-first instructions │
+  ╰──────────────── Composer ──────────────╯
+  Enter:send
+pane content CHANGED after Enter #1 (a delta-based check would call this submitted)
+TUI log so far:
+ENTER: popup closed, placeholder filled, NOT submitted; composer='/no-mistakes task-first instructions'
+composer verdict after Enter #1 (shared classifier): pending
+
+### Part B: the real retry loop (fm_tmux_submit_enter_core) finishes the submit
+fm_tmux_submit_enter_core verdict: empty
+TUI log:
+ENTER: popup closed, placeholder filled, NOT submitted; composer='/no-mistakes task-first instructions'
+ENTER: SUBMITTED '/no-mistakes task-first instructions'
+--- final pane:
+  grok-like fake TUI (disposable test stand-in)
+  > /no-mistakes task-first instructions
+  (turn would start here)
+  ╭────────────────────────────────────────╮
+  │ ❯                                      │
+  ╰──────────────── Composer ──────────────╯
+  Enter:send
+
+### Part C: end-to-end fm_tmux_submit_core (type once + verified Enter retries) on a fresh command
+fm_tmux_submit_core verdict: empty
+TUI log:
+ENTER: popup closed, placeholder filled, NOT submitted; composer='/no-mistakes task-first instructions'
+ENTER: SUBMITTED '/no-mistakes task-first instructions'
+RESULT: placeholder-fill Enters=1, submissions=1 (expected 1 and 1: the second Enter was sent, nothing submitted twice)

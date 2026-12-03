@@ -1,0 +1,16 @@
+## Pointer resolution for prose added by this change (manual check, not a runtime scenario)
+OK   docs/configuration.md contains: ## Trace context propagation
+OK   docs/configuration.md contains: Watcher cadence carriers
+OK   docs/herdr-backend.md contains: Composer and injection safety
+OK   .agents/skills/harness-adapters/SKILL.md contains: **Submit verification:**
+OK   exists: docs/watcher-continuity.md
+OK   exists: docs/turnend-guard.md
+OK   exists: bin/fm-supervise-daemon.sh
+OK   exists: bin/fm-teardown.sh
+OK   exists: bin/fm-inactive-reconcile.sh
+OK   exists: bin/fm-status-note.sh
+OK   exists: tests/fm-backend-herdr.test.sh
+OK   exists: .agents/skills/fmx-respond/SKILL.md
+OK   AGENTS.md contains: only through `bin/fm-status-note.sh`
+Incident narrative remaining in harness-adapters: 0
+AGENTS.md lines: base 588 -> head 537

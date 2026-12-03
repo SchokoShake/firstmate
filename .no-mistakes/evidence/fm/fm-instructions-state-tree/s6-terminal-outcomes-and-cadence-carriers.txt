@@ -1,0 +1,26 @@
+## S6 docs/configuration.md now covers state/terminal-outcomes/ and config/check-cadence.d/ - drive their owning scripts (disposable FM_HOME=/tmp/fm-nmtest.IS8P4h/s6/home)
+### A: bin/fm-inactive-reconcile.sh scan --startup over an aged done crewmate
+actionable: inactive terminal outcome awaiting captain presentation: child=task9 state=done pr=https://example.test/owner/repo/pull/9
+exit=0
+state/terminal-outcomes/ contents:
+drwxrwxr-x 2 paul paul 4096 Dec  3 13:01 .
+drwxrwxr-x 3 paul paul 4096 Dec  3 13:01 ..
+-rw------- 1 paul paul  280 Dec  3 13:01 617262d0a6c05d31383d748a4995f017.pending
+--- /tmp/fm-nmtest.IS8P4h/s6/home/state/terminal-outcomes/617262d0a6c05d31383d748a4995f017.pending:
+schema=fm-terminal-outcome.v1
+fingerprint=617262d0a6c05d31383d748a4995f017
+task_id=task9
+incarnation=s1.42
+state=done
+outcome_key=inactive-outcome-main-task9-done
+origin=direct
+pr=https://example.test/owner/repo/pull/9
+created_epoch=1796299263
+notice_emitted=0
+phase=presentation
+forge calls (must be none): 0
+
+### B: config/check-cadence.d/<name>.env carrier applied by bin/fm-cadence-lib.sh
+carrier files in apply order: /tmp/fm-nmtest.IS8P4h/s6/home/config/x-mode.env /tmp/fm-nmtest.IS8P4h/s6/home/config/check-cadence.d/nmtest.env 
+applied FM_CHECK_INTERVAL=12 FM_STALE_ESCALATE_SECS=900
+RESULT: the check-cadence.d carrier (12s) beat x-mode.env (45s); the stray 'echo' line in the carrier did not execute

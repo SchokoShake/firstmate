@@ -1,0 +1,22 @@
+## S2 registered process-event source requires supervision with no fleet work (disposable FM_HOME=/tmp/fm-nmtest.IS8P4h/s2/home, no state/*.meta)
+### Step 1: empty fleet, no source -> guard
+fm-guard exit=0
+
+### Step 2: register a process-event source via bin/fm-procevent.sh (no task metadata created)
+registered: nm-src (nmtest)
+fm-procevent register exit=0
+state/*.meta count: 0; procevent records: nm-src.source 
+### Step 3: guard with the registered source and no watcher
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 process-event source(s) registered, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+fm-guard exit=0
+
+### Step 4: retire the source -> guard silent again
+retired: nm-src
+fm-procevent retire exit=0
+fm-guard exit=0

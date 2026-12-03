@@ -1,0 +1,53 @@
+## S5 trace-context inheritance (disposable primary=/tmp/fm-nmtest.IS8P4h/s5/primary, seeded disposable secondmate=/tmp/fm-nmtest.IS8P4h/s5/secondmate; HERDR_* unset, tmux isolated)
+primary config/: crew-harness trace-context 
+
+### Step 1: live convergence via bin/fm-config-push.sh
+config-push: /tmp/fm-nmtest.IS8P4h/s5/primary -> live secondmate homes
+secondmate sm1 (/tmp/fm-nmtest.IS8P4h/s5/secondmate):
+  crew-dispatch.json: unchanged
+  crew-harness: pushed
+  backlog-backend: unchanged
+  backend: unchanged
+  herdr-presentation-spaces: unchanged
+  startup-memory-budget: unchanged
+  trace-context: unchanged - session-scoped
+  data/captain-shared.md: unchanged
+CONFIG_REREAD: secondmate sm1: send failed: error: no-mistakes gate agent must not drive the fleet (NO_MISTAKES_GATE set)
+fm-config-push exit=1
+secondmate config/ after live push: crew-harness 
+RESULT: trace-context ABSENT after live push - live convergence left it unchanged
+
+### Step 2: launch convergence - the call bin/fm-spawn.sh makes for KIND=secondmate (FM_INHERITABLE_CONFIG=trace-context propagate_inheritable_config)
+propagate exit=0
+secondmate config/ after launch convergence: crew-harness trace-context 
+RESULT: trace-context PRESENT after launch convergence
+
+### Step 3: primary drops trace-context; live push again
+config-push: /tmp/fm-nmtest.IS8P4h/s5/primary -> live secondmate homes
+secondmate sm1 (/tmp/fm-nmtest.IS8P4h/s5/secondmate):
+  crew-dispatch.json: unchanged
+  crew-harness: unchanged
+  backlog-backend: unchanged
+  backend: unchanged
+  herdr-presentation-spaces: unchanged
+  startup-memory-budget: unchanged
+  trace-context: unchanged - session-scoped
+  data/captain-shared.md: unchanged
+CONFIG_REREAD: secondmate sm1: send failed: error: no-mistakes gate agent must not drive the fleet (NO_MISTAKES_GATE set)
+fm-config-push exit=1
+RESULT: secondmate trace-context still PRESENT - live convergence left the session-scoped item unchanged
+
+### Step 4 (control): primary drops crew-harness; live push mirrors that absence
+config-push: /tmp/fm-nmtest.IS8P4h/s5/primary -> live secondmate homes
+secondmate sm1 (/tmp/fm-nmtest.IS8P4h/s5/secondmate):
+  crew-dispatch.json: unchanged
+  crew-harness: pushed - mirrored primary absence
+  backlog-backend: unchanged
+  backend: unchanged
+  herdr-presentation-spaces: unchanged
+  startup-memory-budget: unchanged
+  trace-context: unchanged - session-scoped
+  data/captain-shared.md: unchanged
+CONFIG_REREAD: secondmate sm1: send failed: error: no-mistakes gate agent must not drive the fleet (NO_MISTAKES_GATE set)
+fm-config-push exit=1
+RESULT: crew-harness absence mirrored - ordinary items do converge live
