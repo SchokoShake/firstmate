@@ -85,7 +85,7 @@ state/               runtime records and signals; gitignored; docs/configuration
 
 A `state/<id>.status` line is a wake event, not current-state truth; `bin/fm-crew-state.sh` owns current-state reconciliation, and firstmate appends its own lines only through `bin/fm-status-note.sh`.
 Never touch watcher, wake-queue, turn-end guard, sub-supervisor, or other internal runtime records by hand, and write a record its owning script writes only through that script.
-The only state safe to delete by hand is `state/.watch-triage.log` and a per-task `state/.<id>.open-decisions-cursor`, which forces one full re-fold.
+Apart from the `state/x-inbox/` drain fmx-respond owns, the only state safe to delete by hand is `state/.watch-triage.log` and a per-task `state/.<id>.open-decisions-cursor`, which forces one full re-fold.
 Treat `data/captain.md` as the domain-local record of captain preferences, optional `data/captain-shared.md` as the main-authoritative shared captain-preference file for secondmate inheritance, and `data/learnings.md` as curated home-local knowledge, regardless of harness memory.
 
 ## 3. Session start (run once at every session start)
@@ -342,7 +342,8 @@ The promoted worker must inventory scratch state, return to a clean default-bran
 Fleet supervision is an always-loaded operational contract; `docs/architecture.md`, `docs/turnend-guard.md`, the emitted session-start block, and script help own mechanisms and harness-specific recipes.
 
 Whenever work is under way, keep exactly one live supervision cycle using the emitted protocol for this primary harness.
-Relay, an enabled logbook board, or a registered process-event source may require that same live cycle with no fleet work.
+Relay or an enabled logbook board may require that same live cycle with no fleet work.
+A registered process-event source always requires it, even with no fleet work.
 Do not substitute another harness's wait shape, use shell `&`, or create a second cycle when a healthy one already exists.
 For every actionable wake, follow the ordinary-wake continuation in the emitted protocol; use its repair action only when the live cycle is missing or failed.
 No turn ends blind while work is under way, including turns described as holding or waiting.
