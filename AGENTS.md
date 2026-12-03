@@ -83,7 +83,7 @@ state/               runtime records and signals; gitignored; docs/configuration
 .no-mistakes/        local validation state and evidence; gitignored
 ```
 
-A `state/<id>.status` line is a wake event, not current-state truth; `bin/fm-crew-state.sh` owns current-state reconciliation, and firstmate appends its own lines only through `bin/fm-status-note.sh`.
+A `state/<id>.status` line is a wake event, not current-state truth; `bin/fm-crew-state.sh` owns current-state reconciliation.
 Never touch watcher, wake-queue, turn-end guard, sub-supervisor, or other internal runtime records by hand, and write a record its owning script writes only through that script.
 Apart from the `state/x-inbox/` drain fmx-respond owns, the only state safe to delete by hand is `state/.watch-triage.log` and a per-task `state/.<id>.open-decisions-cursor`, which forces one full re-fold.
 Treat `data/captain.md` as the domain-local record of captain preferences, optional `data/captain-shared.md` as the main-authoritative shared captain-preference file for secondmate inheritance, and `data/learnings.md` as curated home-local knowledge, regardless of harness memory.
