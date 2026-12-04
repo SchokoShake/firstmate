@@ -127,6 +127,22 @@ test_retire_missing_sidecar_is_idempotent() {
   pass "retire treats only an absent sidecar as already retired"
 }
 
+test_stale_lock_cleared_and_event_lands() {
+  local state gen out err
+  state=$(new_state_dir stale-lock)
+  gen=$("$EV" arm "$state" t1) || fail "arm failed"
+  mkdir "$state/t1.busy-state.lock"
+  touch -t 202001010000 "$state/t1.busy-state.lock"
+  err="$TMP_ROOT/stale-lock/apply.err"
+  "$EV" apply "$state" t1 idle --gen "$gen" --source claude-hook --event Stop 2>"$err" \
+    || fail "apply did not recover a stale lock: $(cat "$err")"
+  [ ! -s "$err" ] || fail "stale-lock recovery wrote diagnostics: $(cat "$err")"
+  [ ! -e "$state/t1.busy-state.lock" ] || fail "stale lock directory was left behind"
+  out=$(fm_busy_classify tmux w1 claude t1 "$state")
+  [ "$out" = "idle claude-hook" ] || fail "event after stale-lock recovery should classify 'idle claude-hook', got '$out'"
+  pass "a stale writer lock left by a dead holder is cleared and the event still lands"
+}
+
 # --- stale event rejection ----------------------------------------------------
 
 test_stale_gen_event_rejected() {
@@ -414,6 +430,7 @@ test_apply_current_gen_reset
 test_apply_unarmed_refused
 test_retire_serializes_and_rejects_stale_gen
 test_retire_missing_sidecar_is_idempotent
+test_stale_lock_cleared_and_event_lands
 test_stale_gen_event_rejected
 test_stale_gen_record_unknown
 test_missing_record_unknown_not_idle
