@@ -21,7 +21,8 @@ fm_lock_log() {
 }
 
 # Portable mtime in epoch seconds. Kept self-contained so this leaf lib drags in
-# no wake-queue machinery when a caller only needs the staleness proof.
+# no wake-queue machinery when a caller only needs the staleness proof or this
+# mtime read (fm-busy-event.sh's writer lock sources the lib for it alone).
 fm_lock_path_mtime() {
   if [ "$(uname)" = Darwin ]; then
     stat -f %m "$1" 2>/dev/null
