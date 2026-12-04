@@ -1,0 +1,19 @@
+### POST-FIX (target 83080a3): unreadable / non-numeric mtime falls back to 'fresh'
+== stat fault: fail (lock really from yesterday; mtime read through PATH shim)
+   apply rc=1 stderr=error: busy-state lock timeout for t1
+   lock still present: yes
+   classify: busy fm-spawn
+== stat fault: garbage (lock really from yesterday; mtime read through PATH shim)
+   apply rc=1 stderr=error: busy-state lock timeout for t1
+   lock still present: yes
+   classify: busy fm-spawn
+
+### PRE-FIX (base fb70a42), same faults
+== stat fault: fail (lock really from yesterday; mtime read through PATH shim)
+   apply rc=1 stderr=error: busy-state lock timeout for t1
+   lock still present: yes
+   classify: busy fm-spawn
+== stat fault: garbage (lock really from yesterday; mtime read through PATH shim)
+   apply rc=1 stderr=$SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+   lock still present: yes
+   classify: busy fm-spawn

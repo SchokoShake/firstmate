@@ -1,0 +1,27 @@
+### POST-FIX (target 83080a3) on Linux/GNU stat: stale-threshold boundary
+== case fresh-default: lock age ~0s (live holder), FM_BUSY_LOCK_STALE_SECS=default
+   apply rc=1 stderr=error: busy-state lock timeout for t1
+   lock still present: yes
+   record changed: no -> busy fm-spawn
+== case tenmin-under-threshold: lock age 10 min, FM_BUSY_LOCK_STALE_SECS=3600
+   apply rc=1 stderr=error: busy-state lock timeout for t1
+   lock still present: yes
+   record changed: no -> busy fm-spawn
+== case tenmin-over-threshold: lock age 10 min, FM_BUSY_LOCK_STALE_SECS=60
+   apply rc=0 stderr=<empty>
+   lock still present: no
+   record changed: yes -> idle claude-hook
+
+### PRE-FIX (base fb70a42), same cases for comparison
+== case fresh-default: lock age ~0s (live holder), FM_BUSY_LOCK_STALE_SECS=default
+   apply rc=1 stderr=$SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+   lock still present: yes
+   record changed: no -> busy fm-spawn
+== case tenmin-under-threshold: lock age 10 min, FM_BUSY_LOCK_STALE_SECS=3600
+   apply rc=1 stderr=$SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+   lock still present: yes
+   record changed: no -> busy fm-spawn
+== case tenmin-over-threshold: lock age 10 min, FM_BUSY_LOCK_STALE_SECS=60
+   apply rc=1 stderr=$SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+   lock still present: yes
+   record changed: no -> busy fm-spawn

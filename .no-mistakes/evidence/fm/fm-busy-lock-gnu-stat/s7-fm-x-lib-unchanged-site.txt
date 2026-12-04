@@ -1,0 +1,4 @@
+### Unchanged site bin/fm-x-lib.sh:421 (fmx_context_registry_mtime) on Linux/GNU stat 
+expected mtime (stat -c %Y): 1796108400  = 1796108400 for 2026-12-01 08:00:00
+fmx_context_registry_mtime rc=0 stdout=[1796108400] lines=1
+fmx_context_registry_recorded_at (no recorded_at in JSON -> mtime fallback) rc=0 stdout=[1796108400]

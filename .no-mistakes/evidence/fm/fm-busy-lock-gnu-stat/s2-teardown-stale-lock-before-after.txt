@@ -1,0 +1,24 @@
+### PRE-FIX (base fb70a42): fm-teardown.sh with a stale busy-state lock
+before: busy-gen=present busy-state=present lock=present (mtime 2026-12-03 09:00:00.000000000 +0100)
+$ FM_HOME=<fixture> fm-teardown.sh new-r1 --force
+teardown rc=1
+--- teardown output (last 15 lines) ---
+$SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+---
+'unbound variable' in output: 1
+after: busy-gen=present busy-state=present lock=present meta=present
+endpoint closed (kill-window logged): 1
+slot returned (treehouse return logged): 1
+
+### POST-FIX (target 83080a3): same fixture
+before: busy-gen=present busy-state=present lock=present (mtime 2026-12-03 09:00:00.000000000 +0100)
+$ FM_HOME=<fixture> fm-teardown.sh new-r1 --force
+teardown rc=0
+--- teardown output (last 15 lines) ---
+teardown new-r1 complete (window firstmate:fm-new-r1, worktree /tmp/fm-teardown-retire-record.4hbEEm/stale-busy-lock/pool/1/repo)
+Backlog: new-r1 just finished. Run tasks-axi done new-r1 --report data/new-r1/report.md, then run bin/fm-ready.sh for dependency-cleared candidates - it is firstmate's own dispatchable set and withholds lapsed captain holds, which are still unanswered questions - check date gates, and dispatch only work whose blockers are gone and date is due.
+---
+'unbound variable' in output: 0
+after: busy-gen=absent busy-state=absent lock=absent meta=absent
+endpoint closed (kill-window logged): 1
+slot returned (treehouse return logged): 1

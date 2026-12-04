@@ -1,0 +1,17 @@
+### POST-FIX with uname=Darwin and a BSD-semantics stat shim (NOT a real macOS host)
+$ fm-busy-event.sh arm $STATE t1
+arm rc=0 gen=g1796383218.486182.6067
+stat: illegal option -- c
+usage: stat [-FLnq] [-f format | -l | -r | -s | -x] [-t timefmt] [file ...]
+stale lock created, mtime:   (now: 2026-12-04 12:20:18)
+$ fm-busy-event.sh apply $STATE t1 idle --gen $GEN --source claude-hook --event Stop
+apply rc=0  elapsed=2.01s
+apply stderr: <empty>
+lock dir present after apply: no
+record: v1 gen=g1796383218.486182.6067 seq=2 state=idle source=claude-hook event=Stop ts=1796383220
+classify: idle claude-hook
+stat invocations seen by the BSD shim:
+   stat -c %y $SCRATCH/w-s5-fix/state/t1.busy-state.lock
+   stat -f %m $SCRATCH/w-s5-fix/state/t1.busy-state.lock
+
+note: the "illegal option -- c" lines come from the validation driver's own diagnostic `stat -c %y` echo under the BSD shim, not from fm-busy-event.sh; the product issued only `stat -f %m` (see shim log).

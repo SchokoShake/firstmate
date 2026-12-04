@@ -1,0 +1,21 @@
+### PRE-FIX (base fb70a42) — stale lock on Linux/GNU stat
+$ fm-busy-event.sh arm $STATE t1
+arm rc=0 gen=g1796383123.348857.10214
+stale lock created, mtime: 2026-12-03 09:00:00.000000000 +0100  (now: 2026-12-04 12:18:43)
+$ fm-busy-event.sh apply $STATE t1 idle --gen $GEN --source claude-hook --event Stop
+apply rc=1  elapsed=2.01s
+apply stderr: /tmp/fm-busy-lock-val.jmW2IY/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+lock dir present after apply: yes
+record: v1 gen=g1796383123.348857.10214 seq=1 state=busy source=fm-spawn event=launch-brief ts=1796383123
+classify: busy fm-spawn
+
+### POST-FIX (target 83080a3) — same stale lock
+$ fm-busy-event.sh arm $STATE t1
+arm rc=0 gen=g1796383125.349516.29007
+stale lock created, mtime: 2026-12-03 09:00:00.000000000 +0100  (now: 2026-12-04 12:18:45)
+$ fm-busy-event.sh apply $STATE t1 idle --gen $GEN --source claude-hook --event Stop
+apply rc=0  elapsed=2.02s
+apply stderr: <empty>
+lock dir present after apply: no
+record: v1 gen=g1796383125.349516.29007 seq=2 state=idle source=claude-hook event=Stop ts=1796383127
+classify: idle claude-hook

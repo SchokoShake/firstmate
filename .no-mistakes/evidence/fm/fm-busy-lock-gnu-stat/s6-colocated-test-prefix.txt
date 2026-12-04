@@ -1,0 +1,9 @@
+### PRE-FIX: new tests/fm-busy-state.test.sh run against base fb70a42 bin/ (scratch copy)
+ok - arm mints a gen sidecar and seeds busy fm-spawn at seq=1
+ok - apply advances seq under the armed gen and attributes the writing source
+ok - firstmate-owned interrupt and recovery events bind to the current gen
+ok - apply is refused for a task whose busy contract was never armed
+ok - retire waits for the writer lock and cannot remove a new incarnation
+ok - retire treats only an absent sidecar as already retired
+not ok - apply did not recover a stale lock: $SCRATCH/base/bin/fm-busy-event.sh: line 107: File: unbound variable
+exit=1
