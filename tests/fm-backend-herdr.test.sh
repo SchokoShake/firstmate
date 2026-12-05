@@ -1266,6 +1266,48 @@ test_projection_journal_v2_binds_and_advances_exact_endpoint() {
   pass "herdr presentation journal: version 2 binds exact home/endpoint/parent identities and advances atomically"
 }
 
+# The captain's own firstmate commonly runs in a workspace they named
+# themselves, such as helm. The binding anchors that parent by its exact id, so
+# its name must not leave the projection on its unbound version 1 record; the
+# owning home's own legacy children still extend the child block, and a foreign
+# workspace between parent and child, or a missing parent, still refuses.
+projection_binding_verdict() {  # <dir> <workspace-list-json> -> match|refuse
+  local dir=$1 resp="$1/responses" fb
+  rm -f "$resp"/*.out "$resp/.count"
+  printf '%s\n' "$2" > "$resp/1.out"
+  printf '%s\n' '{"result":{"tabs":[{"tab_id":"w9:t2","label":"fm-t1"}]}}' > "$resp/2.out"
+  printf '%s\n' '{"result":{"panes":[{"pane_id":"w9:p2","tab_id":"w9:t2"}]}}' > "$resp/3.out"
+  fb=$(make_herdr_fakebin "$dir")
+  if PATH="$fb:$PATH" FM_HERDR_LOG="$dir/log" FM_HERDR_RESPONSES="$resp" bash -c '
+      . "$0/bin/backends/herdr.sh"
+      fm_backend_herdr_projection_live_binding_matches fmtest AbCdEfGhIjKlMnOpQrStUv \
+        w9 w9:t2 w9:p2 w4 firstmate "└ t1 · p:AbCdEfGhIjKlMnOpQrStUv" fm-t1
+    ' "$ROOT"; then
+    printf 'match'
+  else
+    printf 'refuse'
+  fi
+}
+
+test_projection_binding_anchors_the_parent_by_id_not_its_label() {
+  local dir child sibling legacy
+  dir="$TMP_ROOT/projection-binding-parent-id"; mkdir -p "$dir/responses"; : > "$dir/log"
+  child='{"workspace_id":"w9","label":"└ t1 · p:AbCdEfGhIjKlMnOpQrStUv"}'
+  sibling='{"workspace_id":"w7","label":"└ t0 · p:ZyXwVuTsRqPoNmLkJiHgFe"}'
+  legacy='{"workspace_id":"w8","label":"firstmate/old · p:QwErTyUiOpAsDfGhJkLzXc"}'
+  [ "$(projection_binding_verdict "$dir" "{\"result\":{\"workspaces\":[{\"workspace_id\":\"w4\",\"label\":\"helm\"},$sibling,$child,{\"workspace_id\":\"w5\",\"label\":\"firstmate_zeigmal\"}]}}")" = match ] \
+    || fail "a parent workspace the captain named helm kept the projection from its exact restart binding"
+  [ "$(projection_binding_verdict "$dir" "{\"result\":{\"workspaces\":[{\"workspace_id\":\"w4\",\"label\":\"firstmate\"},$sibling,$child]}}")" = match ] \
+    || fail "a parent workspace carrying the home label no longer binds"
+  [ "$(projection_binding_verdict "$dir" "{\"result\":{\"workspaces\":[{\"workspace_id\":\"w4\",\"label\":\"helm\"},$legacy,$child]}}")" = match ] \
+    || fail "the owning home's legacy child no longer extends the block under a helm parent"
+  [ "$(projection_binding_verdict "$dir" "{\"result\":{\"workspaces\":[{\"workspace_id\":\"w4\",\"label\":\"helm\"},{\"workspace_id\":\"w6\",\"label\":\"notes\"},$child]}}")" = refuse ] \
+    || fail "a foreign workspace between the parent and its child must break the binding"
+  [ "$(projection_binding_verdict "$dir" "{\"result\":{\"workspaces\":[{\"workspace_id\":\"w3\",\"label\":\"firstmate\"},$child]}}")" = refuse ] \
+    || fail "a parent id missing from the session must refuse, even beside a home-labelled workspace"
+  pass "herdr presentation binding: the exact parent is anchored by its id whatever the captain named it"
+}
+
 test_projection_create_uses_exact_response_ids_and_leaves_one_task_pane() {
   local dir state log resp fb out token journal
   dir="$TMP_ROOT/projection-create"; state="$dir/state"; mkdir -p "$dir/responses" "$state"
@@ -4513,6 +4555,7 @@ test_release_floor_verdict_survives_losing_either_signal
 test_presentation_preference_reports_three_distinct_states
 test_projection_journal_is_atomic_and_uses_128_bit_token
 test_projection_journal_v2_binds_and_advances_exact_endpoint
+test_projection_binding_anchors_the_parent_by_id_not_its_label
 test_projection_create_uses_exact_response_ids_and_leaves_one_task_pane
 test_projection_create_never_closes_a_concurrent_same_label_tab
 test_projection_focus_snapshot_requires_exact_workspace_and_tab

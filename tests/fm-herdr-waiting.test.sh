@@ -96,7 +96,11 @@ case "${1:-} ${2:-}" in
     jq -c --arg s "$session" '{sessions: [{name: $s, running: true, socket_path: .socket}]}' "$STATE"
     ;;
   "api schema")
-    if exists '.move_capable == true' x; then
+    # Opt-in: .order_capable also offers workspace.move, which the stand-in
+    # mover below answers, so a return can be ordered after its parent.
+    if exists '.move_capable == true and .order_capable == true' x; then
+      printf '%s\n' '{"schemas":{"request":{"oneOf":[{"properties":{"method":{"const":"pane.move"}}},{"properties":{"method":{"const":"workspace.move"}}}],"$defs":{"PaneMoveParams":{"required":["pane_id","destination"]},"PaneMoveDestination":{"oneOf":[{"properties":{"type":{"const":"new_tab"}}},{"properties":{"type":{"const":"new_workspace"}}},{"properties":{"type":{"const":"tab"}}}]},"WorkspaceMoveParams":{"required":["workspace_id","insert_index"],"properties":{"insert_index":{"type":"integer"}}}}}}}'
+    elif exists '.move_capable == true' x; then
       printf '%s\n' '{"schemas":{"request":{"oneOf":[{"properties":{"method":{"const":"pane.move"}}}],"$defs":{"PaneMoveParams":{"required":["pane_id","destination"]},"PaneMoveDestination":{"oneOf":[{"properties":{"type":{"const":"new_tab"}}},{"properties":{"type":{"const":"new_workspace"}}},{"properties":{"type":{"const":"tab"}}}]}}}}}'
     else
       printf '%s\n' '{"schemas":{"request":{"oneOf":[{"properties":{"method":{"const":"pane.get"}}}],"$defs":{}}}}'
@@ -246,6 +250,24 @@ SH
   chmod +x "$1"
 }
 
+# write_fake_mover: a stand-in for bin/backends/herdr-workspace-move.py that
+# moves one workspace to an index of the fake's list and answers with the
+# resulting order, as the real mover reports it.
+write_fake_mover() {  # <path>
+  cat > "$1" <<'SH'
+#!/usr/bin/env bash
+set -u
+STATE=${FM_FAKE_HERDR_STATE:?}
+printf 'workspace move %s %s\n' "$2" "$3" >> "${FM_FAKE_HERDR_LOG:?}"
+jq --arg w "$2" --argjson i "$3" '
+  ([.workspaces[] | select(.workspace_id == $w)][0]) as $moved
+  | .workspaces |= (map(select(.workspace_id != $w)) | .[:$i] + [$moved] + .[$i:])' "$STATE" > "$STATE.tmp.$$" \
+  && mv -f "$STATE.tmp.$$" "$STATE" || exit 1
+jq -c '{result: {type: "workspace_list", workspaces: [.workspaces[] | {workspace_id, label}]}}' "$STATE"
+SH
+  chmod +x "$1"
+}
+
 # --- case fixtures -----------------------------------------------------------
 
 # new_case <name>: an empty firstmate home and a fake Herdr session holding
@@ -262,6 +284,7 @@ new_case() {  # <name> -> echoes the case dir
     panes: [{pane_id: "w1:p1", tab_id: "w1:t1", workspace_id: "w1", terminal_id: "term-captain", agent_status: ""}]
   }' > "$dir/herdr.json"
   write_fake_herdr "$dir/fakebin/herdr"
+  write_fake_mover "$dir/fakebin/herdr-workspace-mover"
   # A recorded PR is re-read from the forge when its merge watch is armed;
   # answer locally so no case reaches a real forge.
   cat > "$dir/fakebin/gh" <<'SH'
@@ -290,6 +313,7 @@ case_env() {  # <case> <command...>: run with the case's fake tools and home
     FM_FAKE_HERDR_SESSION="$SESSION" FM_FAKE_HERDR_SENDS="$dir/sends.log" \
     FM_HERDR_WAITING_SCAN_SECS=0 FM_HERDR_WAITING_QUIET_SECS="${QUIET_SECS:-60}" \
     FM_SEND_SETTLE=0 FM_BACKEND_HERDR_SUBMIT_MIN_SLEEP=0 \
+    FM_BACKEND_HERDR_WORKSPACE_MOVER="$dir/fakebin/herdr-workspace-mover" \
     "$@"
 }
 
@@ -335,11 +359,13 @@ backdate() {  # <path>...: make fixture files look long untouched
   touch -t 202001010000 "$@"
 }
 
-# add_worker <case> <task-id> <pr-number>: one projected crewmate, alone in its
-# own presentation workspace after the captain's, idle at its PR's merge with
-# an armed merge watch, exactly as spawn and the PR-ready path leave it.
-add_worker() {  # <case> <task-id> <pr-number>
-  local dir=$1 id=$2 pr=$3 state="$1/home/state" n ws tab pane label home_real gen
+# add_worker <case> <task-id> <pr-number> [<journal-version>]: one projected
+# crewmate, alone in its own presentation workspace after the captain's, idle
+# at its PR's merge with an armed merge watch, exactly as spawn and the
+# PR-ready path leave it. Journal version 1 is the token-only record every
+# spawn left when it could not publish its exact binding.
+add_worker() {  # <case> <task-id> <pr-number> [<journal-version>]
+  local dir=$1 id=$2 pr=$3 version=${4:-2} state="$1/home/state" n ws tab pane label home_real gen
   n=$(herdr_state "$dir" '.next')
   ws="w$n"
   tab="$ws:t$((n + 1))"
@@ -351,10 +377,12 @@ add_worker() {  # <case> <task-id> <pr-number>
     fm_backend_herdr_projection_journal_create "$state" "$id" >/dev/null || exit 1
     token=$(fm_backend_herdr_projection_journal_token "$state/$id.herdr-presentation" "$id") || exit 1
     label=$(fm_backend_herdr_projection_workspace_label "$id" "$token")
-    fm_backend_herdr_projection_journal_bind "$state/$id.herdr-presentation" "$id" "$home_real" \
-      "$SESSION" "$ws" "$tab" "$pane" w1 firstmate "$label" "fm-$id" || exit 1
+    if [ "$version" = 2 ]; then
+      fm_backend_herdr_projection_journal_bind "$state/$id.herdr-presentation" "$id" "$home_real" \
+        "$SESSION" "$ws" "$tab" "$pane" w1 firstmate "$label" "fm-$id" || exit 1
+    fi
     printf '%s' "$label"
-  ) || fail "fixture: could not bind the presentation journal for $id"
+  ) || fail "fixture: could not write the presentation journal for $id"
   herdr_set "$dir" '.workspaces += [{workspace_id: $ws, label: $label, active_tab_id: $tab}]
     | .tabs += [{tab_id: $tab, label: ("fm-" + $id), workspace_id: $ws}]
     | .panes += [{pane_id: $pane, tab_id: $tab, workspace_id: $ws, terminal_id: ("term-" + $id), agent_status: "idle"}]
@@ -501,11 +529,12 @@ test_reconcile_is_idempotent() {
 
 # keep_visible <name> <expected-reason> <setup-command...>: one worker that
 # would park, changed by the setup command, stays exactly where it is.
+# WORKER_JOURNAL_VERSION=1 starts it from a version 1 presentation journal.
 keep_visible() {  # <name> <expected-reason> <setup...>
   local name=$1 reason=$2 dir before out status
   shift 2
   dir=$(new_case "keep-$name")
-  add_worker "$dir" t1 7
+  add_worker "$dir" t1 7 "${WORKER_JOURNAL_VERSION:-2}"
   "$@" "$dir"
   before=$(cat "$dir/home/state/t1.meta")
   out=$(waiting "$dir" reconcile 2>"$dir/reconcile.err")
@@ -558,6 +587,55 @@ setup_recent_activity() { touch "$1/home/state/t1.status"; }
 setup_steered() { case_env "$1" "$SEND" t1 --key Enter >/dev/null 2>&1; }
 setup_no_pr_watch() { rm -f "$1/home/state/t1.check.sh"; }
 setup_flat_worker() { rm -f "$1/home/state/t1.herdr-presentation"; }
+setup_unreadable_record() { printf 'pane_id=duplicate\n' >> "$1/home/state/t1.herdr-presentation"; }
+setup_record_names_another_pane() {
+  (
+    # shellcheck source=/dev/null
+    . "$ROOT/bin/backends/herdr.sh"
+    fm_backend_herdr_projection_journal_replace_endpoint "$1/home/state/t1.herdr-presentation" t1 \
+      "$(meta_value "$1" t1 herdr_tab_id)" "$(meta_value "$1" t1 herdr_pane_id)" w99:t1 w99:p1
+  ) || fail "fixture: could not point the presentation record at another pane"
+}
+setup_record_names_another_session() {
+  sed -i.bak 's/^session=.*/session=another-session/' "$1/home/state/t1.herdr-presentation"
+  rm -f "$1/home/state/t1.herdr-presentation.bak"
+}
+setup_record_names_another_home() {
+  sed -i.bak 's#^home=.*#home=/nonexistent/another-home#' "$1/home/state/t1.herdr-presentation"
+  rm -f "$1/home/state/t1.herdr-presentation.bak"
+}
+# The worker's tab and pane sit in the captain's own workspace, where its
+# metadata records them, as a spawn that fell back to a plain tab leaves it.
+# keep=1 keeps its titled presentation workspace, holding some other tab.
+move_worker_into_captain_workspace() {  # <case> [keep]
+  local ws
+  ws=$(meta_value "$1" t1 herdr_workspace_id)
+  herdr_set "$1" '.tabs |= map(if .workspace_id == $ws then .workspace_id = "w1" else . end)
+    | .panes |= map(if .workspace_id == $ws then .workspace_id = "w1" else . end)
+    | if $keep == "1" then
+        .tabs += [{tab_id: ($ws + ":t98"), label: "1", workspace_id: $ws}]
+        | .panes += [{pane_id: ($ws + ":p98"), tab_id: ($ws + ":t98"), workspace_id: $ws, terminal_id: "term-other", agent_status: ""}]
+        | .workspaces |= map(if .workspace_id == $ws then .active_tab_id = ($ws + ":t98") else . end)
+      else
+        .workspaces |= map(select(.workspace_id != $ws))
+      end' --arg ws "$ws" --arg keep "${2:-0}"
+  sed -i.bak 's/^herdr_workspace_id=.*/herdr_workspace_id=w1/' "$1/home/state/t1.meta"
+  rm -f "$1/home/state/t1.meta.bak"
+  backdate "$1/home/state/t1.meta"
+}
+setup_old_flat_worker() { move_worker_into_captain_workspace "$1"; }
+setup_old_worker_beside_its_title() { move_worker_into_captain_workspace "$1" 1; }
+setup_old_worker_retitled() {
+  herdr_set "$1" '.workspaces |= map(if .workspace_id == $ws then .label = ("notes · p:" + (.label | split(" · p:")[1])) else . end)' \
+    --arg ws "$(meta_value "$1" t1 herdr_workspace_id)"
+}
+setup_old_worker_title_copied() {
+  herdr_set "$1" '([.workspaces[] | select(.workspace_id == $ws) | .label][0]) as $title
+    | .workspaces += [{workspace_id: "w90", label: $title, active_tab_id: "w90:t1"}]
+    | .tabs += [{tab_id: "w90:t1", label: "1", workspace_id: "w90"}]
+    | .panes += [{pane_id: "w90:p1", tab_id: "w90:t1", workspace_id: "w90", terminal_id: "term-copy", agent_status: ""}]' \
+    --arg ws "$(meta_value "$1" t1 herdr_workspace_id)"
+}
 setup_still_working() {
   printf 'working: addressing review feedback\n' >> "$1/home/state/t1.status"
   backdate "$1/home/state/t1.status"
@@ -580,9 +658,94 @@ test_keeps_workers_that_must_stay_visible() {
   keep_visible recent-activity "it was active" setup_recent_activity
   keep_visible steered "it was active" setup_steered
   keep_visible no-pr-watch "it has no armed PR merge watch" setup_no_pr_watch
-  keep_visible flat-worker "it is not alone in its own presentation workspace" setup_flat_worker
   keep_visible still-working "its crew state is working" setup_still_working
   pass "busy, owner-waiting, blocked, mid-work, watched, shared, unmovable, and opted-out workers all stay visible"
+}
+
+# A worker that cannot be shown to sit alone in its own presentation workspace
+# stays visible, and status names what was actually observed.
+test_keeps_workers_outside_their_own_presentation_workspace() {
+  keep_visible no-record "it has no presentation record" setup_flat_worker
+  keep_visible unreadable-record "its presentation record is unreadable" setup_unreadable_record
+  keep_visible record-other-pane "its presentation record does not name where it runs" setup_record_names_another_pane
+  keep_visible record-other-session "its presentation record names another Herdr session" setup_record_names_another_session
+  keep_visible record-other-home "its presentation record names another home" setup_record_names_another_home
+  WORKER_JOURNAL_VERSION=1 keep_visible old-flat "no workspace carries its presentation title" setup_old_flat_worker
+  WORKER_JOURNAL_VERSION=1 keep_visible old-beside-title "it runs outside the workspace carrying its presentation title" \
+    setup_old_worker_beside_its_title
+  WORKER_JOURNAL_VERSION=1 keep_visible old-retitled "its workspace title does not match its presentation record" \
+    setup_old_worker_retitled
+  WORKER_JOURNAL_VERSION=1 keep_visible old-title-copied "more than one workspace carries its presentation title" \
+    setup_old_worker_title_copied
+  WORKER_JOURNAL_VERSION=1 keep_visible old-shared "its workspace holds more than its own tab" setup_shared_workspace
+  WORKER_JOURNAL_VERSION=1 keep_visible old-owner-question "it has an open decision (needs-decision)" setup_owner_question
+  pass "a worker not provably alone in its own presentation workspace stays visible, and status names what it observed"
+}
+
+# Every spawn whose launcher sat in a workspace the captain named themselves
+# left only a version 1 journal. Such a worker parks once Herdr itself shows
+# it alone in the one workspace its token titles, returns under that title,
+# is ordered after the workspace a fresh spawn from the same launcher would
+# use, and its journal is never rewritten.
+test_an_old_format_worker_parks_and_returns_beside_a_captain_named_workspace() {
+  local dir out journal_before ws token
+  dir=$(new_case old-format)
+  herdr_set "$dir" '.workspaces[0].label = "helm" | .order_capable = true'
+  add_worker "$dir" t1 7 1
+  add_worker "$dir" t2 8 1
+  journal_before=$(cat "$dir/home/state/t1.herdr-presentation")
+  [ "$(sed -n 's/^version=//p' "$dir/home/state/t1.herdr-presentation")" = 1 ] \
+    || fail "fixture: the old-format worker does not start from a version 1 journal"
+  out=$(waiting "$dir" status)
+  assert_contains "$out" "t1: visible - ready to park on the next pass" \
+    "an old-format worker alone in its own presentation workspace was not eligible to park"
+  out=$(park "$dir")
+  assert_contains "$out" "parked t1 (PR 7 merge)" "the old-format worker did not park"
+  assert_contains "$out" "parked t2 (PR 8 merge)" "the second old-format worker did not park"
+  assert_parked "$dir" t1 7
+  assert_parked "$dir" t2 8
+
+  trigger_new_work "$dir"
+  out=$(case_env "$dir" env HERDR_PANE_ID=w1:p1 HERDR_SOCKET_PATH="$dir/herdr.sock" HERDR_SESSION="$SESSION" \
+    "$WAITING" reconcile 2>"$dir/return.err") || fail "the return pass failed: $(cat "$dir/return.err")"
+  assert_contains "$out" "returned t1 (it wrote a new status (working))" "the old-format worker did not come back"
+  assert_visible "$dir" t1
+  ws=$(meta_value "$dir" t1 herdr_workspace_id)
+  token=$(sed -n 's/^projection_id=//p' "$dir/home/state/t1.herdr-presentation")
+  [ "$(herdr_state "$dir" '.workspaces[] | select(.workspace_id == $w) | .label' --arg w "$ws")" = "└ t1 · p:$token" ] \
+    || fail "the old-format worker did not come back under the title its token gives it"
+  assert_no_grep 'unreadable\|could not be rebound\|could not be resolved' "$dir/return.err" \
+    "the old-format return warned falsely: $(cat "$dir/return.err")"
+  [ "$(cat "$dir/home/state/t1.herdr-presentation")" = "$journal_before" ] \
+    || fail "the old-format worker's journal was rewritten"
+  [ "$(herdr_state "$dir" '.workspaces[0].label')" = helm ] || fail "the captain's own workspace was renamed"
+  if command -v python3 >/dev/null 2>&1; then
+    [ "$(herdr_state "$dir" '[.workspaces[].workspace_id] | index($w)' --arg w "$ws")" = 1 ] \
+      || fail "the old-format worker was not ordered right after the launcher's helm workspace: $(herdr_state "$dir" '[.workspaces[].label]')"
+  else
+    printf 'note: python3 is absent, so ordering is unavailable and its position is not checked\n'
+  fi
+  assert_captain_focus_kept "$dir"
+
+  # The returned worker is still provably its own, so once it is waiting on
+  # its PR again and quiet, it parks again.
+  printf 'done: PR https://github.com/o/r/pull/7 checks green\n' >> "$dir/home/state/t1.status"
+  backdate "$dir/home/state/t1.status" "$dir/home/state/t1.meta"
+  out=$(park "$dir")
+  assert_contains "$out" "parked t1 (PR 7 merge)" "the returned old-format worker did not park again"
+
+  # Without a launcher pane, and with no workspace carrying the home's label,
+  # there is no exact parent: the worker still comes back, at the end.
+  printf 'working: rebasing onto main\n' >> "$dir/home/state/t2.status"
+  out=$(waiting "$dir" reconcile 2>"$dir/return2.err") || fail "the second return pass failed: $(cat "$dir/return2.err")"
+  assert_contains "$out" "returned t2 (it wrote a new status (working))" "the second old-format worker did not come back"
+  assert_visible "$dir" t2
+  assert_grep "t2: its home workspace could not be resolved exactly; it comes back at the end of the sidebar" "$dir/return2.err" \
+    "a return with no exact parent did not say where the worker came back"
+  [ "$(herdr_state "$dir" '.workspaces[-1].workspace_id')" = "$(meta_value "$dir" t2 herdr_workspace_id)" ] \
+    || fail "a return with no exact parent was moved"
+  assert_scoped "$dir"
+  pass "an old-format worker parks, comes back under its own title after the launcher's helm workspace, and keeps its journal"
 }
 
 test_unrecognized_switch_warns_once_per_pass() {
@@ -924,6 +1087,8 @@ test_usage_and_knobs_are_checked() {
 test_parks_idle_pr_waits_in_one_shared_waiting_workspace
 test_reconcile_is_idempotent
 test_keeps_workers_that_must_stay_visible
+test_keeps_workers_outside_their_own_presentation_workspace
+test_an_old_format_worker_parks_and_returns_beside_a_captain_named_workspace
 test_unrecognized_switch_warns_once_per_pass
 test_never_parks_a_secondmate
 test_parked_workers_come_back_when_active_again

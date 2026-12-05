@@ -41,8 +41,11 @@
 #   - config/herdr-waiting-space is on (the default) and Herdr supports pane.move;
 #   - it is a crewmate or scout this home records on Herdr, never a secondmate
 #     or a remote route;
-#   - it sits alone in its own presentation workspace, which its version 2
-#     presentation journal binds exactly;
+#   - it sits alone in its own presentation workspace: its version 2
+#     presentation journal binds that endpoint exactly, or, for an old version
+#     1 journal, which records only its token, Herdr shows the recorded
+#     workspace as the one workspace carrying exactly the title that token
+#     gives it;
 #   - its recorded PR has an armed, valid merge watch (bin/fm-pr-lib.sh);
 #   - nothing touched its status log, turn-end marker, or metadata, and
 #     firstmate did not act on it, for FM_HERDR_WAITING_QUIET_SECS (default
@@ -59,13 +62,16 @@
 # its PR watch ends without a merge, Herdr reads its agent as working,
 # blocked, or gone, the busy contract reads busy, or the switch is off. It
 # returns to a recreated workspace with its own label, ordered after its parent
-# like a fresh projection. A return whose tab is the captain's active tab
+# like a fresh projection: the parent a version 2 journal records, or for a
+# version 1 journal the one a fresh spawn from this process would use
+# (fm_backend_herdr_projection_parent_workspace); with no exact parent it stays
+# last, where Herdr appends it. A return whose tab is the captain's active tab
 # waits until the captain looks away.
 #
 # Every move holds the task's metadata lock and then the named session's
 # presentation lock, captures focus first and restores it after, and keeps the
 # pane's process, screen, and scrollback. A verified move rebinds the task's
-# endpoint (bin/fm-backend.sh), its presentation journal on return
+# endpoint (bin/fm-backend.sh), a version 2 presentation journal on return
 # (bin/backends/herdr.sh), the watcher's per-window markers
 # (bin/fm-wake-lib.sh), and its push-transition marker to the new pane id. A
 # refused move changes nothing. A move whose outcome is ambiguous, or whose
@@ -255,15 +261,44 @@ hw_reason() {
   esac
 }
 
-hw_journal_binds_endpoint() {
-  hw_home_real || return 1
-  fm_backend_herdr_projection_journal_snapshot "$HW_JOURNAL" "$HW_ID" || return 1
-  [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ] \
-    && [ "$FM_BACKEND_HERDR_JOURNAL_HOME" = "$HOME_REAL" ] \
-    && [ "$FM_BACKEND_HERDR_JOURNAL_SESSION" = "$HW_SESSION" ] \
-    && [ "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID" = "$HW_WS" ] \
-    && [ "$FM_BACKEND_HERDR_JOURNAL_TAB_ID" = "$HW_TAB" ] \
-    && [ "$FM_BACKEND_HERDR_JOURNAL_PANE_ID" = "$HW_PANE" ]
+# hw_presentation_blocker: why this worker is not known to sit in its own
+# presentation workspace, or nothing. A version 2 journal must bind the
+# recorded endpoint exactly. An old version 1 journal records only its
+# 128-bit token, so Herdr itself must show the recorded workspace as the one
+# workspace titled exactly as that token titles it; with the full check below
+# that the workspace holds only this worker's tab and pane, that is the same
+# ownership a version 2 binding records. Every reason names only what was
+# observed, never a guessed cause.
+hw_presentation_blocker() {
+  local token shape
+  if [ ! -e "$HW_JOURNAL" ] && [ ! -L "$HW_JOURNAL" ]; then
+    printf 'it has no presentation record'
+    return 0
+  fi
+  fm_backend_herdr_projection_journal_snapshot "$HW_JOURNAL" "$HW_ID" \
+    || { printf 'its presentation record is unreadable'; return 0; }
+  token=$FM_BACKEND_HERDR_JOURNAL_PROJECTION_ID
+  if [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ]; then
+    if ! hw_home_real || [ "$FM_BACKEND_HERDR_JOURNAL_HOME" != "$HOME_REAL" ]; then
+      printf 'its presentation record names another home'
+    elif [ "$FM_BACKEND_HERDR_JOURNAL_SESSION" != "$HW_SESSION" ]; then
+      printf 'its presentation record names another Herdr session'
+    elif [ "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID:$FM_BACKEND_HERDR_JOURNAL_TAB_ID:$FM_BACKEND_HERDR_JOURNAL_PANE_ID" \
+         != "$HW_WS:$HW_TAB:$HW_PANE" ]; then
+      printf 'its presentation record does not name where it runs'
+    fi
+    return 0
+  fi
+  shape=$(fm_backend_herdr_projection_title_shape "$HW_SESSION" "$token" "$HW_WS" \
+    "$(fm_backend_herdr_projection_workspace_label "$HW_ID" "$token")") || shape=
+  case "$shape" in
+    own) ;;
+    missing) printf 'no workspace carries its presentation title' ;;
+    elsewhere) printf 'it runs outside the workspace carrying its presentation title' ;;
+    retitled) printf 'its workspace title does not match its presentation record' ;;
+    duplicate) printf 'more than one workspace carries its presentation title' ;;
+    *) printf 'Herdr could not be read to find its presentation workspace' ;;
+  esac
 }
 
 # hw_status_blocker: why the status log keeps this worker visible, or nothing.
@@ -299,11 +334,14 @@ hw_crew_state() {
 
 # hw_park_blocker <cheap|full>: print the first reason this visible worker
 # must stay visible, or nothing when it may park. "cheap" rereads only the
-# durable records, for the recheck under the locks.
+# durable records, plus the one Herdr read an old version 1 presentation
+# record needs in place of the binding it lacks, for the recheck under the
+# locks.
 hw_park_blocker() {  # <cheap|full>
   local depth=$1 now latest blocker focus busy crew
   hw_switch_on || { printf 'the waiting space is switched off'; return 0; }
-  hw_journal_binds_endpoint || { printf 'it is not alone in its own presentation workspace'; return 0; }
+  blocker=$(hw_presentation_blocker)
+  [ -z "$blocker" ] || { printf '%s' "$blocker"; return 0; }
   fm_pr_poll_artifacts_valid "$STATE" "$HW_ID" "$SCRIPT_DIR/fm-pr-poll.sh" \
     || { printf 'it has no armed PR merge watch'; return 0; }
   hw_reason >/dev/null || { printf 'its PR record is unreadable'; return 0; }
@@ -423,9 +461,12 @@ hw_follow() {  # <new-workspace> <new-tab> <new-pane>
   HW_WINDOW=$new_window
 }
 
+# hw_rebind_journal: point a version 2 journal at the returned pane. An old
+# version 1 journal records only its token, whose title the return recreates,
+# so there is nothing to follow.
 hw_rebind_journal() {  # <new-workspace> <new-tab> <new-pane>
   fm_backend_herdr_projection_journal_snapshot "$HW_JOURNAL" "$HW_ID" || return 1
-  [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ] || return 1
+  [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ] || return 0
   [ "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID:$FM_BACKEND_HERDR_JOURNAL_TAB_ID:$FM_BACKEND_HERDR_JOURNAL_PANE_ID" != "$1:$2:$3" ] \
     || return 0
   fm_backend_herdr_projection_journal_rebind "$HW_JOURNAL" "$HW_ID" \
@@ -589,13 +630,22 @@ hw_return() {  # <why>
     return 1
   }
   [ "${focus#*$'\t'}" != "$HW_TAB" ] || return 3
-  if fm_backend_herdr_projection_journal_snapshot "$HW_JOURNAL" "$HW_ID" \
-     && [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ]; then
+  if fm_backend_herdr_projection_journal_snapshot "$HW_JOURNAL" "$HW_ID"; then
     journal_ok=1
-    label=$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_LABEL
-    tab_label=$FM_BACKEND_HERDR_JOURNAL_TASK_LABEL
-    parent_label=$FM_BACKEND_HERDR_JOURNAL_PARENT_LABEL
-    parent_ws=$FM_BACKEND_HERDR_JOURNAL_PARENT_WORKSPACE_ID
+    label=$(fm_backend_herdr_projection_workspace_label "$HW_ID" "$FM_BACKEND_HERDR_JOURNAL_PROJECTION_ID")
+    tab_label="fm-$HW_ID"
+    if [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ]; then
+      parent_label=$FM_BACKEND_HERDR_JOURNAL_PARENT_LABEL
+      parent_ws=$FM_BACKEND_HERDR_JOURNAL_PARENT_WORKSPACE_ID
+    else
+      # An old version 1 journal records no parent, so the worker is ordered
+      # the way a fresh spawn from this process would be, and stays where
+      # Herdr appends it when that parent cannot be resolved exactly.
+      parent_label=$(fm_backend_herdr_workspace_label)
+      parent_ws=$(fm_backend_herdr_projection_parent_workspace "$HW_SESSION" "$parent_label" 2>/dev/null) || parent_ws=
+      [ -n "$parent_ws" ] \
+        || hw_warn "$HW_ID: its home workspace could not be resolved exactly; it comes back at the end of the sidebar"
+    fi
   else
     label="fm-$HW_ID"
     tab_label="fm-$HW_ID"
@@ -615,7 +665,7 @@ hw_return() {  # <why>
     return 1
   fi
   new_ws=$FM_BACKEND_HERDR_MOVED_WORKSPACE_ID
-  if [ "$journal_ok" = 1 ]; then
+  if [ "$journal_ok" = 1 ] && [ -n "$parent_ws" ]; then
     fm_backend_herdr_projection_order_best_effort "$HW_SESSION" "$new_ws" "$parent_label" "$parent_ws"
   fi
   hw_follow "$new_ws" "$FM_BACKEND_HERDR_MOVED_TAB_ID" "$FM_BACKEND_HERDR_MOVED_PANE_ID" || {
