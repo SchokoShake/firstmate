@@ -6,7 +6,9 @@
 # same process, terminal, and screen survive both moves, the task's endpoint
 # follows the pane each time, the captain's focus never moves, and the waiting
 # workspace closes with its last tab. Teardown of a parked worker closes its
-# tab in place and leaves no empty waiting workspace.
+# tab in place and leaves no empty waiting workspace. A worker holding only a
+# version 1 presentation journal, beside a workspace the captain named helm,
+# makes the same round trip and returns ordered right after helm.
 # Every Herdr operation goes through bin/fm-herdr-lab.sh on one named
 # non-default lab session, and lab teardown verifies the default session is
 # untouched. The portable regression is tests/fm-herdr-waiting.test.sh.
@@ -30,10 +32,7 @@ fm_git_identity fmtest fmtest@example.invalid
 FAKEBIN="$TMP_ROOT/fakebin"
 HOME_DIR="$TMP_ROOT/home"
 STATE="$HOME_DIR/state"
-WT="$TMP_ROOT/wt"
 AGENT_DIR="$TMP_ROOT/agent"
-ID=t1
-PR=7
 WAITING_LABEL='⏸ waiting'
 mkdir -p "$FAKEBIN" "$STATE" "$HOME_DIR/config" "$HOME_DIR/data" "$AGENT_DIR"
 
@@ -149,63 +148,77 @@ workspace_present() {
   lab workspace list | jq -e --arg w "$1" 'any(.result.workspaces[]; .workspace_id == $w)' >/dev/null
 }
 
+# start_worker <id> <pr> <journal-version> [<parent-ws> <parent-label>]: one
+# projected worker, as spawn leaves it: alone in its own presentation
+# workspace, idle at its PR's merge with an armed merge watch. Version 2 binds
+# it beneath <parent-ws>; version 1 is the token-only journal every spawn left
+# when it could not publish its exact binding. Sets ID, PR, WT, LABEL, WS,
+# TAB, PANE, TERMINAL, and SCREEN for the assertions that follow.
+start_worker() {  # <id> <pr> <journal-version> [<parent-ws> <parent-label>]
+  local version=$3 parent_ws=${4:-} parent_label=${5:-} token worker gen attempt
+  ID=$1
+  PR=$2
+  WT="$TMP_ROOT/wt-$ID"
+  fm_git_worktree "$TMP_ROOT/project-$ID" "$WT" "fm/$ID"
+  token=$(
+    # Not followed: the adapter read from a fixture subshell would make
+    # ShellCheck treat every later use of STATE as modified in a subshell.
+    # shellcheck source=/dev/null
+    . "$ROOT/bin/backends/herdr.sh"
+    fm_backend_herdr_projection_journal_create "$STATE" "$ID" >/dev/null || exit 1
+    fm_backend_herdr_projection_journal_token "$STATE/$ID.herdr-presentation" "$ID"
+  ) || fail "could not create the presentation journal for $ID"
+  LABEL="└ $ID · p:$token"
+  worker=$(lab workspace create --cwd "$WT" --label "$LABEL" --no-focus) || fail "could not create the workspace for $ID"
+  WS=$(printf '%s' "$worker" | jq -r '.result.workspace.workspace_id')
+  TAB=$(printf '%s' "$worker" | jq -r '.result.tab.tab_id')
+  PANE=$(printf '%s' "$worker" | jq -r '.result.root_pane.pane_id')
+  if [ "$version" = 2 ]; then
+    (
+      # Not followed from a fixture subshell, as above.
+      # shellcheck source=/dev/null
+      . "$ROOT/bin/backends/herdr.sh"
+      fm_backend_herdr_projection_journal_bind "$STATE/$ID.herdr-presentation" "$ID" "$HOME_REAL" \
+        "$HERDR_LAB_SESSION" "$WS" "$TAB" "$PANE" "$parent_ws" "$parent_label" "$LABEL" "fm-$ID"
+    ) || fail "could not bind the presentation journal for $ID"
+  fi
+  lab pane run "$PANE" "$AGENT_DIR/claude" >/dev/null || fail "could not start the stand-in agent for $ID"
+  attempt=0
+  while [ "$attempt" -lt 60 ]; do
+    [ "$(lab agent get "$PANE" 2>/dev/null | jq -r '.result.agent.agent_status // empty')" = idle ] && break
+    sleep 0.5
+    attempt=$((attempt + 1))
+  done
+  [ "$attempt" -lt 60 ] || fail "Herdr never read the stand-in agent for $ID as idle"
+  TERMINAL=$(lab pane get "$PANE" | jq -r '.result.pane.terminal_id')
+  [ -n "$TERMINAL" ] && [ "$TERMINAL" != null ] || fail "the pane of $ID has no terminal id"
+  SCREEN=$(screen_of "$PANE")
+  case "$SCREEN" in *'fake claude ready'*) ;; *) fail "the stand-in agent for $ID did not draw its screen" ;; esac
+  {
+    printf '%s\n' "window=$HERDR_LAB_SESSION:$PANE" "endpoint_task_id=$ID" "worktree=$WT" \
+      "project=$TMP_ROOT/project-$ID" "backend=herdr" "harness=claude" "kind=ship" "mode=no-mistakes" \
+      "herdr_session=$HERDR_LAB_SESSION" "herdr_workspace_id=$WS" "herdr_tab_id=$TAB" "herdr_pane_id=$PANE"
+  } > "$STATE/$ID.meta"
+  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$STATE" "$ID") || fail "could not arm the busy record for $ID"
+  printf 'busy_gen=%s\n' "$gen" >> "$STATE/$ID.meta"
+  "$ROOT/bin/fm-busy-event.sh" apply "$STATE" "$ID" idle --gen "$gen" --source claude-hook --event stop \
+    || fail "could not record $ID as idle"
+  printf 'done: PR https://github.com/o/r/pull/%s checks green\n' "$PR" > "$STATE/$ID.status"
+  production "$ROOT/bin/fm-pr-check.sh" "$ID" "https://github.com/o/r/pull/$PR" > "$TMP_ROOT/pr-check-$ID.out" 2>&1 \
+    || fail "could not arm the PR merge watch for $ID: $(cat "$TMP_ROOT/pr-check-$ID.out")"
+  touch -t 202001010000 "$STATE/$ID.meta" "$STATE/$ID.status"
+}
+
 # The captain's own workspace has focus and is the worker's presentation parent.
 ANCHOR=$(lab workspace create --cwd "$TMP_ROOT" --label firstmate --focus) || fail 'could not create the captain workspace'
 ANCHOR_WS=$(printf '%s' "$ANCHOR" | jq -r '.result.workspace.workspace_id')
 ANCHOR_TAB=$(printf '%s' "$ANCHOR" | jq -r '.result.tab.tab_id')
 FOCUS_BEFORE="$ANCHOR_WS $ANCHOR_TAB"
 [ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the captain workspace does not hold focus'
-
-# One projected worker, as spawn leaves it: alone in its own presentation
-# workspace, bound by a version 2 presentation journal.
-fm_git_worktree "$TMP_ROOT/project" "$WT" "fm/$ID"
 HOME_REAL=$(cd "$HOME_DIR" && pwd -P)
-TOKEN=$(
-  # Not followed: the adapter read from a fixture subshell would make ShellCheck
-  # treat every later use of STATE as modified in a subshell.
-  # shellcheck source=/dev/null
-  . "$ROOT/bin/backends/herdr.sh"
-  fm_backend_herdr_projection_journal_create "$STATE" "$ID" >/dev/null || exit 1
-  fm_backend_herdr_projection_journal_token "$STATE/$ID.herdr-presentation" "$ID"
-) || fail 'could not create the presentation journal'
-LABEL="└ $ID · p:$TOKEN"
-WORKER=$(lab workspace create --cwd "$WT" --label "$LABEL" --no-focus) || fail 'could not create the worker workspace'
-WS=$(printf '%s' "$WORKER" | jq -r '.result.workspace.workspace_id')
-TAB=$(printf '%s' "$WORKER" | jq -r '.result.tab.tab_id')
-PANE=$(printf '%s' "$WORKER" | jq -r '.result.root_pane.pane_id')
-(
-  # Not followed from a fixture subshell, as above.
-  # shellcheck source=/dev/null
-  . "$ROOT/bin/backends/herdr.sh"
-  fm_backend_herdr_projection_journal_bind "$STATE/$ID.herdr-presentation" "$ID" "$HOME_REAL" \
-    "$HERDR_LAB_SESSION" "$WS" "$TAB" "$PANE" "$ANCHOR_WS" firstmate "$LABEL" "fm-$ID"
-) || fail 'could not bind the presentation journal'
-lab pane run "$PANE" "$AGENT_DIR/claude" >/dev/null || fail 'could not start the stand-in agent'
-attempt=0
-while [ "$attempt" -lt 60 ]; do
-  [ "$(lab agent get "$PANE" 2>/dev/null | jq -r '.result.agent.agent_status // empty')" = idle ] && break
-  sleep 0.5
-  attempt=$((attempt + 1))
-done
-[ "$attempt" -lt 60 ] || fail 'Herdr never read the stand-in agent as idle'
-TERMINAL=$(lab pane get "$PANE" | jq -r '.result.pane.terminal_id')
-[ -n "$TERMINAL" ] && [ "$TERMINAL" != null ] || fail 'the worker pane has no terminal id'
-SCREEN=$(screen_of "$PANE")
-case "$SCREEN" in *'fake claude ready'*) ;; *) fail 'the stand-in agent did not draw its screen' ;; esac
 
-{
-  printf '%s\n' "window=$HERDR_LAB_SESSION:$PANE" "endpoint_task_id=$ID" "worktree=$WT" \
-    "project=$TMP_ROOT/project" "backend=herdr" "harness=claude" "kind=ship" "mode=no-mistakes" \
-    "herdr_session=$HERDR_LAB_SESSION" "herdr_workspace_id=$WS" "herdr_tab_id=$TAB" "herdr_pane_id=$PANE"
-} > "$STATE/$ID.meta"
-GEN=$("$ROOT/bin/fm-busy-event.sh" arm "$STATE" "$ID") || fail 'could not arm the busy record'
-printf 'busy_gen=%s\n' "$GEN" >> "$STATE/$ID.meta"
-"$ROOT/bin/fm-busy-event.sh" apply "$STATE" "$ID" idle --gen "$GEN" --source claude-hook --event stop \
-  || fail 'could not record the worker as idle'
-printf 'done: PR https://github.com/o/r/pull/%s checks green\n' "$PR" > "$STATE/$ID.status"
-production "$ROOT/bin/fm-pr-check.sh" "$ID" "https://github.com/o/r/pull/$PR" > "$TMP_ROOT/pr-check.out" 2>&1 \
-  || fail "could not arm the PR merge watch: $(cat "$TMP_ROOT/pr-check.out")"
-touch -t 202001010000 "$STATE/$ID.meta" "$STATE/$ID.status"
+# One projected worker, bound by a version 2 presentation journal.
+start_worker t1 7 2 "$ANCHOR_WS" firstmate
 pass 'real named lab holds one idle projected worker waiting on its PR merge'
 
 # Park.
@@ -313,3 +326,100 @@ for record in meta herdr-presentation herdr-waiting herdr-waiting-hold; do
   [ ! -e "$STATE/$ID.$record" ] || fail "teardown left the parked worker's $record record"
 done
 pass 'teardown of a parked worker closes its waiting tab in place, removes the emptied waiting workspace, and retires its records'
+
+# An old-format worker beside a workspace the captain named themselves. Every
+# spawn launched from such a workspace left only a version 1 journal, so Herdr
+# itself must show the worker alone in the one workspace its token titles. It
+# parks, comes back under that title ordered right after the launcher's own
+# workspace, as a fresh spawn from that launcher would be, and its journal is
+# never rewritten. Ordering moves the new workspace through the real mover,
+# which talks to a session socket directly, so a wrapper lets it reach only
+# this lab's socket.
+LAB_SOCKET=$(lab session list --json 2>/dev/null \
+  | jq -r --arg s "$HERDR_LAB_SESSION" '.sessions[]? | select(.name == $s) | .socket_path' 2>/dev/null)
+[ -n "$LAB_SOCKET" ] || fail "could not read the lab session's socket path"
+# shellcheck disable=SC2016 # the positional argument expands in the child shell
+LAB_SOCKET=$(bash -c '. "$1/bin/backends/herdr.sh"; fm_backend_herdr_canonical_socket_path "$2"' _ "$ROOT" "$LAB_SOCKET") \
+  || fail "the lab session's socket path is unusable"
+MOVE_LOG="$TMP_ROOT/workspace-moves.log"
+: > "$MOVE_LOG"
+REAL_MOVER="$ROOT/bin/backends/herdr-workspace-move.py"
+export LAB_SOCKET MOVE_LOG REAL_MOVER
+cat > "$FAKEBIN/herdr-workspace-mover" <<'SH'
+#!/usr/bin/env bash
+set -u
+[ "${1:-}" = "$LAB_SOCKET" ] || { printf 'refused: the mover was aimed at %s, not the lab socket\n' "${1:-}" >&2; exit 9; }
+printf '%s\t%s\n' "${2:-}" "${3:-}" >> "$MOVE_LOG"
+exec "$REAL_MOVER" "$@"
+SH
+chmod +x "$FAKEBIN/herdr-workspace-mover"
+export FM_BACKEND_HERDR_WORKSPACE_MOVER="$FAKEBIN/herdr-workspace-mover"
+
+HELM=$(lab workspace create --cwd "$TMP_ROOT" --label helm --focus) || fail 'could not create the helm workspace'
+HELM_WS=$(printf '%s' "$HELM" | jq -r '.result.workspace.workspace_id')
+HELM_TAB=$(printf '%s' "$HELM" | jq -r '.result.tab.tab_id')
+HELM_PANE=$(printf '%s' "$HELM" | jq -r '.result.root_pane.pane_id')
+FOCUS_BEFORE="$HELM_WS $HELM_TAB"
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the helm workspace does not hold focus'
+start_worker t2 8 1
+JOURNAL_BEFORE=$(cat "$STATE/$ID.herdr-presentation")
+[ "$(sed -n 's/^version=//p' "$STATE/$ID.herdr-presentation")" = 1 ] || fail 'the old-format worker does not start from a version 1 journal'
+lab workspace create --cwd "$TMP_ROOT" --label notes --no-focus >/dev/null || fail 'could not create the notes workspace'
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" status 2>&1) || fail "status failed: $OUT"
+case "$OUT" in *"$ID: visible - ready to park on the next pass"*) ;; *) fail "the old-format worker was not eligible to park: $OUT" ;; esac
+
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>"$TMP_ROOT/old-park.err") \
+  || fail "the old-format placement pass failed: $(cat "$TMP_ROOT/old-park.err")"
+case "$OUT" in *"parked $ID (PR $PR merge)"*) ;; *) fail "the old-format worker was not parked: $OUT $(cat "$TMP_ROOT/old-park.err")" ;; esac
+P_WS=$(meta_value herdr_workspace_id)
+P_PANE=$(meta_value herdr_pane_id)
+[ "$(label_of_workspace "$P_WS")" = "$WAITING_LABEL" ] || fail 'the old-format worker is not in the waiting workspace'
+[ "$(lab pane get "$P_PANE" | jq -r '.result.pane.terminal_id')" = "$TERMINAL" ] || fail 'the parked old-format endpoint is not the same terminal'
+workspace_present "$WS" && fail "the old-format worker's own workspace outlived its last tab"
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'parking the old-format worker moved the captain focus'
+pass 'old format: a worker with only a version 1 journal, alone under its token title beside helm, parks'
+
+OUT=$(production env HERDR_ENV=1 HERDR_PANE_ID="$HELM_PANE" HERDR_SESSION="$HERDR_LAB_SESSION" HERDR_SOCKET_PATH="$LAB_SOCKET" \
+  "$ROOT/bin/fm-herdr-waiting.sh" return "$ID" 2>&1) || fail "the old-format return failed: $OUT"
+R_WS=$(meta_value herdr_workspace_id)
+R_TAB=$(meta_value herdr_tab_id)
+R_PANE=$(meta_value herdr_pane_id)
+[ "$(lab pane get "$R_PANE" | jq -r '.result.pane | "\(.workspace_id) \(.tab_id) \(.terminal_id)"')" = "$R_WS $R_TAB $TERMINAL" ] \
+  || fail 'the returned old-format endpoint is not the same terminal'
+[ "$(label_of_workspace "$R_WS")" = "$LABEL" ] || fail 'the old-format worker did not come back under its token title'
+[ "$(label_of_tab "$R_WS" "$R_TAB")" = "fm-$ID" ] || fail 'the returned old-format tab lost its usual label'
+[ "$(lab tab list --workspace "$R_WS" | jq '.result.tabs | length')" = 1 ] || fail 'the returned old-format workspace is not the worker alone'
+workspace_present "$P_WS" && fail 'the waiting workspace outlived the returned old-format worker'
+[ ! -e "$STATE/$ID.herdr-waiting" ] || fail 'the returned old-format worker kept its waiting record'
+[ "$(screen_of "$R_PANE")" = "$SCREEN" ] || fail 'the screen changed across the old-format round trip'
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the old-format return moved the captain focus'
+[ "$(label_of_workspace "$HELM_WS")" = helm ] || fail 'the captain-named helm workspace was renamed'
+[ "$(cat "$STATE/$ID.herdr-presentation")" = "$JOURNAL_BEFORE" ] || fail "the old-format worker's journal was rewritten"
+case "$OUT" in *unreadable*|*'could not be rebound'*|*'could not be resolved'*) fail "the old-format return warned falsely: $OUT" ;; esac
+if command -v python3 >/dev/null 2>&1; then
+  lab workspace list | jq -e --arg helm "$HELM_WS" --arg ws "$R_WS" '
+    [.result.workspaces[].workspace_id] | (index($helm) // -1) as $h | (index($ws) // -1) as $w
+    | $h >= 0 and $w == $h + 1' >/dev/null \
+    || fail "the old-format worker was not ordered right after helm: $(lab workspace list | jq -c '[.result.workspaces[].label]')"
+  [ -s "$MOVE_LOG" ] || fail 'the old-format return never ordered its workspace'
+else
+  printf 'note: python3 is absent, so ordering is unavailable and its position is not checked\n'
+fi
+pass 'old format: it comes back as the same terminal under its token title, right after the launcher helm workspace, journal untouched'
+
+# Teardown of a parked old-format worker retires its journal like any other.
+touch -t 202001010000 "$STATE/$ID.meta" "$STATE/$ID.herdr-waiting-hold"
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "the old-format re-park pass failed: $OUT"
+case "$OUT" in *"parked $ID (PR $PR merge)"*) ;; *) fail "the returned old-format worker did not park again: $OUT" ;; esac
+T_PANE=$(meta_value herdr_pane_id)
+T_WS=$(meta_value herdr_workspace_id)
+touch "$STATE/.last-watcher-beat"
+production "$ROOT/bin/fm-teardown.sh" "$ID" --force > "$TMP_ROOT/old-teardown.out" 2>&1 \
+  || fail "teardown of a parked old-format worker failed: $(cat "$TMP_ROOT/old-teardown.out")"
+lab pane get "$T_PANE" >/dev/null 2>&1 && fail 'teardown left the parked old-format pane running'
+workspace_present "$T_WS" && fail 'teardown left an empty waiting workspace behind the old-format worker'
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'teardown of the old-format worker moved the captain focus'
+for record in meta herdr-presentation herdr-waiting herdr-waiting-hold; do
+  [ ! -e "$STATE/$ID.$record" ] || fail "teardown left the parked old-format worker's $record record"
+done
+pass 'old format: a parked worker parks again once quiet, and its teardown retires every record'

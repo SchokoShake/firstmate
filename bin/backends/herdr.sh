@@ -567,6 +567,11 @@ fm_backend_herdr_projection_home_identity() {  # <home>
   (cd "$home" 2>/dev/null && pwd -P)
 }
 
+# fm_backend_herdr_projection_journal_write_v2: atomically write one version 2
+# binding. parent_workspace_id is the exact owning parent the projection was
+# placed and bound under (fm_backend_herdr_projection_parent_workspace), and
+# parent_label is the owning home's label (firstmate or 2ndmate-<id>), never
+# that parent workspace's own label, which the captain may have chosen.
 fm_backend_herdr_projection_journal_write_v2() {  # <journal> <task-id> <token> <home> <session> <workspace> <tab> <pane> <parent-workspace> <parent-label> <workspace-label> <task-label>
   local journal=$1 id=$2 token=$3 home=$4 session=$5 workspace=$6 tab=$7 pane=$8
   local parent_workspace=$9 parent_label=${10} workspace_label=${11} task_label=${12} state tmp
@@ -2233,9 +2238,36 @@ fm_backend_herdr_projection_parent_workspace_exact() {  # <session> <parent-labe
   ' 2>/dev/null
 }
 
+# fm_backend_herdr_projection_parent_workspace: the exact owning parent a fresh
+# projection launched from this process is placed and bound under. That is the
+# launcher's own workspace, read live from its Herdr pane identity, or, for a
+# launcher with no Herdr ancestry at all, the one workspace carrying
+# <home-label>. Prints the workspace id and returns 0. Returns 2 when there is
+# no such parent or the home label is ambiguous, and 1 when a launcher identity
+# is claimed but cannot be resolved exactly; a caller placing a new worker
+# refuses on 1 rather than guessing.
+fm_backend_herdr_projection_parent_workspace() {  # <session> <home-label>
+  local session=$1 home_label=$2 status=0 workspace
+  fm_backend_herdr_launcher_identity "$session" || status=$?
+  case "$status" in
+    0) printf '%s' "$FM_BACKEND_HERDR_LAUNCHER_WORKSPACE_ID" ;;
+    2)
+      workspace=$(fm_backend_herdr_projection_parent_workspace_exact "$session" "$home_label" 2>/dev/null) || workspace=
+      [ -n "$workspace" ] || return 2
+      printf '%s' "$workspace"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
 # fm_backend_herdr_projection_live_binding_matches: verify one exact projected
 # workspace, its single task tab/pane, its unique token label, and its current
 # position inside the exact parent workspace's contiguous child block.
+# The parent is anchored by its exact id alone. <parent-label> is the owning
+# home's label (firstmate or 2ndmate-<id>), which only lets that home's own
+# legacy children extend the block; the parent workspace's own label is never
+# compared, because the launcher's workspace is often one the captain named
+# themselves, such as helm, and a label grants no identity anyway.
 # This read-only predicate grants no mutation authority by itself.
 fm_backend_herdr_projection_live_binding_matches() {  # <session> <token> <workspace> <tab> <pane> <parent-workspace> <parent-label> <workspace-label> <task-label>
   local session=$1 token=$2 workspace=$3 tab=$4 pane=$5 parent_workspace=$6
@@ -2260,7 +2292,6 @@ fm_backend_herdr_projection_live_binding_matches() {  # <session> <token> <works
       | select(([$spaces[]? | select(.workspace_id == $workspace and .label == $workspace_label)] | length) == 1)
       | select(([$spaces[]? | select((.label | type) == "string" and (.label | endswith(" · p:" + $token)))] | length) == 1)
       | select(([$spaces[]? | select((.label | type) == "string" and (.label | endswith(" · p:" + $token)) and .workspace_id == $workspace)] | length) == 1)
-      | select(([$spaces[]? | select(.workspace_id == $parent_workspace and .label == $parent_label)] | length) == 1)
       | ([range(0; $spaces | length) | select($spaces[.].workspace_id == $parent_workspace)]) as $parents
       | ([range(0; $spaces | length) | select($spaces[.].workspace_id == $workspace)]) as $children
       | select(($parents | length) == 1 and ($children | length) == 1)
@@ -2527,6 +2558,30 @@ fm_backend_herdr_projection_endpoint_matches_journal() {  # <session> <workspace
   matches=$(printf '%s' "$list" | jq -r --arg suffix " · p:$token" \
     '.result.workspaces[]? | select((.label | type) == "string" and (.label | endswith($suffix))) | .workspace_id' 2>/dev/null)
   [ "$matches" = "$workspace_id" ]
+}
+
+# fm_backend_herdr_projection_title_shape: read-only, how the workspaces whose
+# titles carry <token> relate to the recorded <workspace>. Prints "own" when
+# exactly one workspace carries the token and it is <workspace> titled exactly
+# <title>, "retitled" when that one workspace is <workspace> under another
+# title, "elsewhere" when the one workspace carrying it is another, "missing"
+# when none does, and "duplicate" when more than one does. Fails only when
+# Herdr cannot be read. Like every token correlation, the verdict grants no
+# mutation authority.
+fm_backend_herdr_projection_title_shape() {  # <session> <token> <workspace> <title>
+  local session=$1 token=$2 workspace=$3 title=$4 list
+  list=$(fm_backend_herdr_cli "$session" workspace list 2>/dev/null) || return 1
+  printf '%s' "$list" | jq -er --arg suffix " · p:$token" --arg workspace "$workspace" --arg title "$title" '
+    (.result.workspaces // null) as $spaces
+    | select(($spaces | type) == "array")
+    | [$spaces[] | select((.label | type) == "string" and (.label | endswith($suffix)))] as $matches
+    | if ($matches | length) > 1 then "duplicate"
+      elif ($matches | length) == 0 then "missing"
+      elif $matches[0].workspace_id != $workspace then "elsewhere"
+      elif $matches[0].label != $title then "retitled"
+      else "own"
+      end
+  ' 2>/dev/null
 }
 
 # --- waiting space primitives -----------------------------------------------

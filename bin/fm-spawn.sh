@@ -2302,13 +2302,11 @@ case "$BACKEND" in
           # no herdr ancestry at all. A claimed-but-broken identity refuses here
           # rather than projecting under a guessed parent.
           set +e
-          fm_backend_herdr_launcher_identity "$HERDR_SES"
-          HERDR_LAUNCHER_STATUS=$?
+          HERDR_PARENT_WORKSPACE_ID=$(fm_backend_herdr_projection_parent_workspace "$HERDR_SES" "$HERDR_PARENT_LABEL")
+          HERDR_PARENT_STATUS=$?
           set -e
-          case "$HERDR_LAUNCHER_STATUS" in
-            0) HERDR_PARENT_WORKSPACE_ID=$FM_BACKEND_HERDR_LAUNCHER_WORKSPACE_ID ;;
-            2) HERDR_PARENT_WORKSPACE_ID=$(fm_backend_herdr_projection_parent_workspace_exact \
-                 "$HERDR_SES" "$HERDR_PARENT_LABEL" 2>/dev/null || true) ;;
+          case "$HERDR_PARENT_STATUS" in
+            0|2) ;;
             *) spawn_herdr_presentation_order_lock_release; exit 1 ;;
           esac
           if [ -z "$HERDR_PARENT_WORKSPACE_ID" ]; then

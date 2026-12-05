@@ -620,12 +620,13 @@ HERDR_LAB_HELPER=bin/fm-herdr-lab.sh \
   tests/fm-backend-herdr-launcher-workspace-e2e.test.sh
 ```
 
-Observed guarantees on 2026-07-30 against Herdr 0.7.5 protocol 17:
+Observed guarantees on 2026-12-05 against Herdr 0.9.5 protocol 22 on Linux x86_64:
 
 ```text
 ok - real herdr E2E: with one 'firstmate' workspace and no herdr parent, a crewmate still lands in this home's own workspace without stealing focus
 ok - real herdr E2E: the normal unique-label path is unchanged when the launcher's own pane identifies the workspace
 ok - real herdr E2E: presentation spaces still create the isolated child workspace and bind it under the launcher's exact parent, without stealing focus
+ok - real herdr E2E: a launcher in a workspace the captain named 'helm' still publishes the exact restart binding under that exact workspace
 ok - real herdr E2E: with two 'firstmate' workspaces, a worker spawned from inside the second one lands in that exact workspace
 ok - real herdr E2E: the duplicate-labeled sibling workspace is left entirely untouched and focus is preserved
 ok - real herdr E2E: with a duplicated home label, a projected worker still hangs off the launcher's exact workspace and the sibling stays untouched
@@ -1015,6 +1016,8 @@ A second pass changed nothing.
 The return brought the same terminal back into a recreated workspace with its original presentation label and `fm-t1` tab after the captain's workspace, Herdr removed the emptied waiting workspace, and both the endpoint and the presentation journal named the returned pane.
 After a re-park, a key steered through `bin/fm-send.sh` brought the same terminal back under its own label and `fm-t1` tab before the send returned, Herdr removed the emptied waiting workspace, and the captain's focus stayed.
 After another re-park, forced cleanup closed the parked tab in place, Herdr removed the emptied waiting workspace, and the task's metadata, presentation journal, and waiting records retired.
+A second stand-in worker holding only a version 1 presentation journal, beside a focused workspace labelled `helm` that an unrelated `notes` workspace follows, read as ready to park and parked.
+Its return, run with the `helm` pane's injected Herdr identity, brought the same terminal back under its token's title and `fm-t2` tab directly after `helm` and before `notes`, left its journal byte-identical, and kept the captain's focus; a re-park and forced cleanup then retired its records.
 The stand-in agent must stay the pane's foreground process: a script that ends by `exec`ing into `sleep` takes the `sleep` name, and Herdr no longer detects it as an agent.
 `tests/fm-herdr-waiting.test.sh` is the portable half that CI runs everywhere.
 Run the guard after every Herdr upgrade and before refreshing this record:
@@ -1035,7 +1038,10 @@ ok - return: the same terminal, agent, and screen came back under its own label,
 ok - a worker firstmate just acted on stays visible for the quiet window
 ok - steer: a real steer brings a parked worker back to a workspace of its own before it returns
 ok - teardown of a parked worker closes its waiting tab in place, removes the emptied waiting workspace, and retires its records
-FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=14191
+ok - old format: a worker with only a version 1 journal, alone under its token title beside helm, parks
+ok - old format: it comes back as the same terminal under its token title, right after the launcher helm workspace, journal untouched
+ok - old format: a parked worker parks again once quiet, and its teardown retires every record
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=25899
 ```
 
 ### Away-mode transport

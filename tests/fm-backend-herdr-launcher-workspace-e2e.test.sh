@@ -183,7 +183,7 @@ PRES_HOME="$TMP_ROOT/presentation-home"
 mkdir -p "$PRES_HOME/state" "$PRES_HOME/config"
 : > "$PRES_HOME/config/herdr-presentation-spaces"
 
-for id in uniqA uniqB dupC dupD staleF smE presU presD; do
+for id in uniqA uniqB dupC dupD staleF smE presU presH presD; do
   mkdir -p "$PRIMARY_HOME/data/$id" "$SM_HOME/data/$id" "$PRES_HOME/data/$id"
   printf 'trivial launcher-placement brief: nothing to do.\n' > "$PRIMARY_HOME/data/$id/brief.md"
   printf 'trivial launcher-placement brief: nothing to do.\n' > "$SM_HOME/data/$id/brief.md"
@@ -264,6 +264,43 @@ PRESU_JOURNAL="$PRES_HOME/state/presU.herdr-presentation"
   || fail "the projection journal does not name its own workspace"
 [ "$(focused_workspace)" = "$WS_OTHER" ] || fail "a projected spawn stole focus from the captain's workspace"
 pass "real herdr E2E: presentation spaces still create the isolated child workspace and bind it under the launcher's exact parent, without stealing focus"
+
+# --- 2c. presentation spaces ON from a launcher whose workspace the captain
+#         named something other than the home label: the projection still
+#         publishes its exact restart binding under that exact workspace ------
+# The captain's own firstmate commonly runs in a workspace they named
+# themselves. That label is the captain's, so the binding anchors the parent by
+# its exact id and records this home's own label, never the captain's name.
+
+read -r WS_HELM _ LAUNCH_HELM_PANE <<EOF
+$(make_workspace helm)
+EOF
+[ -n "$WS_HELM" ] && [ -n "$LAUNCH_HELM_PANE" ] || fail "could not create the captain's own 'helm' workspace"
+spawn_from_launcher "$LAUNCH_HELM_PANE" "$PRES_HOME" presH "$PROJ" --mode no-mistakes --yolo off
+[ "$SPAWN_RC" -eq 0 ] || fail "a presentation-enabled spawn from the 'helm' workspace failed"$'\n'"$(cat "$SPAWN_ERR")"
+PRESH_META="$PRES_HOME/state/presH.meta"
+record_worktree "$PRESH_META"
+PRESH_PANE=$(grep '^herdr_pane_id=' "$PRESH_META" | cut -d= -f2-)
+PRESH_WS=$(workspace_of_pane "$PRESH_PANE")
+[ -n "$PRESH_WS" ] && [ "$PRESH_WS" != "$WS_HELM" ] \
+  || fail "a projected worker launched from 'helm' must get its own disposable workspace"
+PRESH_JOURNAL="$PRES_HOME/state/presH.herdr-presentation"
+case "$(cat "$SPAWN_ERR")" in
+  *'could not publish an exact restart binding'*)
+    fail "a launcher workspace named 'helm' left the projection without its exact restart binding"$'\n'"$(cat "$SPAWN_ERR")"
+    ;;
+esac
+[ "$(journal_field "$PRESH_JOURNAL" version)" = 2 ] \
+  || fail "a projection under the 'helm' workspace did not publish a version 2 binding"$'\n'"$(cat "$PRESH_JOURNAL" 2>/dev/null)"
+[ "$(journal_field "$PRESH_JOURNAL" parent_workspace_id)" = "$WS_HELM" ] \
+  || fail "the binding did not anchor the launcher's exact 'helm' workspace ($WS_HELM)"
+[ "$(journal_field "$PRESH_JOURNAL" parent_label)" = firstmate ] \
+  || fail "the binding must record this home's own label, not the captain's workspace name"
+[ "$(journal_field "$PRESH_JOURNAL" workspace_id)" = "$PRESH_WS" ] \
+  || fail "the 'helm' projection journal does not name its own workspace"
+[ "$(label_of_workspace "$WS_HELM")" = helm ] || fail "the spawn renamed the captain's 'helm' workspace"
+[ "$(focused_workspace)" = "$WS_OTHER" ] || fail "a projected spawn from 'helm' stole focus from the captain's workspace"
+pass "real herdr E2E: a launcher in a workspace the captain named 'helm' still publishes the exact restart binding under that exact workspace"
 
 # --- 3. duplicate label, launcher in the NON-first match, driven from a real
 #        Herdr pane so the identity comes from Herdr's own injection ----------
