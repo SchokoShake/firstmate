@@ -585,6 +585,19 @@ test_keeps_workers_that_must_stay_visible() {
   pass "busy, owner-waiting, blocked, mid-work, watched, shared, unmovable, and opted-out workers all stay visible"
 }
 
+test_unrecognized_switch_warns_once_per_pass() {
+  local dir out warnings
+  dir=$(new_case switch-misspelt)
+  add_worker "$dir" t1 7
+  add_worker "$dir" t2 8
+  printf 'of\n' > "$dir/home/config/herdr-waiting-space"
+  out=$(waiting "$dir" reconcile 2>"$dir/reconcile.err") || fail "reconcile failed: $(cat "$dir/reconcile.err")"
+  [ -z "$out" ] || fail "a misspelt switch let a worker park: $out"
+  warnings=$(grep -c 'unrecognized value "of"' "$dir/reconcile.err" || true)
+  [ "$warnings" = 1 ] || fail "a reconcile pass named the misspelt switch $warnings times, not once: $(cat "$dir/reconcile.err")"
+  pass "a reconcile pass names a misspelt switch once and keeps every worker visible"
+}
+
 test_never_parks_a_secondmate() {
   local dir out
   dir=$(new_case secondmate)
@@ -911,6 +924,7 @@ test_usage_and_knobs_are_checked() {
 test_parks_idle_pr_waits_in_one_shared_waiting_workspace
 test_reconcile_is_idempotent
 test_keeps_workers_that_must_stay_visible
+test_unrecognized_switch_warns_once_per_pass
 test_never_parks_a_secondmate
 test_parked_workers_come_back_when_active_again
 test_quiet_status_lines_keep_a_worker_parked

@@ -625,7 +625,9 @@ herdr_waiting_log_warnings() {
   local line
   [ -f "$HERDR_WAITING_ERR" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
-    [ -z "$line" ] || triage_log "herdr waiting space: warning: ${line#warning: herdr waiting space: }"
+    [ -n "$line" ] || continue
+    line=${line#warning: }
+    triage_log "herdr waiting space: warning: ${line#herdr waiting space: }"
   done < "$HERDR_WAITING_ERR"
   rm -f -- "$HERDR_WAITING_ERR"
 }

@@ -143,6 +143,7 @@ HW_SESSION_LOCK_HELD=0
 HW_SCAN_LOCK_HELD=0
 HW_CAPABLE_SESSION=
 HW_CAPABLE=
+HW_SWITCH=
 
 hw_release_task_locks() {
   if [ "$HW_SESSION_LOCK_HELD" = 1 ]; then
@@ -179,7 +180,7 @@ hw_home_real() {
 }
 
 hw_switch_on() {
-  [ "$(fm_backend_herdr_waiting_preference "$CONFIG" 2>/dev/null)" = on ]
+  [ "$HW_SWITCH" = on ]
 }
 
 hw_capable() {  # <session>, cached per session for this run
@@ -698,6 +699,7 @@ cmd_reconcile() {
   fm_lock_try_acquire "$SCAN_LOCK" || exit 0
   HW_SCAN_LOCK_HELD=1
   hw_home_real || exit 0
+  HW_SWITCH=$(fm_backend_herdr_waiting_preference "$CONFIG")
   cursor=$(cat "$SCAN_MARKER" 2>/dev/null || true)
   ordered=$( { printf '%s\n' "$ids" | awk -v c="$cursor" '$0 > c'; printf '%s\n' "$ids" | awk -v c="$cursor" '$0 <= c'; } )
   deadline=$(( $(date +%s) + BUDGET_SECS ))
@@ -800,7 +802,8 @@ cmd_status() {
   local id blocker
   [ "$#" -eq 0 ] || die "status takes no arguments"
   hw_home_real || exit 0
-  printf 'switch: %s\n' "$(fm_backend_herdr_waiting_preference "$CONFIG")"
+  HW_SWITCH=$(fm_backend_herdr_waiting_preference "$CONFIG")
+  printf 'switch: %s\n' "$HW_SWITCH"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     hw_load "$id" || continue
