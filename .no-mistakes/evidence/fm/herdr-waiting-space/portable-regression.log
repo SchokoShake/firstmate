@@ -1,0 +1,20 @@
+ok - idle workers waiting on a PR merge park as labelled tabs of one waiting workspace, and their endpoint follows
+ok - running the placement pass again changes nothing
+ok - busy, owner-waiting, blocked, mid-work, watched, shared, unmovable, and opted-out workers all stay visible
+ok - a reconcile pass names a misspelt switch once and keeps every worker visible
+ok - a secondmate is never parked, and steering one records nothing for the waiting space
+ok - a parked worker comes back on new work, an owner question, a running or blocked agent, a turn, an opt-out, or a closed PR
+ok - a re-declared pause and firstmate's own notes keep a worker parked
+ok - a merged PR keeps its worker parked until teardown
+ok - steering a parked worker brings it back first and delivers to the returned pane
+ok - a steer that races a park waits it out and reaches the worker in a workspace of its own
+ok - a lifecycle action on a parked worker brings it back first and acts on the returned pane
+ok - a return waits while the captain is looking at the parked tab and happens once they look away
+ok - a refused move leaves the worker exactly where it was and the next pass retries
+ok - the watcher's pass logs why Herdr refused a move
+ok - an ambiguous move settles from where Herdr says the pane is
+ok - settle finishes an interrupted move from where Herdr says the pane is and undoes one that never happened
+ok - a later worker joins the existing waiting workspace
+ok - usage errors, unsafe ids, and out-of-range knobs are refused; an empty home passes quietly
+all fm-herdr-waiting tests passed
+exit=0

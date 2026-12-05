@@ -1,0 +1,12 @@
+ok - real named lab holds one idle projected worker waiting on its PR merge
+ok - park: the same terminal, agent, and screen moved into a labelled waiting tab, the endpoint followed, focus stayed
+ok - a second placement pass changes nothing
+ok - return: the same terminal, agent, and screen came back under its own label, the endpoint and journal followed, the waiting workspace closed
+ok - a worker firstmate just acted on stays visible for the quiet window
+ok - steer: a real steer brings a parked worker back to a workspace of its own before it returns
+ok - teardown of a parked worker closes its waiting tab in place, removes the emptied waiting workspace, and retires its records
+
+real	0m13.923s
+user	0m4.135s
+sys	0m4.315s
+exit=0

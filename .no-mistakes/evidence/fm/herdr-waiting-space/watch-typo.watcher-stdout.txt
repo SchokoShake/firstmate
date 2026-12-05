@@ -1,0 +1,1 @@
+signal: /tmp/fm-hw-live.NzBhk0/home1/state/t1.status /tmp/fm-hw-live.NzBhk0/home1/state/t2.status /tmp/fm-hw-live.NzBhk0/home1/state/t3.status

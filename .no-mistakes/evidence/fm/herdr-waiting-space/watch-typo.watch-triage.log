@@ -1,0 +1,2 @@
+[2026-12-05T20:53:53+0100] herdr waiting space: returned t1 (the waiting space was switched off)
+[2026-12-05T20:53:53+0100] herdr waiting space: warning: /tmp/fm-hw-live.NzBhk0/home1/config/herdr-waiting-space: unrecognized value "of"; the herdr waiting space stays off until it reads "on" or "off"

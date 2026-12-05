@@ -1,0 +1,79 @@
+lab session: fm-lab-fm-hw-live-4096738-19918
+--- Herdr workspaces in the lab session (setup):
+  w1  firstmate
+  w2  └ t1 · p:-tGraduhiVpjQn6df6roAA
+  w3  └ t2 · p:CCYDRt-wHSBlgNApD7gZ3Q
+  w4  └ t3 · p:tfsg1AlEGLQrGUc18MefGA
+  w5  2ndmate-sm1
+  w6  └ u1 · p:GNOSu6c5CLqED9sG2BHhNQ
+  w7  helm
+=== S6 guards: only the idle PR-waiting worker parks
+reconcile home1: parked t1 (PR 7 merge)
+switch: on
+t1: parked in w8 since 1796500429 (PR 7 merge)
+t2: visible - it has an open decision (needs-decision)
+t3: visible - the busy contract reads busy
+ok - S6: a decision-owed worker and a busy worker stay visible; only the idle PR-waiting worker parks
+=== S12 secondmate home: its own labelled space; neither home touches the other
+reconcile home2: parked u1 (PR 11 merge)
+ok - S12: a secondmate home parks into '⏸ waiting · 2ndmate-sm1', separate from the primary's '⏸ waiting'
+=== S7 shared space: a second worker joins the same waiting workspace
+reconcile home1: parked t3 (PR 9 merge)
+--- Herdr workspaces in the lab session (two parked in home1, one in home2):
+  w1  firstmate
+  w3  └ t2 · p:CCYDRt-wHSBlgNApD7gZ3Q
+  w5  2ndmate-sm1
+  w7  helm
+  w8  ⏸ waiting
+  w9  ⏸ waiting · 2ndmate-sm1
+ok - S7: two workers of one home share one ⏸ waiting workspace, one labelled tab each, same terminals, focus kept
+=== S6b a parked worker whose wait turns into an owner decision comes back
+reconcile home1: returned t3 (it wrote a new status (needs-decision))
+ok - S6b: a parked worker that writes needs-decision returns to its own labelled workspace; the space stays for the other worker
+=== S9 control: a lifecycle verb brings a parked worker back first; the last leaver closes the space
+fm-control.sh t1 interrupt exit=0
+  interrupt-delivered t1 harness=claude backend=herdr verified=agent-alive cancel=unconfirmed
+ok - S9: fm-control.sh interrupt returned the parked worker before acting (exit 0); the last leaver closed '⏸ waiting'
+=== S8 switch: a misspelt value warns once per pass and brings parked workers back
+re-park: parked t1 (PR 7 merge)
+--- watcher triage log (misspelt switch):
+  [2026-12-05T20:53:53+0100] herdr waiting space: returned t1 (the waiting space was switched off)
+  [2026-12-05T20:53:53+0100] herdr waiting space: warning: /tmp/fm-hw-live.NzBhk0/home1/config/herdr-waiting-space: unrecognized value "of"; the herdr waiting space stays off until it reads "on" or "off"
+ok - S8: with config 'of' the watcher's pass logged the unrecognized value once (3 tasks) and brought t1 back
+=== S8b switch off: nothing parks
+  switch: off
+  t1: visible - the waiting space is switched off
+  t2: visible - the waiting space is switched off
+  t3: visible - the waiting space is switched off
+ok - S8b: with config off an eligible worker stays visible
+=== S10 refused park: the worker stays exactly where it was and the watcher logs why
+--- attempt 1: wake queue drained as firstmate would:
+  signal	t1.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+  signal	t2.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+  signal	t3.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+  signal	t1.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+  signal	t2.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+  signal	t3.status	signal: /tmp/fm-hw-live.NzBhk0/home1/state/
+--- attempt 1 watcher stdout: signal: /tmp/fm-hw-live.NzBhk0/home1/state/t1.status 
+--- watcher triage log (refused park):
+  [2026-12-05T20:53:59+0100] herdr waiting space: warning: t1: the move into the waiting space was refused (pane_move_refused); it stays in its own workspace
+ok - S10: a refused park leaves t1 in its own workspace with an unchanged endpoint and no record; the triage log names pane_move_refused
+=== S10b refused return: a parked worker stays parked and the owner says why
+park: parked t1 (PR 7 merge)
+return exit=1 stderr: warning: herdr waiting space: t1: the move back out of the waiting space was refused (pane_move_refused); it stays parked
+ok - S10b: a refused return exits 1 naming pane_move_refused; the worker stays parked at its recorded endpoint
+=== S11 scope: helm and the other home were never touched
+--- Herdr workspaces in the lab session (final):
+  w1  firstmate
+  w3  └ t2 · p:CCYDRt-wHSBlgNApD7gZ3Q
+  wA  └ t3 · p:tfsg1AlEGLQrGUc18MefGA
+  w5  2ndmate-sm1
+  w7  helm
+  w9  ⏸ waiting · 2ndmate-sm1
+  wE  ⏸ waiting
+ok - S11: helm and the secondmate home waiting space were untouched across every home1 pass; captain focus never moved
+
+real	0m34.471s
+user	0m7.289s
+sys	0m3.866s
+exit=0

@@ -1,0 +1,39 @@
+lab session: fm-lab-fm-hw-live-3599687-25534
+--- Herdr workspaces in the lab session (setup):
+  w1  firstmate
+  w2  2ndmate-sm1
+  w3  helm
+  w4  └ t1 · p:BALrNyOzsYsJLZDIm4_5bQ
+  w5  └ t2 · p:56DapyhsLUVfJR8nesQ3jA
+  w6  └ t3 · p:Fbv8JCXPwcLv8gZpashISA
+  w7  └ u1 · p:HpYht1989CN8CHTHHH8Qjg
+=== S6 guards: only the idle PR-waiting worker parks
+reconcile home1: parked t1 (PR 7 merge)
+switch: on
+t1: parked in w8 since 1796500117 (PR 7 merge)
+t2: visible - it has an open decision (needs-decision)
+t3: visible - the busy contract reads busy
+ok - S6: a decision-owed worker and a busy worker stay visible; only the idle PR-waiting worker parks
+=== S12 secondmate home: its own labelled space; neither home touches the other
+reconcile home2: parked u1 (PR 11 merge)
+ok - S12: a secondmate home parks into '⏸ waiting · 2ndmate-sm1', separate from the primary's '⏸ waiting'
+=== S7 shared space: a second worker joins the same waiting workspace
+reconcile home1: parked t3 (PR 9 merge)
+--- Herdr workspaces in the lab session (two parked in home1, one in home2):
+  w1  firstmate
+  w2  2ndmate-sm1
+  w3  helm
+  w5  └ t2 · p:56DapyhsLUVfJR8nesQ3jA
+  w8  ⏸ waiting
+  w9  ⏸ waiting · 2ndmate-sm1
+ok - S7: two workers of one home share one ⏸ waiting workspace, one labelled tab each, same terminals, focus kept
+=== S6b a parked worker whose wait turns into an owner decision comes back
+reconcile home1: warning: herdr presentation ordering found an ambiguous workspace layout; leaving worker in Herdr's current order
+returned t3 (it wrote a new status (needs-decision))
+not ok - t3 did not return: warning: herdr presentation ordering found an ambiguous workspace layout; leaving worker in Herdr's current order
+returned t3 (it wrote a new status (needs-decision))
+
+real	0m22.528s
+user	0m3.887s
+sys	0m2.314s
+exit=1

@@ -1,0 +1,68 @@
+lab session: fm-lab-fm-hw-live-3925035-27412
+--- Herdr workspaces in the lab session (setup):
+  w1  firstmate
+  w2  └ t1 · p:U3GS_QpGzWJUvaCThulaFg
+  w3  └ t2 · p:UmBIZ6BpPjrhiZLxGH7nRw
+  w4  └ t3 · p:SHRVN2c18NxY2aet57AZkA
+  w5  2ndmate-sm1
+  w6  └ u1 · p:GNW_SKXeyeEaz2WQPNjzUA
+  w7  helm
+=== S6 guards: only the idle PR-waiting worker parks
+reconcile home1: parked t1 (PR 7 merge)
+switch: on
+t1: parked in w8 since 1796500319 (PR 7 merge)
+t2: visible - it has an open decision (needs-decision)
+t3: visible - the busy contract reads busy
+ok - S6: a decision-owed worker and a busy worker stay visible; only the idle PR-waiting worker parks
+=== S12 secondmate home: its own labelled space; neither home touches the other
+reconcile home2: parked u1 (PR 11 merge)
+ok - S12: a secondmate home parks into '⏸ waiting · 2ndmate-sm1', separate from the primary's '⏸ waiting'
+=== S7 shared space: a second worker joins the same waiting workspace
+reconcile home1: parked t3 (PR 9 merge)
+--- Herdr workspaces in the lab session (two parked in home1, one in home2):
+  w1  firstmate
+  w3  └ t2 · p:UmBIZ6BpPjrhiZLxGH7nRw
+  w5  2ndmate-sm1
+  w7  helm
+  w8  ⏸ waiting
+  w9  ⏸ waiting · 2ndmate-sm1
+ok - S7: two workers of one home share one ⏸ waiting workspace, one labelled tab each, same terminals, focus kept
+=== S6b a parked worker whose wait turns into an owner decision comes back
+reconcile home1: returned t3 (it wrote a new status (needs-decision))
+ok - S6b: a parked worker that writes needs-decision returns to its own labelled workspace; the space stays for the other worker
+=== S9 control: a lifecycle verb brings a parked worker back first; the last leaver closes the space
+fm-control.sh t1 interrupt exit=0
+  interrupt-delivered t1 harness=claude backend=herdr verified=agent-alive cancel=unconfirmed
+ok - S9: fm-control.sh interrupt returned the parked worker before acting (exit 0); the last leaver closed '⏸ waiting'
+=== S8 switch: a misspelt value warns once per pass and brings parked workers back
+re-park: parked t1 (PR 7 merge)
+--- watcher triage log (misspelt switch):
+  [2026-12-05T20:52:04+0100] herdr waiting space: returned t1 (the waiting space was switched off)
+  [2026-12-05T20:52:04+0100] herdr waiting space: warning: /tmp/fm-hw-live.1bwExH/home1/config/herdr-waiting-space: unrecognized value "of"; the herdr waiting space stays off until it reads "on" or "off"
+ok - S8: with config 'of' the watcher's pass logged the unrecognized value once (3 tasks) and brought t1 back
+=== S8b switch off: nothing parks
+  switch: off
+  t1: visible - the waiting space is switched off
+  t2: visible - the waiting space is switched off
+  t3: visible - the waiting space is switched off
+ok - S8b: with config off an eligible worker stays visible
+=== S10 refused park: the worker stays exactly where it was and the watcher logs why
+--- attempt 1: wake queue drained as firstmate would:
+  signal	t1.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+  signal	t2.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+  signal	t3.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+  signal	t1.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+  signal	t2.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+  signal	t3.status	signal: /tmp/fm-hw-live.1bwExH/home1/state/
+--- attempt 1 watcher stdout: check: rearm-resurface 
+--- attempt 2 watcher stdout: check: rearm-resurface 
+--- attempt 3 watcher stdout: check: rearm-resurface 
+--- watcher triage log (refused park):
+grep: /tmp/fm-hw-live.1bwExH/home1/state/.watch-triage.log: No such file or directory
+grep: /tmp/fm-hw-live.1bwExH/home1/state/.watch-triage.log: No such file or directory
+not ok - watcher did not log why the park was refused
+
+real	1m39.510s
+user	0m6.836s
+sys	0m4.175s
+exit=1
