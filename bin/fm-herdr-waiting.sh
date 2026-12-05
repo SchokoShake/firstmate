@@ -81,7 +81,6 @@ FM_ROOT="${FM_ROOT_OVERRIDE:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 FM_HOME="${FM_HOME:-${FM_ROOT_OVERRIDE:-$FM_ROOT}}"
 STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
 CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
-CREW_STATE_BIN="${FM_HERDR_WAITING_CREW_STATE_BIN:-$SCRIPT_DIR/fm-crew-state.sh}"
 SCAN_MARKER="$STATE/.herdr-waiting-scan"
 SCAN_LOCK="$STATE/.herdr-waiting-scan.lock"
 
@@ -109,6 +108,14 @@ die() {
 
 hw_warn() {
   printf 'warning: herdr waiting space: %s\n' "$*" >&2
+}
+
+hw_move_failure() {
+  if [ -n "${FM_BACKEND_HERDR_MOVE_ERROR:-}" ]; then
+    printf 'refused (%s)' "$FM_BACKEND_HERDR_MOVE_ERROR"
+  else
+    printf 'not confirmed'
+  fi
 }
 
 hw_knob() {  # <variable> <default> <min> <max>
@@ -284,7 +291,7 @@ hw_agent_read() {
 
 hw_crew_state() {
   local out
-  out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$CREW_STATE_BIN" "$HW_ID" 2>/dev/null) || out=
+  out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-crew-state.sh" "$HW_ID" 2>/dev/null) || out=
   out=${out#state: }
   printf '%s' "${out%% *}"
 }
@@ -557,7 +564,7 @@ hw_park() {
       printf 'parked %s (%s)\n' "$HW_ID" "$FM_HW_REASON"
       return 0
     fi
-    hw_warn "$HW_ID: the move into the waiting space was ${FM_BACKEND_HERDR_MOVE_ERROR:+refused ($FM_BACKEND_HERDR_MOVE_ERROR)}${FM_BACKEND_HERDR_MOVE_ERROR:-not confirmed}; it stays in its own workspace"
+    hw_warn "$HW_ID: the move into the waiting space was $(hw_move_failure); it stays in its own workspace"
     return 1
   fi
   hw_follow "$FM_BACKEND_HERDR_MOVED_WORKSPACE_ID" "$FM_BACKEND_HERDR_MOVED_TAB_ID" "$FM_BACKEND_HERDR_MOVED_PANE_ID" || {
@@ -603,7 +610,7 @@ hw_return() {  # <why>
       printf 'returned %s (%s)\n' "$HW_ID" "$why"
       return 0
     fi
-    hw_warn "$HW_ID: the move back out of the waiting space was ${FM_BACKEND_HERDR_MOVE_ERROR:+refused ($FM_BACKEND_HERDR_MOVE_ERROR)}${FM_BACKEND_HERDR_MOVE_ERROR:-not confirmed}; it stays parked"
+    hw_warn "$HW_ID: the move back out of the waiting space was $(hw_move_failure); it stays parked"
     return 1
   fi
   new_ws=$FM_BACKEND_HERDR_MOVED_WORKSPACE_ID

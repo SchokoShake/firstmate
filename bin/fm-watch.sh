@@ -92,6 +92,7 @@ mkdir -p "$STATE"
 WATCH_LOCK="$STATE/.watch.lock"
 WATCH_PATH="$SCRIPT_DIR/fm-watch.sh"
 WATCHER_DOWNTIME_MARKER="$STATE/.watcher-down"
+HERDR_WAITING_ERR="$STATE/.watch-herdr-waiting.err"
 WATCHER_STALE_GRACE=${FM_WATCHER_STALE_GRACE:-${FM_GUARD_GRACE:-300}}
 # The singleton-lock acquisition, EXIT trap, and the blocking supervision loop
 # all live below the source guard at the very bottom of this file (see "Main
@@ -618,6 +619,17 @@ run_check_capture() {
   fm_check_output_cleanup
 }
 
+# Log every line a Herdr waiting-space owner call left on stderr as a warning
+# in the triage log, so a refused or unsettled move always says why.
+herdr_waiting_log_warnings() {
+  local line
+  [ -f "$HERDR_WAITING_ERR" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$line" ] || triage_log "herdr waiting space: warning: ${line#warning: herdr waiting space: }"
+  done < "$HERDR_WAITING_ERR"
+  rm -f -- "$HERDR_WAITING_ERR"
+}
+
 # Surfaced-marker bookkeeping for the heartbeat backstop is owned by
 # fm-push-transition-lib.sh because push and poll paths must write one format.
 # Mark every current captain-relevant status as surfaced. Called after the
@@ -900,7 +912,7 @@ while :; do
   # way, and it never wakes firstmate.
   waiting_out=
   if waiting_out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
-    "$SCRIPT_DIR/fm-herdr-waiting.sh" reconcile 2>/dev/null); then
+    "$SCRIPT_DIR/fm-herdr-waiting.sh" reconcile 2>"$HERDR_WAITING_ERR"); then
     while IFS= read -r waiting_line; do
       [ -z "$waiting_line" ] || triage_log "herdr waiting space: $waiting_line"
     done <<EOF
@@ -909,6 +921,7 @@ EOF
   else
     triage_log "herdr waiting-space reconciliation unavailable"
   fi
+  herdr_waiting_log_warnings
 
   # Slow per-task checks (firstmate writes these, e.g. a merged-PR poll).
   # Time-based via .last-check mtime so the cadence survives watcher restarts.
@@ -964,8 +977,11 @@ EOF
         if [ -n "$terminal" ]; then
           # A merged PR keeps its worker in the Herdr waiting space for
           # teardown to close there; any other end brings it back.
-          FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
-            "$SCRIPT_DIR/fm-herdr-waiting.sh" pr-outcome "$id" "$terminal" >/dev/null 2>&1 || true
+          if ! FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+            "$SCRIPT_DIR/fm-herdr-waiting.sh" pr-outcome "$id" "$terminal" >/dev/null 2>"$HERDR_WAITING_ERR"; then
+            triage_log "herdr waiting space: warning: $id: the $terminal outcome of its PR could not be recorded"
+          fi
+          herdr_waiting_log_warnings
           if fm_pr_poll_retirement_publish "$STATE" "$id" "$SCRIPT_DIR/fm-pr-poll.sh" "$terminal"; then
             fm_pr_poll_retirement_recover_one "$STATE" "$id" "$SCRIPT_DIR/fm-pr-poll.sh" \
               || triage_log "$terminal PR poll retirement remains recoverable for $id"

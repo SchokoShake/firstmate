@@ -203,7 +203,7 @@ Every move rewrites the task's `window=` and Herdr ids through the endpoint owne
 The owner holds the task's metadata lock and then the named session's presentation lock, never parks a worker from the workspace the captain has focused, moves without focusing, and restores the captain's exact workspace and tab afterwards.
 A return that would move the tab the captain is looking at waits until they look away; a steer or lifecycle action in that moment reaches the worker where it is.
 Each move is recorded before Herdr is asked, so a move a crash or a lost response interrupted is settled from where Herdr then says the pane is, before anything else happens to that task.
-A refused move changes nothing, leaves the worker where it was, and names Herdr's reason in a warning.
+A refused move changes nothing, leaves the worker where it was, and names Herdr's reason in a warning, which the watcher's pass writes to `state/.watch-triage.log`.
 Cleanup of a parked worker closes its tab inside the waiting workspace, Herdr removes the emptied waiting workspace with it, and the waiting records retire with the task.
 Cleanup refuses while a move is still unsettled and names the command that settles it.
 The owner moves only panes this home records as its own direct reports and positively locates in their named session; it never touches another home's workspaces, a secondmate's own pane, the captain's workspaces, or any pane it does not record.

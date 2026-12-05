@@ -13,6 +13,7 @@
 # workspace removes it. Every call must carry this suite's named session.
 # tests/fm-herdr-waiting-e2e.test.sh proves the same round trip on a real
 # Herdr lab session.
+# shellcheck disable=SC2016 # jq filters take their variables through --arg.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -345,7 +346,7 @@ add_worker() {  # <case> <task-id> <pr-number>
   pane="$ws:p$((n + 1))"
   home_real=$(cd "$dir/home" && pwd -P)
   label=$(
-    # shellcheck source=bin/backends/herdr.sh
+    # shellcheck source=/dev/null
     . "$ROOT/bin/backends/herdr.sh"
     fm_backend_herdr_projection_journal_create "$state" "$id" >/dev/null || exit 1
     token=$(fm_backend_herdr_projection_journal_token "$state/$id.herdr-presentation" "$id") || exit 1
@@ -447,7 +448,7 @@ test_parks_idle_pr_waits_in_one_shared_waiting_workspace() {
   add_worker "$dir" t2 8
   state="$dir/home/state"
   key_before=$(
-    # shellcheck source=bin/fm-wake-lib.sh
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-wake-lib.sh"
     fm_watch_window_marker_paths "$state" "$(meta_value "$dir" t1 window)" | head -1
   )
@@ -465,6 +466,7 @@ test_parks_idle_pr_waits_in_one_shared_waiting_workspace() {
     || fail "the moved pane did not keep its terminal"
   assert_captain_focus_kept "$dir"
   key_after=$(
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-wake-lib.sh"
     fm_watch_window_marker_paths "$state" "$(meta_value "$dir" t1 window)" | head -1
   )
@@ -618,6 +620,7 @@ comes_back() {  # <name> <expected-reason> <trigger...>
     || fail "$name: the waiting workspace outlived its last tab"
   assert_captain_focus_kept "$dir"
   journal=$(
+    # shellcheck source=/dev/null
     . "$ROOT/bin/backends/herdr.sh"
     fm_backend_herdr_projection_journal_snapshot "$dir/home/state/t1.herdr-presentation" t1 || exit 1
     printf '%s %s %s' "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID" "$FM_BACKEND_HERDR_JOURNAL_TAB_ID" "$FM_BACKEND_HERDR_JOURNAL_PANE_ID"
@@ -642,7 +645,7 @@ trigger_pr_closed() {
 
 retire_pr_watch() {  # <case> <outcome>: the watcher's own retirement of an ended merge watch
   (
-    # shellcheck source=bin/fm-pr-lib.sh
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-pr-lib.sh"
     fm_pr_poll_snapshot_capture "$1/home/state" t1 "$ROOT/bin/fm-pr-poll.sh" \
       && fm_pr_poll_retirement_publish "$1/home/state" t1 "$ROOT/bin/fm-pr-poll.sh" "$2" \
@@ -774,13 +777,38 @@ test_refused_move_leaves_the_worker_where_it_was() {
   before_ws=$(herdr_state "$dir" '.workspaces')
   out=$(waiting "$dir" reconcile 2>"$dir/reconcile.err")
   [ -z "$out" ] || fail "a refused move reported a park: $out"
-  assert_grep "refused (pane_move_refused)" "$dir/reconcile.err" "the refused move did not say why"
+  assert_grep "was refused (pane_move_refused); it stays in its own workspace" "$dir/reconcile.err" "the refused move did not say why"
   [ "$(cat "$dir/home/state/t1.meta")" = "$before_meta" ] || fail "a refused move changed the endpoint"
   [ "$(herdr_state "$dir" '.workspaces')" = "$before_ws" ] || fail "a refused move changed Herdr"
   [ ! -e "$dir/home/state/t1.herdr-waiting" ] || fail "a refused move left a waiting record"
   out=$(park "$dir")
   assert_contains "$out" "parked t1" "the next pass did not retry the park"
   pass "a refused move leaves the worker exactly where it was and the next pass retries"
+}
+
+test_watcher_logs_why_a_move_was_refused() {
+  local dir pid i log
+  dir=$(new_case watcher-refused)
+  add_worker "$dir" t1 7
+  herdr_set "$dir" '.inject = "refuse"'
+  log="$dir/home/state/.watch-triage.log"
+  # A recent status keeps the watcher's earlier inactive-outcome pass from
+  # ending the cycle, and a one-second quiet window still lets the worker park.
+  touch "$dir/home/state/t1.status"
+  sleep 2
+  QUIET_SECS=1 case_env "$dir" env FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
+    "$ROOT/bin/fm-watch.sh" > "$dir/watch.out" 2>&1 &
+  pid=$!
+  i=0
+  while [ "$i" -lt 100 ] && kill -0 "$pid" 2>/dev/null && ! grep -q 'refused' "$log" 2>/dev/null; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  assert_grep "herdr waiting space: warning: t1: the move into the waiting space was refused (pane_move_refused); it stays in its own workspace" "$log" \
+    "the watcher did not log why Herdr refused the move"
+  pass "the watcher's pass logs why Herdr refused a move"
 }
 
 test_ambiguous_moves_settle_from_where_herdr_says_the_pane_is() {
@@ -803,7 +831,7 @@ test_ambiguous_moves_settle_from_where_herdr_says_the_pane_is() {
   before_meta=$(cat "$dir/home/state/t1.meta")
   out=$(waiting "$dir" reconcile 2>"$dir/reconcile.err")
   [ -z "$out" ] || fail "a move that never happened reported a park: $out"
-  assert_grep "not confirmed" "$dir/reconcile.err" "the unconfirmed move did not say so"
+  assert_grep "was not confirmed; it stays in its own workspace" "$dir/reconcile.err" "the unconfirmed move did not say so"
   [ "$(cat "$dir/home/state/t1.meta")" = "$before_meta" ] || fail "a move that never happened changed the endpoint"
   [ ! -e "$dir/home/state/t1.herdr-waiting" ] || fail "a move that never happened left a waiting record"
   pass "an ambiguous move settles from where Herdr says the pane is"
@@ -819,7 +847,7 @@ test_settle_finishes_a_move_a_crash_interrupted() {
   home_real=$(cd "$dir/home" && pwd -P)
   # The crash: the write-ahead record and the move landed, the bookkeeping did not.
   (
-    # shellcheck source=bin/fm-herdr-waiting-lib.sh
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-herdr-waiting-lib.sh"
     fm_herdr_waiting_record_write "$dir/home/state/t1.herdr-waiting" t1 "$home_real" "$SESSION" parking \
       "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 ""
@@ -838,6 +866,7 @@ test_settle_finishes_a_move_a_crash_interrupted() {
   old_pane=$(meta_value "$dir" t1 herdr_pane_id)
   home_real=$(cd "$dir/home" && pwd -P)
   (
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-herdr-waiting-lib.sh"
     fm_herdr_waiting_record_write "$dir/home/state/t1.herdr-waiting" t1 "$home_real" "$SESSION" parking \
       "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 ""
@@ -891,6 +920,7 @@ test_a_steer_racing_a_park_still_reaches_the_worker_in_its_own_workspace
 test_lifecycle_control_brings_a_parked_worker_back_first
 test_return_waits_while_the_captain_watches_the_parked_tab
 test_refused_move_leaves_the_worker_where_it_was
+test_watcher_logs_why_a_move_was_refused
 test_ambiguous_moves_settle_from_where_herdr_says_the_pane_is
 test_settle_finishes_a_move_a_crash_interrupted
 test_parks_into_an_existing_waiting_workspace_after_restart_of_the_pass
