@@ -1,0 +1,59 @@
+== pd-no-mistakes.txt (--pr-decisions output) fenced block ==
+## Decisions
+
+- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+  [PASS] line 1 is the level-2 heading '## Decisions'
+  [PASS] line 2 is blank
+  [PASS] line 3 is the bold decision bullet, verbatim from the intent
+  [PASS] lines 4-6 are the Chose/Instead of/Because sub-bullets, verbatim from the intent (after indent)
+  [PASS] sub-bullets are indented
+  [PASS] nothing else in the block
+  [PASS] CommonMark parse: one top-level decision item with the bold title
+  [PASS] CommonMark parse: Chose/Instead of/Because are NESTED under that decision
+
+== pd-direct-PR.txt (--pr-decisions output) fenced block ==
+## Decisions
+
+- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+  [PASS] line 1 is the level-2 heading '## Decisions'
+  [PASS] line 2 is blank
+  [PASS] line 3 is the bold decision bullet, verbatim from the intent
+  [PASS] lines 4-6 are the Chose/Instead of/Because sub-bullets, verbatim from the intent (after indent)
+  [PASS] sub-bullets are indented
+  [PASS] nothing else in the block
+  [PASS] CommonMark parse: one top-level decision item with the bold title
+  [PASS] CommonMark parse: Chose/Instead of/Because are NESTED under that decision
+
+== pd-stack.txt (--pr-decisions output) fenced block ==
+## Decisions
+
+- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+  [PASS] line 1 is the level-2 heading '## Decisions'
+  [PASS] line 2 is blank
+  [PASS] line 3 is the bold decision bullet, verbatim from the intent
+  [PASS] lines 4-6 are the Chose/Instead of/Because sub-bullets, verbatim from the intent (after indent)
+  [PASS] sub-bullets are indented
+  [PASS] nothing else in the block
+  [PASS] CommonMark parse: one top-level decision item with the bold title
+  [PASS] CommonMark parse: Chose/Instead of/Because are NESTED under that decision
+
+== CommonMark parse of the final PR body stored by the emulator (scenario S7) ==
+  decision: **A quiz answered offline is not sent later**
+     - Chose: drop answers given while the device is offline.
+     - Instead of: queueing them and sending them on reconnect.
+     - Because: a late answer would count against a quiz that has already closed.
+  decision: **Retry logic is left to a follow-up**
+     - Chose: remove the reconnect retry here and track a better one in #12.
+     - Because: the old retry only existed to flush the offline queue.
+  [PASS] two decisions parsed, each with nested Chose/... children
+
+OVERALL: PASS

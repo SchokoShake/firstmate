@@ -1,0 +1,36 @@
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-nm direct-proj --mode no-mistakes
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-nm direct-proj --mode no-mistakes
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-dpr direct-proj --mode direct-PR
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-dpr direct-proj --mode direct-PR
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-stack direct-proj --mode direct-PR --stack
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-stack/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-stack direct-proj --mode direct-PR --stack
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-stack/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-local direct-proj --mode local-only
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-local/brief.md (ship, mode=local-only; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-local direct-proj --mode local-only
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-local/brief.md (ship, mode=local-only; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-scout direct-proj --scout
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-scout/brief.md (scout; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-scout direct-proj --scout
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-scout/brief.md (scout; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/home FM_ROOT_OVERRIDE=/opt/firstmate 01M92XHQM6R9J96T6CAFE7M5DW/bin/fm-brief.sh dec-sm --secondmate direct-proj
+scaffolded: /tmp/fm-decisions-test.CvAXy1/home/data/dec-sm/brief.md (secondmate charter; replace {TASK})
+exit=0
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/basehome FM_ROOT_OVERRIDE=/opt/firstmate base/bin/fm-brief.sh dec-sm --secondmate direct-proj
+scaffolded: /tmp/fm-decisions-test.CvAXy1/basehome/data/dec-sm/brief.md (secondmate charter; replace {TASK})
+exit=0

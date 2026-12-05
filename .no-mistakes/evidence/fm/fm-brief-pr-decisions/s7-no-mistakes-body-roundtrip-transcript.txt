@@ -1,0 +1,92 @@
+Real gh version 2.104.0 (2026-11-12) against a disposable localhost GitHub GraphQL emulator (HTTP_PROXY=127.0.0.1:18765, GH_HOST=github.localhost, synthetic token, isolated GH_CONFIG_DIR).
+Commands taken verbatim from the scaffolded no-mistakes brief (/tmp/fm-decisions-test.CvAXy1/out-branch/dec-nm.md):
+  read : gh pr view <PR url> --json body --template '{{.body}}' > <file>
+  write: gh pr edit <PR url> --body-file <file>
+
+## branch-brief-template-read
+$ gh pr view https://github.localhost/fixture-org/fixture-repo/pull/7 --json body --template '{{.body}}' > /tmp/fm-decisions-test.CvAXy1/gh/body-template.md
+exit=0
+read file: 677 bytes (server body: 677 bytes); last byte:  224
+$ python3 insert_decisions.py /tmp/fm-decisions-test.CvAXy1/gh/body-template.md decisions.md   # the worker inserts the section after ## What Changed
+$ gh pr edit https://github.localhost/fixture-org/fixture-repo/pull/7 --body-file /tmp/fm-decisions-test.CvAXy1/gh/body-template.md
+https://github.localhost/fixture-org/fixture-repo/pull/7
+exit=0
+-- requests the real gh sent to the localhost GitHub emulator:
+   POST /graphql query PullRequestByNumber: returns PR #7 body (677 bytes)
+   POST /graphql query PullRequestByNumber: returns PR #7 body (677 bytes)
+   POST /graphql query PullRequestProjectItems: no project items
+   POST /graphql mutation PullRequestUpdate: updatePullRequest body="<!-- no-mistakes:pr-body v1 -->\n## What Changed\n\n- Quizzes answered while offline are now dropped instead of being queued.\n- `QuizSync` no longer retries on reconnect.\n\n## Decisions\n\n- **A quiz answered offline is not sent later**\n  - Chose: drop answers given while the device is offline.\n  - Instead of: queueing them and sending them on reconnect.\n  - Because: a late answer would count against a quiz that has already closed.\n- **Retry logic is left to a follow-up**\n  - Chose: remove the reconnect retry here and track a better one in #12.\n  - Because: the old retry only existed to flush the offline queue.\n\n## Intent\n\nStop sending stale quiz answers after the device comes back online.\n\n## Risk\n\nLow: one code path removed; trailing spaces kept here  \n\u00dcmlaut & <angle> {{template-like}} text stays verbatim.\n\n## Testing\n\n- `npm test -- quiz-sync` passed.\n\n## Pipeline\n\n| Step | Result |\n|---|---|\n| Review | ok |\n| Test | ok |\n\n<!-- no-mistakes-attestation {\"run\":\"01FIXTURE\",\"head_sha\":\"0123456789abcdef0123456789abcdef01234567\"} -->\n\n---\nValidated by [no-mistakes](https://github.com/kunchenguid/no-mistakes) \u2714"
+-- final PR body stored server-side (1122 bytes): diff original -> final
+--- original-body
++++ final-body
+@@ -4,6 +4,16 @@
+ - Quizzes answered while offline are now dropped instead of being queued.
+ - `QuizSync` no longer retries on reconnect.
+ 
++## Decisions
++
++- **A quiz answered offline is not sent later**
++  - Chose: drop answers given while the device is offline.
++  - Instead of: queueing them and sending them on reconnect.
++  - Because: a late answer would count against a quiz that has already closed.
++- **Retry logic is left to a follow-up**
++  - Chose: remove the reconnect retry here and track a better one in #12.
++  - Because: the old retry only existed to flush the offline queue.
++
+ ## Intent
+ 
+ Stop sending stale quiz answers after the device comes back online.
+   contains '## Decisions' heading line: True
+   attestation comment intact: True
+   signature line still the final bytes: True
+   final minus the inserted section == original body, byte for byte: True
+   section sits directly after ## What Changed (before ## Intent): True
+
+Adversarial contrast: the read command of the earlier commit aea0870 (gh pr view <PR url> --json body --jq .body > <file>), which the fix commit replaced:
+## earlier-commit-jq-read
+$ gh pr view https://github.localhost/fixture-org/fixture-repo/pull/7 --json body --jq .body > /tmp/fm-decisions-test.CvAXy1/gh/body-jq.md
+exit=0
+read file: 678 bytes (server body: 677 bytes); last byte:  \n
+$ python3 insert_decisions.py /tmp/fm-decisions-test.CvAXy1/gh/body-jq.md decisions.md   # the worker inserts the section after ## What Changed
+$ gh pr edit https://github.localhost/fixture-org/fixture-repo/pull/7 --body-file /tmp/fm-decisions-test.CvAXy1/gh/body-jq.md
+https://github.localhost/fixture-org/fixture-repo/pull/7
+exit=0
+-- requests the real gh sent to the localhost GitHub emulator:
+   POST /graphql query PullRequestByNumber: returns PR #7 body (677 bytes)
+   POST /graphql query PullRequestByNumber: returns PR #7 body (677 bytes)
+   POST /graphql query PullRequestProjectItems: no project items
+   POST /graphql mutation PullRequestUpdate: updatePullRequest body="<!-- no-mistakes:pr-body v1 -->\n## What Changed\n\n- Quizzes answered while offline are now dropped instead of being queued.\n- `QuizSync` no longer retries on reconnect.\n\n## Decisions\n\n- **A quiz answered offline is not sent later**\n  - Chose: drop answers given while the device is offline.\n  - Instead of: queueing them and sending them on reconnect.\n  - Because: a late answer would count against a quiz that has already closed.\n- **Retry logic is left to a follow-up**\n  - Chose: remove the reconnect retry here and track a better one in #12.\n  - Because: the old retry only existed to flush the offline queue.\n\n## Intent\n\nStop sending stale quiz answers after the device comes back online.\n\n## Risk\n\nLow: one code path removed; trailing spaces kept here  \n\u00dcmlaut & <angle> {{template-like}} text stays verbatim.\n\n## Testing\n\n- `npm test -- quiz-sync` passed.\n\n## Pipeline\n\n| Step | Result |\n|---|---|\n| Review | ok |\n| Test | ok |\n\n<!-- no-mistakes-attestation {\"run\":\"01FIXTURE\",\"head_sha\":\"0123456789abcdef0123456789abcdef01234567\"} -->\n\n---\nValidated by [no-mistakes](https://github.com/kunchenguid/no-mistakes) \u2714\n"
+-- final PR body stored server-side (1123 bytes): diff original -> final
+--- original-body
++++ final-body
+@@ -4,6 +4,16 @@
+ - Quizzes answered while offline are now dropped instead of being queued.
+ - `QuizSync` no longer retries on reconnect.
+ 
++## Decisions
++
++- **A quiz answered offline is not sent later**
++  - Chose: drop answers given while the device is offline.
++  - Instead of: queueing them and sending them on reconnect.
++  - Because: a late answer would count against a quiz that has already closed.
++- **Retry logic is left to a follow-up**
++  - Chose: remove the reconnect retry here and track a better one in #12.
++  - Because: the old retry only existed to flush the offline queue.
++
+ ## Intent
+ 
+ Stop sending stale quiz answers after the device comes back online.
+@@ -27,4 +37,4 @@
+ <!-- no-mistakes-attestation {"run":"01FIXTURE","head_sha":"0123456789abcdef0123456789abcdef01234567"} -->
+ 
+ ---
+-Validated by [no-mistakes](https://github.com/kunchenguid/no-mistakes) ✔
+\ No newline at end of file
++Validated by [no-mistakes](https://github.com/kunchenguid/no-mistakes) ✔
+   contains '## Decisions' heading line: True
+   attestation comment intact: True
+   signature line still the final bytes: False
+   final minus the inserted section == original body, byte for byte: False
+   original tail bytes: b'henguid/no-mistakes) \xe2\x9c\x94'  vs final tail bytes: b'enguid/no-mistakes) \xe2\x9c\x94\n'
+   section sits directly after ## What Changed (before ## Intent): True
+

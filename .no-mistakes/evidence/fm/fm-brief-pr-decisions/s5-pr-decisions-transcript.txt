@@ -1,0 +1,47 @@
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode no-mistakes
+exit=0
+matches the '# Decisions in your PR' section of the scaffolded dec-nm brief: YES
+last line printed: A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
+
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode direct-PR
+exit=0
+matches the '# Decisions in your PR' section of the scaffolded dec-dpr brief: YES
+last line printed: Put the section in the body you open the PR with.
+
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode direct-PR --stack
+exit=0
+matches the '# Decisions in your PR' section of the scaffolded dec-stack brief: YES
+last line printed: Every layer's PR body carries its own section, for that layer's decisions.
+
+---- adversarial: each of these must be refused (non-zero exit) and write nothing ----
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode local-only
+error: --pr-decisions needs a PR-based mode: local-only opens no PR
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions
+error: ship briefs require --mode <no-mistakes|direct-PR|local-only>; resolve it at intake from the captain's instruction and the project's registered posture in data/projects.md
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode no-mistakes extra-id
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --scout
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --secondmate
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode direct-PR --herdr-lab
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode no-mistakes --stack
+error: --stack requires --mode direct-PR: no-mistakes validates against the default branch only and cannot ship a stack, and local-only opens no PR
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode direct-PR --no-projects
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+exit=1
+$ FM_HOME=/tmp/fm-decisions-test.CvAXy1/same bin/fm-brief.sh --pr-decisions --mode no-mistakes-prod-only
+error: no-mistakes-prod-only is a registry policy, not a task mode; classify this task's surface and resolve it to no-mistakes or direct-PR at intake
+exit=1
+
+FM_HOME tree fingerprint before: ca54af34cbb8405a89c9423594e110c6b1f80cef088fb0e498a8e1d151d9340f  -
+FM_HOME tree fingerprint after:  ca54af34cbb8405a89c9423594e110c6b1f80cef088fb0e498a8e1d151d9340f  -
+=> --pr-decisions (all calls above) wrote nothing under FM_HOME

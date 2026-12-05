@@ -1,0 +1,118 @@
+Same FM_HOME=/tmp/fm-decisions-test.CvAXy1/same and FM_ROOT_OVERRIDE=/opt/firstmate for both scripts; base=01d327b bin/fm-brief.sh, branch=afeffbc bin/fm-brief.sh
+
+===== dec-nm =====
+--- base/dec-nm/brief.md
++++ branch/dec-nm/brief.md
+@@ -74,6 +74,31 @@
+ If you touch a project `AGENTS.md` that lacks `## Maintaining this file`, add that short self-governance section from `/opt/firstmate/bin/fm-ensure-agents-md.sh` in the same pass.
+ Keep it proportionate: skip `AGENTS.md` edits for trivial tasks that produced no durable project knowledge.
+ 
++# Decisions in your PR
++Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
++While you work, keep a short note of each real decision: what you chose, the alternative you passed over, and why.
++At PR time, write them in exactly this shape:
++
++```markdown
++## Decisions
++
++- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++  - Chose: <what this PR does, one sentence>
++  - Instead of: <the real alternative a competent engineer could have taken>
++  - Because: <the reason>
++```
++
++- One bullet per decision; omit the `Instead of` line when there was no real alternative, and omit `Because` only when there genuinely is no reason, never as a shortcut.
++- A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
++- These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
++- Plain words a product person understands; titles under about 70 characters.
++- A PR with no real decision says so in one line under the heading rather than inventing some.
++
++The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
++When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
++Change nothing else in the body: checks and later runs read the no-mistakes signature and the hidden attestation comment in it.
++A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
++
+ # Definition of done
+ Delivery contract: mode=no-mistakes
+ The task is complete only when committed on your branch.
+lines equal to '# Decisions in your PR': 1
+
+===== dec-dpr =====
+--- base/dec-dpr/brief.md
++++ branch/dec-dpr/brief.md
+@@ -73,6 +73,28 @@
+ If you touch a project `AGENTS.md` that lacks `## Maintaining this file`, add that short self-governance section from `/opt/firstmate/bin/fm-ensure-agents-md.sh` in the same pass.
+ Keep it proportionate: skip `AGENTS.md` edits for trivial tasks that produced no durable project knowledge.
+ 
++# Decisions in your PR
++Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
++While you work, keep a short note of each real decision: what you chose, the alternative you passed over, and why.
++At PR time, write them in exactly this shape:
++
++```markdown
++## Decisions
++
++- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++  - Chose: <what this PR does, one sentence>
++  - Instead of: <the real alternative a competent engineer could have taken>
++  - Because: <the reason>
++```
++
++- One bullet per decision; omit the `Instead of` line when there was no real alternative, and omit `Because` only when there genuinely is no reason, never as a shortcut.
++- A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
++- These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
++- Plain words a product person understands; titles under about 70 characters.
++- A PR with no real decision says so in one line under the heading rather than inventing some.
++
++Put the section in the body you open the PR with.
++
+ # Definition of done
+ Delivery contract: mode=direct-PR
+ This task ships **direct-PR**: you raise the PR yourself, without the no-mistakes pipeline.
+lines equal to '# Decisions in your PR': 1
+
+===== dec-stack =====
+--- base/dec-stack/brief.md
++++ branch/dec-stack/brief.md
+@@ -73,6 +73,28 @@
+ If you touch a project `AGENTS.md` that lacks `## Maintaining this file`, add that short self-governance section from `/opt/firstmate/bin/fm-ensure-agents-md.sh` in the same pass.
+ Keep it proportionate: skip `AGENTS.md` edits for trivial tasks that produced no durable project knowledge.
+ 
++# Decisions in your PR
++Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
++While you work, keep a short note of each real decision: what you chose, the alternative you passed over, and why.
++At PR time, write them in exactly this shape:
++
++```markdown
++## Decisions
++
++- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++  - Chose: <what this PR does, one sentence>
++  - Instead of: <the real alternative a competent engineer could have taken>
++  - Because: <the reason>
++```
++
++- One bullet per decision; omit the `Instead of` line when there was no real alternative, and omit `Because` only when there genuinely is no reason, never as a shortcut.
++- A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
++- These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
++- Plain words a product person understands; titles under about 70 characters.
++- A PR with no real decision says so in one line under the heading rather than inventing some.
++
++Every layer's PR body carries its own section, for that layer's decisions.
++
+ # Definition of done
+ Delivery contract: mode=direct-PR stack=native
+ This task ships **direct-PR as one native GitHub stack**: the dependent changes land as a chain of PRs that GitHub itself links into a stack, without the no-mistakes pipeline.
+lines equal to '# Decisions in your PR': 1
+
+===== dec-local =====
+BYTE-IDENTICAL to base (cmp exit 0)
+lines equal to '# Decisions in your PR': 0
+
+===== dec-scout =====
+BYTE-IDENTICAL to base (cmp exit 0)
+lines equal to '# Decisions in your PR': 0
+
+===== dec-sm =====
+BYTE-IDENTICAL to base (cmp exit 0)
+lines equal to '# Decisions in your PR': 0
