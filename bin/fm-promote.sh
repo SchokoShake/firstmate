@@ -6,7 +6,9 @@
 # (inventory scratch state, reset to a clean default-branch base, carry over only
 # intended fix changes, create branch fm/<task-id>, run the colleague check a
 # bin/fm-brief.sh ship brief carries, implement, repeat that check just before
-# delivering, then report done according to this task's delivery mode).
+# delivering, give a PR-based delivery the PR Decisions section that
+# `bin/fm-brief.sh --pr-decisions` prints, then report done according to this
+# task's delivery mode).
 # A scout records no delivery posture, so promotion is where this task's delivery
 # contract is decided: --mode and --yolo are REQUIRED and written into the meta
 # alongside the kind= flip. Firstmate resolves both at promotion time, having just
@@ -122,5 +124,9 @@ fm_lock_release "$META_LOCK"
 META_LOCK_HELD=0
 
 HOME_Q=$(printf '%q' "$FM_HOME")
+# A PR-based promotion carries the PR Decisions section a ship brief has; its one
+# owner is bin/fm-brief.sh, so the worker prints it rather than receiving a copy.
+DECISIONS_STEP=
+[ "$MODE" = local-only ] || DECISIONS_STEP=" give the PR body the Decisions section that $FM_ROOT/bin/fm-brief.sh --pr-decisions --mode $MODE prints;"
 echo "promoted $ID to ship mode=$MODE yolo=$YOLO (teardown protection restored)"
-echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; report done>'"
+echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP report done>'"

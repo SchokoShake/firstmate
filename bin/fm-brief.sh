@@ -10,6 +10,10 @@
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --scout [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
+#        fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
+#   --pr-decisions prints the "Decisions in your PR" section a ship brief of that
+#   mode carries and writes nothing; it is how a promoted scout, which has no ship
+#   brief, gets the same instruction (bin/fm-promote.sh points at it).
 #   --scout writes the scout contract instead: the deliverable is a report at
 #   data/<task-id>/report.md (no branch, no push, no PR) and the worktree is scratch.
 #   --secondmate writes a persistent secondmate charter. The project list
@@ -55,6 +59,13 @@
 # colleague's work on the same problem, right after setup and again just before its
 # PR (local-only: before reporting ready), and raise needs-decision on a real overlap
 # instead of opening a competing PR.
+# Every PR-based ship variant (not local-only, which opens no PR) carries one
+# "Decisions in your PR" section: the PR body's `## Decisions` format, which PR
+# review tooling reads, plus how that body gets it in this mode. In no-mistakes
+# mode the pipeline writes the body, so the worker inserts the section into the
+# live PR after CI is green and restores it after any later run that regenerates
+# the body; it stays out of --intent, which is review criteria, not the worker's
+# own choices.
 # Both crewmate scaffolds carry two standing commit-hygiene rules that survive the per-repo
 # rewriting the Setup/branch step invites: the never-add-an-agent-co-author ban (AGENTS.md
 # section 1) as rule 2, and the never-override-the-git-identity ban as rule 3.
@@ -126,6 +137,7 @@ KIND=ship
 HERDR_LAB=0
 NO_PROJECTS=0
 STACK=0
+PR_DECISIONS=0
 MODE=
 MODE_SET=0
 POS=()
@@ -147,6 +159,7 @@ for a in "$@"; do
     --secondmate) KIND=secondmate ;;
     --herdr-lab) HERDR_LAB=1 ;;
     --stack) STACK=1 ;;
+    --pr-decisions) PR_DECISIONS=1 ;;
     --no-projects) NO_PROJECTS=1 ;;
     --mode) want_value=mode ;;
     --mode=*) MODE=${a#--mode=}; MODE_SET=1 ;;
@@ -186,6 +199,67 @@ if [ "$STACK" -eq 1 ]; then
     echo "error: --stack requires --mode direct-PR: no-mistakes validates against the default branch only and cannot ship a stack, and local-only opens no PR" >&2
     exit 1
   }
+fi
+if [ "$PR_DECISIONS" -eq 1 ]; then
+  if [ "$KIND" != ship ] || [ "$HERDR_LAB" -eq 1 ] || [ "$NO_PROJECTS" -eq 1 ] || [ "${#POS[@]}" -gt 0 ]; then
+    echo "error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing" >&2
+    exit 1
+  fi
+  [ "$MODE" != local-only ] || {
+    echo "error: --pr-decisions needs a PR-based mode: local-only opens no PR" >&2
+    exit 1
+  }
+fi
+
+# The PR body's Decisions section, defined once for every PR-based ship variant
+# and for --pr-decisions. PR review tooling parses this exact Markdown shape, so
+# the fenced block must not drift. Only the closing lines differ by mode, because
+# only how the section reaches the PR body differs.
+DECISIONS_SECTION=
+if [ "$KIND" = ship ] && [ "$MODE" != local-only ]; then
+IFS= read -r -d '' DECISIONS_SECTION <<'EOF' || true
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+While you work, keep a short note of each real decision: what you chose, the alternative you passed over, and why.
+At PR time, write them in exactly this shape:
+
+```markdown
+## Decisions
+
+- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+
+- One bullet per decision; omit the `Instead of` line when there was no real alternative, and omit `Because` only when there genuinely is no reason, never as a shortcut.
+- A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
+- These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
+- Plain words a product person understands; titles under about 70 characters.
+- A PR with no real decision says so in one line under the heading rather than inventing some.
+EOF
+case "$MODE:$STACK" in
+  direct-PR:1) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
+Every layer's PR body carries its own section, for that layer's decisions.
+EOF
+    ;;
+  direct-PR:*) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
+Put the section in the body you open the PR with.
+EOF
+    ;;
+  *) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
+The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
+When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --jq .body > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+Change nothing else in the body: checks and later runs read the no-mistakes signature and the hidden attestation comment in it.
+A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
+EOF
+    ;;
+esac
+DECISIONS_SECTION="$DECISIONS_SECTION"$'\n'"${DECISIONS_WHERE%$'\n'}"
+fi
+if [ "$PR_DECISIONS" -eq 1 ]; then
+  printf '%s\n' "$DECISIONS_SECTION"
+  exit 0
 fi
 ID=${POS[0]}
 
@@ -541,6 +615,11 @@ PEER_SECTION=${PEER_SECTION%$'\n'}
 # briefs stay byte-identical to the historical Bash 5 output.
 DOD=${DOD%$'\n'}
 
+# local-only opens no PR, so it has no Decisions section and its brief keeps its
+# historical bytes; every other variant gets the section just above its DOD.
+DECISIONS_BLOCK=
+[ -z "$DECISIONS_SECTION" ] || DECISIONS_BLOCK="$DECISIONS_SECTION"$'\n\n'
+
 cat > "$BRIEF" <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
 
@@ -595,7 +674,7 @@ For anything the codebase already shows, prefer a pointer to the authoritative f
 If you touch a project \`AGENTS.md\` that lacks \`## Maintaining this file\`, add that short self-governance section from \`$FM_ROOT/bin/fm-ensure-agents-md.sh\` in the same pass.
 Keep it proportionate: skip \`AGENTS.md\` edits for trivial tasks that produced no durable project knowledge.
 
-$DOD
+$DECISIONS_BLOCK$DOD
 EOF
 if [ "$STACK" -eq 1 ]; then
   echo "scaffolded: $BRIEF (ship, mode=$MODE, native stack; replace {TASK})"
