@@ -60,6 +60,8 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-composer-lib.sh`     | Single fleet-wide owner of composer shapes, capability-aware screen classification, and verdicts |
 | `backends/tmux.sh`       | Verified tmux session-provider adapter                                               |
 | `backends/herdr.sh`      | Experimental herdr session-provider adapter                                          |
+| `fm-herdr-waiting.sh`    | Single owner of Herdr waiting-space placement: park PR-waiting idle workers in one shared waiting workspace and bring them back when needed |
+| `fm-herdr-waiting-lib.sh` | Shared waiting-space records and scope, the action check steers and lifecycle actions run first, and the parked-binding check teardown reads |
 | `backends/zellij.sh`     | Experimental zellij session-provider adapter                                         |
 | `backends/orca.sh`       | Experimental Orca backend adapter owning both worktree and terminal                  |
 | `backends/cmux.sh`       | Experimental cmux session-provider adapter                                           |

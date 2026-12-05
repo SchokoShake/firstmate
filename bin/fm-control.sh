@@ -208,6 +208,8 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 . "$SCRIPT_DIR/fm-pr-lib.sh"
 # shellcheck source=bin/fm-wake-lib.sh
 . "$SCRIPT_DIR/fm-wake-lib.sh"
+# shellcheck source=bin/fm-herdr-waiting-lib.sh
+. "$SCRIPT_DIR/fm-herdr-waiting-lib.sh"
 # shellcheck source=bin/fm-slot-lib.sh
 . "$SCRIPT_DIR/fm-slot-lib.sh"
 # shellcheck source=bin/fm-nm-run-lib.sh
@@ -412,6 +414,16 @@ fi
 # instead, using the same `remote_host` signal bin/fm-send.sh routes on.
 if [ -n "$(fm_meta_get "$META" remote_host)" ]; then
   die "task $ID is a remotely placed secondmate on $(fm_meta_get "$META" remote_host); its agent runs outside this home, so no lifecycle action here could verify that it interrupted, stopped, or came back. Drive its lifecycle on that host, and reconcile it through the secondmate recovery path rather than this plane"
+fi
+
+# A worker parked in the Herdr waiting space comes back to a workspace of its
+# own before any verb reads its endpoint, and a visible one stays out of the
+# waiting space while firstmate acts on it (fm_herdr_waiting_note_action, then
+# bin/fm-herdr-waiting.sh return only when it is parked). A return that fails
+# leaves the worker parked at the endpoint its record names, which is where
+# the verb then acts.
+if [ "$(fm_backend_of_meta "$META")" = herdr ] && fm_herdr_waiting_note_action "$STATE" "$ID"; then
+  FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-herdr-waiting.sh" return "$ID" || true
 fi
 
 fm_backend_validate_task_endpoint "$META" "$ID" || exit 1
