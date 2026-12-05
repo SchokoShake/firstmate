@@ -421,6 +421,96 @@ test_pr_based_ships_attach_worker_screenshots() {
   pass "fm-brief.sh: PR-based ships post worker screenshots as one attachment comment"
 }
 
+# PR review tooling parses a `## Decisions` section in the PR body, so every
+# PR-based ship variant must hand its worker that exact Markdown shape once, with
+# the mode-specific way it reaches the body; local-only and scouts open no PR.
+# `--pr-decisions` must print the very section a brief of that mode carries,
+# since it is how a promoted scout gets the same instruction.
+test_pr_based_ships_carry_the_decisions_section() {
+  local home variant id brief section printed where expected before_count args
+  local -a mode_args
+  home="$TMP_ROOT/decisions-home"
+  write_registry "$home"
+  expected="$TMP_ROOT/decisions-expected.md"
+  # The exact block PR review tooling parses; any drift here breaks that parser.
+  cat > "$expected" <<'EOF'
+```markdown
+## Decisions
+
+- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+EOF
+  for variant in no-mistakes direct-PR stack; do
+    id="brief-decisions-${variant,,}"
+    case "$variant" in
+      stack) mode_args=(--mode direct-PR --stack) ;;
+      *) mode_args=(--mode "$variant") ;;
+    esac
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" direct-proj "${mode_args[@]}" >/dev/null 2>&1 \
+      || fail "$variant brief should scaffold"
+    brief="$home/data/$id/brief.md"
+    [ "$(grep -cx '# Decisions in your PR' "$brief")" = 1 ] || fail "$variant brief must carry the Decisions section exactly once"
+    awk '/^# Project memory$/ {m=NR} /^# Decisions in your PR$/ {d=NR} /^# Definition of done$/ {o=NR} END {exit !(m && m < d && d < o)}' "$brief" \
+      || fail "$variant brief misplaced the Decisions section"
+    section="$TMP_ROOT/decisions-$variant-section.md"
+    awk '/^# Decisions in your PR$/ {f=1} /^# Definition of done$/ {f=0} f' "$brief" > "$section"
+    awk '/^```markdown$/ {f=1} f {print} f && /^```$/ {exit}' "$section" | diff -u "$expected" - >/dev/null \
+      || fail "$variant brief's Decisions block drifted from the shape PR review tooling parses"
+    assert_grep "keep a short note of each real decision" "$section" "$variant brief does not ask for notes while working"
+    assert_grep "omit the \`Instead of\` line when there was no real alternative, and omit \`Because\` only when there genuinely is no reason, never as a shortcut." "$section" \
+      "$variant brief lost the omission rules"
+    assert_grep "A deliberate omission (\"left to a follow-up\", \"part of #N\") is a decision too." "$section" \
+      "$variant brief does not count deliberate omissions as decisions"
+    assert_grep "These are NOT decisions: a mechanical consequence of another decision" "$section" \
+      "$variant brief does not rule out non-decisions"
+    assert_grep "titles under about 70 characters" "$section" "$variant brief lost the plain-words title rule"
+    assert_grep "A PR with no real decision says so in one line under the heading rather than inventing some." "$section" \
+      "$variant brief would make a worker invent decisions"
+    case "$variant" in
+      no-mistakes) where="When /no-mistakes reports CI green, and before your \`done:\` line, read the body with \`gh pr view <PR url> --json body --template '{{.body}}' > <file>\`" ;;
+      direct-PR) where="Put the section in the body you open the PR with." ;;
+      stack) where="Every layer's PR body carries its own section, for that layer's decisions." ;;
+    esac
+    assert_grep "$where" "$section" "$variant brief does not say how the section reaches its PR body"
+
+    printed=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --pr-decisions "${mode_args[@]}" 2>&1) \
+      || fail "--pr-decisions ${mode_args[*]} should print: $printed"
+    [ "$printed" = "$(cat "$section")" ] \
+      || fail "--pr-decisions ${mode_args[*]} does not print the section its brief carries"
+  done
+
+  # In no-mistakes mode the pipeline owns the body and --intent is review criteria.
+  section="$TMP_ROOT/decisions-no-mistakes-section.md"
+  assert_grep "keep the section out of \`--intent\` and add it to the PR yourself" "$section" \
+    "no-mistakes brief would let the worker's decisions become review criteria"
+  assert_grep "write it back with \`gh pr edit <PR url> --body-file <file>\`; use plain gh for both, because gh-axi escapes the body." "$section" \
+    "no-mistakes brief does not say how to write the section into the live PR body"
+  assert_grep "Change nothing else in the body" "$section" "no-mistakes brief would let the body edit drop the attestation"
+  assert_grep "A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone." "$section" \
+    "no-mistakes brief does not survive a later body rewrite"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-decisions-local direct-proj --mode local-only >/dev/null 2>&1 || fail "local-only brief should scaffold"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-decisions-scout direct-proj --scout >/dev/null 2>&1 || fail "scout brief should scaffold"
+  for brief in "$home/data/brief-decisions-local/brief.md" "$home/data/brief-decisions-scout/brief.md"; do
+    assert_no_grep "Decisions" "$brief" "$(basename "$(dirname "$brief")") opens no PR, so it must not carry the Decisions section"
+  done
+
+  before_count=$(find "$home/data" | wc -l)
+  for args in "--pr-decisions --mode local-only" "--pr-decisions --mode no-mistakes extra-id" \
+    "--pr-decisions --scout" "--pr-decisions --mode direct-PR --herdr-lab"; do
+    # shellcheck disable=SC2086 # Deliberate word splitting of the fixture arguments.
+    if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" $args >/dev/null 2>&1; then
+      fail "fm-brief.sh $args should refuse"
+    fi
+  done
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --pr-decisions --mode direct-PR >/dev/null 2>&1 || fail "--pr-decisions should print"
+  [ "$(find "$home/data" | wc -l)" = "$before_count" ] || fail "--pr-decisions wrote to the data dir"
+  pass "fm-brief.sh: every PR-based ship variant carries the PR Decisions section once, and --pr-decisions prints it"
+}
+
 test_faster_paths_use_configured_authority_without_stacked_review() {
   local home id brief
   home="$TMP_ROOT/configured-authority-home"
@@ -854,6 +944,7 @@ test_faster_paths_use_configured_authority_without_stacked_review
 test_pr_based_ships_attach_worker_screenshots
 test_stack_brief_requires_a_proven_native_stack
 test_ship_briefs_check_colleagues_work
+test_pr_based_ships_carry_the_decisions_section
 # The two standing commit-hygiene rules must survive in BOTH crewmate scaffolds and
 # stay OUT of the secondmate charter, and the Rules block must stay correctly
 # numbered around them - a stale cross-reference points a crew at the wrong rule.

@@ -248,6 +248,33 @@ test_promote_requires_and_records_the_delivery_contract() {
   pass "fm-promote: promotion requires the delivery contract and records it exactly once"
 }
 
+# A promoted scout has no ship brief, so a PR-based promotion must point the worker
+# at the command that prints the PR Decisions section, and that command must work.
+test_promote_hint_carries_the_pr_decisions_section() {
+  local home meta out cmd printed
+  home="$TMP_ROOT/promote-decisions/home"
+  mkdir -p "$home/state"
+  meta="$home/state/promote-d2.meta"
+
+  printf 'window=fm-promote-d2\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
+  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode no-mistakes --yolo off 2>&1) \
+    || fail "a no-mistakes promotion should succeed: $out"
+  cmd="$ROOT/bin/fm-brief.sh --pr-decisions --mode no-mistakes"
+  assert_contains "$out" "repeat that search just before delivering; give the PR body the Decisions section that $cmd prints; report done>" \
+    "a PR-based promotion hint did not point the worker at the PR Decisions section"
+  # shellcheck disable=SC2086 # The hint's command is run exactly as the worker would.
+  printed=$($cmd 2>&1) || fail "the command the promotion hint names should print: $printed"
+  assert_contains "$printed" "# Decisions in your PR" "the promotion hint's command did not print the Decisions section"
+  assert_contains "$printed" "When /no-mistakes reports CI green" "the promotion hint's command printed another mode's delivery step"
+
+  printf 'window=fm-promote-d2\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
+  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode local-only --yolo off 2>&1) \
+    || fail "a local-only promotion should succeed: $out"
+  assert_not_contains "$out" "Decisions" "a local-only promotion opens no PR, so its hint must not ask for a Decisions section"
+  assert_contains "$out" "repeat that search just before delivering; report done>" "a local-only promotion hint lost its delivery steps"
+  pass "fm-promote: a PR-based promotion points the worker at the PR Decisions section"
+}
+
 # The registry parser survives for the mechanical consumers only. It accepts the
 # conditional policy, maps it to its most rigorous leg for them, and exposes the
 # raw annotation for the one caller that must tell a policy from a flat mode.
@@ -288,5 +315,6 @@ test_spawn_refuses_a_brief_mode_mismatch
 test_spawn_notices_a_rigor_downgrade_against_the_registry
 test_scout_records_no_delivery_posture
 test_promote_requires_and_records_the_delivery_contract
+test_promote_hint_carries_the_pr_decisions_section
 test_project_mode_maps_the_conditional_policy
 echo "# all fm-task-delivery tests passed"
