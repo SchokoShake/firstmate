@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # fm-herdr-waiting.sh - the one owner of Herdr waiting-space placement: it parks
-# an idle worker whose only wait is a pull request's review or merge as one tab
-# of this home's shared waiting workspace, and brings it back to a workspace of
-# its own as soon as it is active again (docs/herdr-backend.md "Waiting space").
+# a worker whose only wait is a pull request's review or merge, and whose agent
+# is idle or has exited, as one tab of this home's shared waiting workspace,
+# and brings it back to a workspace of its own as soon as it is active again
+# (docs/herdr-backend.md "Waiting space").
 #
 # Usage:
 #   fm-herdr-waiting.sh reconcile
@@ -35,7 +36,8 @@
 #            Herdr says the pane is, and never moves a pane. Exit 1 means the
 #            move is still unsettled; teardown then refuses.
 # status     Read-only: one line per Herdr task of this home naming where it is
-#            and, for a visible worker, the first thing keeping it visible.
+#            and, for a visible worker, the first thing keeping it visible; a
+#            parked worker whose agent exited says so.
 #
 # A worker parks only when every one of these holds:
 #   - config/herdr-waiting-space is on (the default) and Herdr supports pane.move;
@@ -54,16 +56,22 @@
 #   - its status log holds no open decision and its last line is not
 #     needs-decision, blocked, failed, or a captain hold, so a worker waiting
 #     on the captain stays visible;
-#   - Herdr reads its agent as registered and idle or done, the busy contract
-#     reads idle, and bin/fm-crew-state.sh reads done or paused;
+#   - Herdr reads no agent in its pane, because its agent exited and nothing
+#     can be mid-turn at a bare shell, or reads its agent as registered and
+#     idle or done while the busy contract reads idle;
+#   - bin/fm-crew-state.sh reads done or paused;
 #   - the captain is not looking at its workspace.
+# Its waiting record keeps whether it parked with its agent gone, and a pass
+# that finds a parked worker's agent gone records that too.
 # A parked worker comes back when firstmate acts on it, it writes a status line
 # other than paused: or resolved, it takes a turn, an open decision appears,
-# its PR watch ends without a merge, Herdr reads its agent as working,
-# blocked, or gone, the busy contract reads busy, or the switch is off. It
-# returns to a recreated workspace with its own label, ordered after its parent
-# like a fresh projection: the parent a version 2 journal records, or for a
-# version 1 journal the one a fresh spawn from this process would use
+# its PR watch ends without a merge, an agent starts in a pane its record
+# marks gone, Herdr reads its agent as working or blocked, the busy contract
+# reads busy, or the switch is off. An agent that exits while parked keeps the
+# worker parked: a gone agent is a state it may park in. It returns to a
+# recreated workspace with its own label, ordered after its parent like a
+# fresh projection: the parent a version 2 journal records, or for a version 1
+# journal the one a fresh spawn from this process would use
 # (fm_backend_herdr_projection_parent_workspace); with no exact parent it stays
 # last, where Herdr appends it. A return whose tab is the captain's active tab
 # waits until the captain looks away.
@@ -150,6 +158,7 @@ HW_SCAN_LOCK_HELD=0
 HW_CAPABLE_SESSION=
 HW_CAPABLE=
 HW_SWITCH=
+HW_WHY=
 
 hw_release_task_locks() {
   if [ "$HW_SESSION_LOCK_HELD" = 1 ]; then
@@ -222,6 +231,8 @@ hw_load() {  # <task-id>
   HW_TAB=
   HW_PANE=
   HW_WINDOW=
+  HW_AGENT=
+  HW_AGENT_STATUS=
   fm_herdr_waiting_in_scope "$HW_META" || return 1
   fm_backend_validate_task_endpoint "$HW_META" "$1" 2>/dev/null || return 1
   [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] || return 1
@@ -325,6 +336,24 @@ hw_agent_read() {
   [ "$HW_AGENT" != live ] || HW_AGENT_STATUS=$(fm_backend_herdr_agent_status_raw "$HW_SESSION" "$HW_PANE")
 }
 
+# hw_agent_blocker: why the agent state hw_agent_read last read keeps this
+# worker visible, or nothing. No agent in the pane means its agent exited: a
+# bare shell holds no turn, and the busy contract has no agent to read there.
+hw_agent_blocker() {
+  local busy
+  case "$HW_AGENT" in
+    no-agent) return 0 ;;
+    live) ;;
+    *) printf 'its agent reads %s' "$HW_AGENT"; return 0 ;;
+  esac
+  case "$HW_AGENT_STATUS" in
+    idle|done) ;;
+    *) printf 'its agent is %s' "${HW_AGENT_STATUS:-unreadable}"; return 0 ;;
+  esac
+  busy=$(fm_busy_classify_meta "$HW_META" "$HW_ID" "$STATE")
+  [ "${busy%% *}" = idle ] || printf 'the busy contract reads %s' "${busy%% *}"
+}
+
 hw_crew_state() {
   local out
   out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-crew-state.sh" "$HW_ID" 2>/dev/null) || out=
@@ -338,7 +367,7 @@ hw_crew_state() {
 # record needs in place of the binding it lacks, for the recheck under the
 # locks.
 hw_park_blocker() {  # <cheap|full>
-  local depth=$1 now latest blocker focus busy crew
+  local depth=$1 now latest blocker focus crew
   hw_switch_on || { printf 'the waiting space is switched off'; return 0; }
   blocker=$(hw_presentation_blocker)
   [ -z "$blocker" ] || { printf '%s' "$blocker"; return 0; }
@@ -361,13 +390,8 @@ hw_park_blocker() {  # <cheap|full>
   fm_backend_herdr_workspace_holds_only "$HW_SESSION" "$HW_WS" "$HW_TAB" "$HW_PANE" \
     || { printf 'its workspace holds more than its own tab'; return 0; }
   hw_agent_read
-  [ "$HW_AGENT" = live ] || { printf 'its agent reads %s' "$HW_AGENT"; return 0; }
-  case "$HW_AGENT_STATUS" in
-    idle|done) ;;
-    *) printf 'its agent is %s' "${HW_AGENT_STATUS:-unreadable}"; return 0 ;;
-  esac
-  busy=$(fm_busy_classify_meta "$HW_META" "$HW_ID" "$STATE")
-  [ "${busy%% *}" = idle ] || { printf 'the busy contract reads %s' "${busy%% *}"; return 0; }
+  blocker=$(hw_agent_blocker)
+  [ -z "$blocker" ] || { printf '%s' "$blocker"; return 0; }
   crew=$(hw_crew_state)
   case "$crew" in
     done|paused) ;;
@@ -399,9 +423,11 @@ FMEOF
 }
 
 # hw_return_reason <cheap|full>: why this parked worker must come back now, or
-# nothing while it may stay. Needs a parsed parked record. A marker stamped in
-# the second the worker parked counts as activity: the quiet window of at least
-# one second guarantees every marker read before the park is older than that.
+# nothing while it may stay. Needs a parsed parked record, and for full the
+# agent state hw_agent_read last read (hw_return_why reads it). A marker
+# stamped in the second the worker parked counts as activity: the quiet window
+# of at least one second guarantees every marker read before the park is older
+# than that.
 hw_return_reason() {  # <cheap|full>
   local depth=$1 hold turn activity busy
   hw_switch_on || { printf 'the waiting space was switched off'; return 0; }
@@ -418,17 +444,43 @@ hw_return_reason() {  # <cheap|full>
     return 0
   fi
   [ "$depth" = full ] || return 0
-  hw_agent_read
-  case "$HW_AGENT" in
-    no-agent) printf 'its agent stopped'; return 0 ;;
-    live) ;;
-    *) return 0 ;;
-  esac
+  # No agent is where a worker whose agent exited may stay, and a pane Herdr
+  # cannot read decides nothing.
+  [ "$HW_AGENT" = live ] || return 0
+  [ "$FM_HW_AGENT" != gone ] || { printf 'an agent started in its pane'; return 0; }
   case "$HW_AGENT_STATUS" in
     working|blocked) printf 'its agent is %s' "$HW_AGENT_STATUS"; return 0 ;;
   esac
   busy=$(fm_busy_classify_meta "$HW_META" "$HW_ID" "$STATE")
   [ "${busy%% *}" != busy ] || printf 'the busy contract reads busy'
+}
+
+# hw_return_why: set HW_WHY to hw_return_reason, reading Herdr's agent state
+# only once the durable records alone would keep the worker parked.
+hw_return_why() {
+  HW_WHY=$(hw_return_reason cheap)
+  [ -z "$HW_WHY" ] || return 0
+  hw_agent_read
+  HW_WHY=$(hw_return_reason full)
+}
+
+# hw_note_agent_gone: record that a worker parked with a live agent now has
+# none, so an agent starting in its pane later brings it back. Takes only the
+# task's metadata lock, because it moves nothing.
+hw_note_agent_gone() {
+  HW_META_LOCK=$(fm_meta_lock_path "$HW_META") || return 0
+  hw_try_lock "$HW_META_LOCK" 1 || return 0
+  HW_META_LOCK_HELD=1
+  if hw_load "$HW_ID" && hw_record_present && hw_parse_record && [ "$FM_HW_PHASE" = parked ] \
+     && hw_record_binds_endpoint && [ "$FM_HW_AGENT" = live ]; then
+    hw_agent_read
+    if [ "$HW_AGENT" = no-agent ]; then
+      FM_HW_AGENT=gone
+      hw_write_record parked "$FM_HW_WORKSPACE_ID" "$FM_HW_TAB_ID" "$FM_HW_PANE_ID" "$FM_HW_WAITING_WORKSPACE_ID" \
+        || hw_warn "$HW_ID: its agent exited, but its waiting record could not note that"
+    fi
+  fi
+  hw_release_task_locks
 }
 
 # hw_record_binds_endpoint: the parsed record names exactly the recorded endpoint.
@@ -441,7 +493,7 @@ hw_record_binds_endpoint() {
 hw_write_record() {  # <phase> <workspace> <tab> <pane> <waiting-workspace>
   fm_herdr_waiting_record_write "$HW_RECORD" "$HW_ID" "$HOME_REAL" "$HW_SESSION" "$1" \
     "$2" "$3" "$4" "$FM_HW_TERMINAL_ID" "$5" "$FM_HW_REASON" \
-    "$FM_HW_STATUS_BYTES" "$FM_HW_PARKED_EPOCH" "$FM_HW_PR_OUTCOME"
+    "$FM_HW_STATUS_BYTES" "$FM_HW_PARKED_EPOCH" "$FM_HW_PR_OUTCOME" "$FM_HW_AGENT"
 }
 
 # hw_follow <new-workspace> <new-tab> <new-pane>: point every per-endpoint
@@ -582,6 +634,12 @@ hw_park() {
   [ "$FM_BACKEND_HERDR_LOCATED_PANE_ID:$FM_BACKEND_HERDR_LOCATED_TAB_ID:$FM_BACKEND_HERDR_LOCATED_WORKSPACE_ID" \
     = "$HW_PANE:$HW_TAB:$HW_WS" ] || return 1
   FM_HW_TERMINAL_ID=$FM_BACKEND_HERDR_LOCATED_TERMINAL_ID
+  # The agent is read again under the locks, and the record keeps whether one
+  # is left in the pane.
+  hw_agent_read
+  [ -z "$(hw_agent_blocker)" ] || return 1
+  FM_HW_AGENT=live
+  [ "$HW_AGENT" != no-agent ] || FM_HW_AGENT=gone
   FM_HW_STATUS_BYTES=$(hw_status_size)
   FM_HW_PARKED_EPOCH=$(date +%s)
   FM_HW_PR_OUTCOME=
@@ -702,7 +760,6 @@ hw_parse_record() {
 
 # hw_reconcile_one <task-id>: converge one task's placement.
 hw_reconcile_one() {  # <task-id>
-  local why
   hw_load "$1" || return 0
   if hw_record_present; then
     hw_parse_record || { hw_warn "$1: its waiting record is malformed; leaving it for inspection"; return 0; }
@@ -712,18 +769,20 @@ hw_reconcile_one() {  # <task-id>
         hw_warn "$1: its waiting record and its endpoint disagree; leaving both for inspection"
         return 0
       }
-      why=$(hw_return_reason full)
-      [ -n "$why" ] || return 0
+      hw_return_why
+      if [ -z "$HW_WHY" ]; then
+        [ "$FM_HW_AGENT:$HW_AGENT" != live:no-agent ] || hw_note_agent_gone
+        return 0
+      fi
     fi
     hw_lock_task 1 || return 0
     if hw_record_present && hw_parse_record; then
       if [ "$FM_HW_PHASE" != parked ]; then
         hw_settle || true
       elif hw_record_binds_endpoint; then
-        why=$(hw_return_reason cheap)
-        [ -n "$why" ] || why=$(hw_return_reason full)
-        if [ -n "$why" ]; then
-          hw_return "$why" || true
+        hw_return_why
+        if [ -n "$HW_WHY" ]; then
+          hw_return "$HW_WHY" || true
         fi
       fi
     fi
@@ -849,7 +908,7 @@ cmd_settle() {
 }
 
 cmd_status() {
-  local id blocker
+  local id blocker agent
   [ "$#" -eq 0 ] || die "status takes no arguments"
   hw_home_real || exit 0
   HW_SWITCH=$(fm_backend_herdr_waiting_preference "$CONFIG")
@@ -861,7 +920,9 @@ cmd_status() {
       if ! hw_parse_record; then
         printf '%s: waiting record malformed\n' "$id"
       elif [ "$FM_HW_PHASE" = parked ]; then
-        printf '%s: parked in %s since %s (%s)\n' "$id" "$FM_HW_WORKSPACE_ID" "$FM_HW_PARKED_EPOCH" "$FM_HW_REASON"
+        agent=
+        [ "$FM_HW_AGENT" != gone ] || agent=' - its agent has exited'
+        printf '%s: parked in %s since %s (%s)%s\n' "$id" "$FM_HW_WORKSPACE_ID" "$FM_HW_PARKED_EPOCH" "$FM_HW_REASON" "$agent"
       else
         printf '%s: move in flight (%s)\n' "$id" "$FM_HW_PHASE"
       fi

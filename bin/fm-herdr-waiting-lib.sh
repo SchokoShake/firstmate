@@ -5,8 +5,8 @@
 # owner and bin/fm-teardown.sh read and retire them the same way.
 #
 # state/<id>.herdr-waiting - present exactly while the worker is parked or one
-# of its moves is in flight. Fourteen key=value lines in this order:
-#   version=1
+# of its moves is in flight. Fifteen key=value lines in this order:
+#   version=2
 #   task_id=<id>
 #   home=<physical path of the firstmate home that parked it>
 #   session=<named Herdr session>
@@ -21,6 +21,11 @@
 #   status_bytes=<size of state/<id>.status when the worker parked>
 #   parked_epoch=<seconds since the epoch when the worker parked>
 #   pr_outcome=           empty, or merged once the watcher saw the PR merge
+#   agent=live|gone       whether Herdr read an agent in the pane when the
+#                         worker parked or, for gone, at any pass since; an
+#                         agent in a pane recorded gone has started again
+# A version 1 record, written before agent= existed, holds the first fourteen
+# lines and reads as agent=live, the only state that version parked.
 # A record whose phase is parking or returning marks a move whose bookkeeping
 # may not have finished; the placement owner settles it from where Herdr says
 # the pane is before it does anything else for that task.
@@ -32,7 +37,7 @@
 
 FM_HERDR_WAITING_RECORD_SUFFIX=".herdr-waiting"
 FM_HERDR_WAITING_HOLD_SUFFIX=".herdr-waiting-hold"
-FM_HERDR_WAITING_RECORD_KEYS='version task_id home session phase workspace_id tab_id pane_id terminal_id waiting_workspace_id reason status_bytes parked_epoch pr_outcome'
+FM_HERDR_WAITING_RECORD_KEYS='version task_id home session phase workspace_id tab_id pane_id terminal_id waiting_workspace_id reason status_bytes parked_epoch pr_outcome agent'
 
 fm_herdr_waiting_record_path() {  # <state> <task-id>
   printf '%s/%s%s' "$1" "$2" "$FM_HERDR_WAITING_RECORD_SUFFIX"
@@ -45,9 +50,10 @@ fm_herdr_waiting_hold_path() {  # <state> <task-id>
 # fm_herdr_waiting_record_parse <record> <task-id>: validate one record without
 # sourcing it. Sets FM_HW_HOME, FM_HW_SESSION, FM_HW_PHASE, FM_HW_WORKSPACE_ID,
 # FM_HW_TAB_ID, FM_HW_PANE_ID, FM_HW_TERMINAL_ID, FM_HW_WAITING_WORKSPACE_ID,
-# FM_HW_REASON, FM_HW_STATUS_BYTES, FM_HW_PARKED_EPOCH, and FM_HW_PR_OUTCOME.
+# FM_HW_REASON, FM_HW_STATUS_BYTES, FM_HW_PARKED_EPOCH, FM_HW_PR_OUTCOME, and
+# FM_HW_AGENT.
 fm_herdr_waiting_record_parse() {  # <record> <task-id>
-  local record=$1 id=$2 key line want value count=0
+  local record=$1 id=$2 key line want value count=0 version=
   FM_HW_HOME=""
   FM_HW_SESSION=""
   FM_HW_PHASE=""
@@ -60,6 +66,7 @@ fm_herdr_waiting_record_parse() {  # <record> <task-id>
   FM_HW_STATUS_BYTES=""
   FM_HW_PARKED_EPOCH=""
   FM_HW_PR_OUTCOME=""
+  FM_HW_AGENT=""
   [ -f "$record" ] && [ ! -L "$record" ] || return 1
   # shellcheck disable=SC2086 # The key list splits into one positional per key.
   set -- $FM_HERDR_WAITING_RECORD_KEYS
@@ -73,7 +80,9 @@ fm_herdr_waiting_record_parse() {  # <record> <task-id>
     case "$value" in *$'\r'*|*$'\t'*) return 1 ;; esac
     count=$((count + 1))
     case "$key" in
-      version) [ "$value" = 1 ] || return 1 ;;
+      version)
+        case "$value" in 1|2) version=$value ;; *) return 1 ;; esac
+        ;;
       task_id) [ "$value" = "$id" ] || return 1 ;;
       home) FM_HW_HOME=$value ;;
       session) FM_HW_SESSION=$value ;;
@@ -90,9 +99,15 @@ fm_herdr_waiting_record_parse() {  # <record> <task-id>
       status_bytes) FM_HW_STATUS_BYTES=$value ;;
       parked_epoch) FM_HW_PARKED_EPOCH=$value ;;
       pr_outcome) FM_HW_PR_OUTCOME=$value ;;
+      agent) FM_HW_AGENT=$value ;;
     esac
   done < "$record"
-  [ "$count" -eq 14 ] || return 1
+  case "$version:$count" in
+    1:14) FM_HW_AGENT=live ;;
+    2:15) ;;
+    *) return 1 ;;
+  esac
+  case "$FM_HW_AGENT" in live|gone) ;; *) return 1 ;; esac
   case "$FM_HW_HOME" in /*) ;; *) return 1 ;; esac
   case "$FM_HW_PHASE" in parking|parked|returning) ;; *) return 1 ;; esac
   case "$FM_HW_STATUS_BYTES:$FM_HW_PARKED_EPOCH" in *[!0-9:]*|:*|*:) return 1 ;; esac
@@ -106,15 +121,16 @@ fm_herdr_waiting_record_parse() {  # <record> <task-id>
 
 # fm_herdr_waiting_record_write <record> <task-id> <home> <session> <phase>
 #   <workspace> <tab> <pane> <terminal> <waiting-workspace> <reason>
-#   <status-bytes> <parked-epoch> <pr-outcome>
-# Atomically publish one record. The caller holds the task's metadata lock.
+#   <status-bytes> <parked-epoch> <pr-outcome> <agent>
+# Atomically publish one version 2 record. The caller holds the task's
+# metadata lock.
 fm_herdr_waiting_record_write() {
   local record=$1 id=$2 dir tmp
   dir=${record%/*}
   [ "$dir" != "$record" ] || dir=.
   tmp=$(mktemp "$dir/.${id}.herdr-waiting.XXXXXX") || return 1
   if ! {
-    printf 'version=1\n'
+    printf 'version=2\n'
     printf 'task_id=%s\n' "$id"
     printf 'home=%s\n' "$3"
     printf 'session=%s\n' "$4"
@@ -128,6 +144,7 @@ fm_herdr_waiting_record_write() {
     printf 'status_bytes=%s\n' "${12}"
     printf 'parked_epoch=%s\n' "${13}"
     printf 'pr_outcome=%s\n' "${14}"
+    printf 'agent=%s\n' "${15:-}"
   } > "$tmp" || ! fm_herdr_waiting_record_parse "$tmp" "$id" || ! mv -f "$tmp" "$record"; then
     rm -f "$tmp"
     return 1

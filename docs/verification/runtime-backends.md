@@ -1019,6 +1019,14 @@ After another re-park, forced cleanup closed the parked tab in place, Herdr remo
 A second stand-in worker holding only a version 1 presentation journal, beside a focused workspace labelled `helm` that an unrelated `notes` workspace follows, read as ready to park and parked.
 Its return, run with the `helm` pane's injected Herdr identity, brought the same terminal back under its token's title and `fm-t2` tab directly after `helm` and before `notes`, left its journal byte-identical, and kept the captain's focus; a re-park and forced cleanup then retired its records.
 The stand-in agent must stay the pane's foreground process: a script that ends by `exec`ing into `sleep` takes the `sleep` name, and Herdr no longer detects it as an agent.
+The worker whose agent exited was verified the same day on the same Herdr.
+A third stand-in worker, whose local copy is a pool slot leased to its own record's claim, had its stand-in agent exit and leave the pane at its shell, where Herdr reported no agent for the pane.
+It read as ready to park and parked as the same terminal, its waiting record said its agent had exited, status reported it parked with its agent exited, and crew state still read it as done.
+Three more passes, a paused status line, and a firstmate note left its endpoint, waiting record, and screen unchanged.
+A message steered through `bin/fm-send.sh` brought it back under its own label and `fm-hwgone` tab first, then refused to type into the shell and named `bin/fm-control.sh hwgone revive`, and the screen never showed the message.
+After a re-park, `bin/fm-control.sh hwgone revive` brought it back first and then started the stand-in agent again in the returned pane of the same terminal, which Herdr read as a live `claude` agent, with the waiting workspace removed and the captain's focus kept.
+Once that agent exited too, the worker parked again and stayed parked through `pr-outcome merged`, the watcher's retirement of its merge watch, and three more passes, and forced cleanup closed its tab while Herdr removed the emptied waiting workspace.
+A revive types its launch line into the pane's shell, so the guard first puts the stand-in ahead on that shell's `PATH` and checks that `claude` resolves to it.
 `tests/fm-herdr-waiting.test.sh` is the portable half that CI runs everywhere.
 Run the guard after every Herdr upgrade and before refreshing this record:
 
@@ -1041,7 +1049,13 @@ ok - teardown of a parked worker closes its waiting tab in place, removes the em
 ok - old format: a worker with only a version 1 journal, alone under its token title beside helm, parks
 ok - old format: it comes back as the same terminal under its token title, right after the launcher helm workspace, journal untouched
 ok - old format: a parked worker parks again once quiet, and its teardown retires every record
-FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=25899
+ok - gone agent: a worker whose agent exited, its pane at the shell, reads as ready to park
+ok - gone agent: it parks as the same shell in a waiting tab, its record and status say its agent exited, focus stayed
+ok - gone agent: three passes, a pause, and a note leave the parked worker exactly where it is
+ok - gone agent: a steer brings it back to its own workspace first and types nothing into the shell
+ok - gone agent: a revive brings the parked worker back first, then starts its agent again in its own workspace
+ok - gone agent: it parks again once its revived agent exits, stays parked through the merge, and teardown leaves no waiting workspace
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=47812
 ```
 
 ### Away-mode transport
