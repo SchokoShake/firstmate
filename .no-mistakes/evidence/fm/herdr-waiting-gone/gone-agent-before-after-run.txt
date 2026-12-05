@@ -1,0 +1,26 @@
+=== base ===
+code under test: fd094c8
+pane reads: no-agent
+$ fm-herdr-waiting.sh status
+switch: on
+hwgoneA: visible - its agent reads no-agent
+$ fm-herdr-waiting.sh reconcile
+
+$ fm-herdr-waiting.sh status
+switch: on
+hwgoneA: visible - its agent reads no-agent
+workspace of hwgoneA: └ hwgoneA · p:nEPnAmoDMOfsCtodC5mpow
+exit=0
+=== target ===
+code under test: d4bdf00
+pane reads: no-agent
+$ fm-herdr-waiting.sh status
+switch: on
+hwgoneA: visible - ready to park on the next pass
+$ fm-herdr-waiting.sh reconcile
+parked hwgoneA (PR 31 merge)
+$ fm-herdr-waiting.sh status
+switch: on
+hwgoneA: parked in w3 since 1796511476 (PR 31 merge) - its agent has exited
+workspace of hwgoneA: ⏸ waiting
+exit=0

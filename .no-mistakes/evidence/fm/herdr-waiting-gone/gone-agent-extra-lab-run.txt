@@ -1,0 +1,26 @@
+    | status: hwask: visible - it has an open decision (needs-decision)
+ok - A. owner question: a gone-agent worker with needs-decision stays visible across passes, and status names the open decision
+    | reconcile: parked hwback (PR 22 merge)
+    | status: hwback: parked in w4 since 1796511398 (PR 22 merge) - its agent has exited
+    | reconcile: returned hwback (an agent started in its pane)
+ok - B. agent restarts: an agent started by hand in a parked gone-agent pane brings the worker back as the same terminal
+    | reconcile: parked hwblk (PR 23 merge)
+    | reconcile: returned hwblk (it wrote a new status (blocked))
+ok - C. new status: a blocked line written while parked brings the gone-agent worker back
+    | reconcile: parked hwpr (PR 24 merge)
+    | reconcile: returned hwpr (its PR merge watch ended without a merge)
+ok - D. PR closed unmerged: retiring the watch brings the parked gone-agent worker back
+    | reconcile: parked hwlive (PR 25 merge)
+    | record after exit: version=2 task_id=hwlive home=<tmp> session=fm-lab-fm-hw-extra-1168635-32337 phase=parked workspace_id=wD tab_id=wD:t1 pane_id=wD:p1 terminal_id=term_661eae8ef796a6 waiting_workspace_id=wD reason=PR 25 merge status_bytes=53 parked_epoch=1796511423 pr_outcome= agent=gone 
+    | status: hwlive: parked in wD since 1796511423 (PR 25 merge) - its agent has exited
+ok - E1. agent exits while parked: three passes keep it parked, its record flips to agent=gone, status says its agent has exited
+    | fm-control interrupt exit=1: error: no agent is running at task hwlive's recorded endpoint (state: dead); there is nothing to interrupt 
+ok - E2. fm-control interrupt brings the parked gone-agent worker back to its own workspace first
+    | home2 status: hwother: visible - ready to park on the next pass
+    | home1 status (no foreign ids): switch: on;hwask: visible - it has an open decision (needs-decision);hwback: visible - it was active 32s ago;hwblk: visible - it was active 25s ago;hwlive: visible - it was active 8s ago;hwpr: visible - it has no armed PR merge watch
+ok - F. scope: three home1 passes leave home2's eligible gone-agent worker and the helm workspace untouched
+
+real	0m50.135s
+user	0m11.000s
+sys	0m6.483s
+exit=0

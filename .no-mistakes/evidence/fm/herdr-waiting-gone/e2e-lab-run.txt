@@ -1,0 +1,21 @@
+ok - real named lab holds one idle projected worker waiting on its PR merge
+ok - park: the same terminal, agent, and screen moved into a labelled waiting tab, the endpoint followed, focus stayed
+ok - a second placement pass changes nothing
+ok - return: the same terminal, agent, and screen came back under its own label, the endpoint and journal followed, the waiting workspace closed
+ok - a worker firstmate just acted on stays visible for the quiet window
+ok - steer: a real steer brings a parked worker back to a workspace of its own before it returns
+ok - teardown of a parked worker closes its waiting tab in place, removes the emptied waiting workspace, and retires its records
+ok - old format: a worker with only a version 1 journal, alone under its token title beside helm, parks
+ok - old format: it comes back as the same terminal under its token title, right after the launcher helm workspace, journal untouched
+ok - old format: a parked worker parks again once quiet, and its teardown retires every record
+ok - gone agent: a worker whose agent exited, its pane at the shell, reads as ready to park
+ok - gone agent: it parks as the same shell in a waiting tab, its record and status say its agent exited, focus stayed
+ok - gone agent: three passes, a pause, and a note leave the parked worker exactly where it is
+ok - gone agent: a steer brings it back to its own workspace first and types nothing into the shell
+ok - gone agent: a revive brings the parked worker back first, then starts its agent again in its own workspace
+ok - gone agent: it parks again once its revived agent exits, stays parked through the merge, and teardown leaves no waiting workspace
+
+real	0m47.942s
+user	0m12.864s
+sys	0m13.396s
+exit=0
