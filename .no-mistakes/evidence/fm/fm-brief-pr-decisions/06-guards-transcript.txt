@@ -1,0 +1,29 @@
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode local-only
+  exit=1  error: --pr-decisions needs a PR-based mode: local-only opens no PR
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions
+  exit=1  error: ship briefs require --mode <no-mistakes|direct-PR|local-only>; resolve it at intake from the captain's instruction and the project's registered posture in data/projects.md
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode no-mistakes --stack
+  exit=1  error: --stack requires --mode direct-PR: no-mistakes validates against the default branch only and cannot ship a stack, and local-only opens no PR
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode no-mistakes extra-id
+  exit=1  error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --scout
+  exit=1  error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --secondmate --no-projects
+  exit=1  error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode direct-PR --herdr-lab
+  exit=1  error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode bogus
+  exit=1  error: --mode must be one of no-mistakes, direct-PR, local-only (got 'bogus')
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode no-mistakes-prod-only
+  exit=1  error: no-mistakes-prod-only is a registry policy, not a task mode; classify this task's surface and resolve it to no-mistakes or direct-PR at intake
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode no-mistakes --yolo on
+  exit=1  error: --yolo is not a brief input; pass it to bin/fm-spawn.sh, which records the task's approval posture
+$ FM_HOME=$HG bin/fm-brief.sh --mode direct-PR --stack --pr-decisions   (flag order swapped)
+  exit=0  first line: # Decisions in your PR; last line: Every layer's PR body carries its own section, for that layer's decisions.
+$ FM_HOME=$HG bin/fm-brief.sh --pr-decisions --mode=no-mistakes
+  exit=0  first line: # Decisions in your PR
+data dir unchanged by every --pr-decisions call (nothing scaffolded)
+
+$ bin/fm-brief.sh --help | grep pr-decisions
+12:       fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
+13:  --pr-decisions prints the "Decisions in your PR" section a ship brief of that

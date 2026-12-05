@@ -1,0 +1,24 @@
+### Diff between the pipeline body and the edited body (only additions allowed)
+24a25,34
+> ## Decisions
+> 
+> - **The lock age is read with GNU stat's own format flag**
+>   - Chose: Detect GNU stat and use its modification-time flag.
+>   - Instead of: Parsing the human-readable stat output on every platform.
+>   - Because: The human-readable output differs by locale and broke the age check.
+> - **macOS keeps its current code path**
+>   - Chose: Leave the BSD stat call unchanged.
+>   - Because: It already reads the age correctly there.
+> 
+(diff exit=1 ; removed lines=0)
+
+### Heading order in edited body
+1:## Intent
+18:## What Changed
+25:## Decisions
+35:## Risk Assessment
+39:## Testing
+274:## Pipeline
+
+### Attestation comment preserved byte-for-byte?
+yes: <!-- no-mistakes-pipeline-attestation:v1 {"head_sha":"d51f002e17653c2c72a0e26fec35956cdb25...

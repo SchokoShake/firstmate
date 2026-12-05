@@ -1,0 +1,11 @@
+CommonMark (markdown-it) parse of the edited PR #53 body:
+found h2 heading: Decisions
+- decision: "The lock age is read with GNU stat's own format flag" (whole title is bold: True, 52 chars)
+    Chose: Detect GNU stat and use its modification-time flag.
+    Instead of: Parsing the human-readable stat output on every platform.
+    Because: The human-readable output differs by locale and broke the age check.
+- decision: 'macOS keeps its current code path' (whole title is bold: True, 33 chars)
+    Chose: Leave the BSD stat call unchanged.
+    Because: It already reads the age correctly there.
+next heading after the section: Risk Assessment
+RESULT: section parses as h2 'Decisions' -> one bullet per decision with a bold title -> nested Chose / Instead of / Because items

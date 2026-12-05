@@ -1,0 +1,31 @@
+### Disposable FM_HOME: /tmp/fm-decisions-N6Uo/home
+$ FM_HOME=$H bin/fm-brief.sh t-nm demo-proj --mode no-mistakes
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+$ FM_HOME=$H bin/fm-brief.sh t-dpr demo-proj --mode direct-PR
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+$ FM_HOME=$H bin/fm-brief.sh t-stk demo-proj --mode direct-PR --stack
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-stk/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit=0
+$ FM_HOME=$H bin/fm-brief.sh t-nmlab demo-proj --mode no-mistakes --herdr-lab
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-nmlab/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+$ FM_HOME=$H bin/fm-brief.sh t-lo demo-proj --mode local-only
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-lo/brief.md (ship, mode=local-only; replace {TASK})
+exit=0
+$ FM_HOME=$H bin/fm-brief.sh t-sc demo-proj --scout
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-sc/brief.md (scout; replace {TASK})
+exit=0
+$ FM_SECONDMATE_CHARTER=x FM_HOME=$H bin/fm-brief.sh t-sm --secondmate --no-projects
+scaffolded: /tmp/fm-decisions-N6Uo/home/data/t-sm/brief.md (secondmate charter)
+exit=0
+
+### Count of '# Decisions in your PR' / '## Decisions' / heading order per brief
+t-nm: section_headings=1 any_Decisions_mentions=3 order=[70:# Project memory 77:# Decisions in your PR 102:# Definition of done ]
+t-dpr: section_headings=1 any_Decisions_mentions=3 order=[69:# Project memory 76:# Decisions in your PR 98:# Definition of done ]
+t-stk: section_headings=1 any_Decisions_mentions=3 order=[69:# Project memory 76:# Decisions in your PR 98:# Definition of done ]
+t-nmlab: section_headings=1 any_Decisions_mentions=3 order=[85:# Project memory 92:# Decisions in your PR 117:# Definition of done ]
+t-lo: section_headings=0 any_Decisions_mentions=0 order=[70:# Project memory 77:# Definition of done ]
+t-sc: section_headings=0 any_Decisions_mentions=0 order=[56:# Definition of done ]
+t-sm: section_headings=0 any_Decisions_mentions=0 order=[50:# Definition of done ]

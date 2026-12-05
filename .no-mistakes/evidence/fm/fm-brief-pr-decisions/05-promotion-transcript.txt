@@ -1,0 +1,34 @@
+$ FM_HOME=$HP bin/fm-promote.sh p-no-mistakes --mode no-mistakes --yolo off
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+promoted p-no-mistakes to ship mode=no-mistakes yolo=off (teardown protection restored)
+next: FM_HOME=$HP bin/fm-send.sh fm-p-no-mistakes '<ship instructions for mode=no-mistakes: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/p-no-mistakes; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes prints; report done>'
+exit=0
+meta after: window=fm-p-no-mistakes worktree=/tmp/wt-p-no-mistakes kind=ship mode=no-mistakes yolo=off 
+hint names command: {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes
+running it: exit=0
+printed section == section a no-mistakes ship brief carries (02-section-t-nm.md)
+
+$ FM_HOME=$HP bin/fm-promote.sh p-direct-pr --mode direct-PR --yolo off
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+promoted p-direct-pr to ship mode=direct-PR yolo=off (teardown protection restored)
+next: FM_HOME=$HP bin/fm-send.sh fm-p-direct-pr '<ship instructions for mode=direct-PR: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/p-direct-pr; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode direct-PR prints; report done>'
+exit=0
+meta after: window=fm-p-direct-pr worktree=/tmp/wt-p-direct-pr kind=ship mode=direct-PR yolo=off 
+hint names command: {run-worktree}/bin/fm-brief.sh --pr-decisions --mode direct-PR
+running it: exit=0
+printed section == section a direct-PR ship brief carries (02-section-t-dpr.md)
+
+$ FM_HOME=$HP bin/fm-promote.sh p-local-only --mode local-only --yolo off
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+promoted p-local-only to ship mode=local-only yolo=off (teardown protection restored)
+next: FM_HOME=$HP bin/fm-send.sh fm-p-local-only '<ship instructions for mode=local-only: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/p-local-only; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; report done>'
+exit=0
+meta after: window=fm-p-local-only worktree=/tmp/wt-p-local-only kind=ship mode=local-only yolo=off 
+hint names no Decisions command
+

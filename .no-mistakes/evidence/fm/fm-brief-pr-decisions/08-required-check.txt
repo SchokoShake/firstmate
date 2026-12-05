@@ -1,0 +1,4 @@
+### Required GitHub check 'PR must be raised via no-mistakes' (run block extracted from .github/workflows/no-mistakes-required.yml), run locally
+body.md -> exit=0: Found no-mistakes signature in PR #53 body.
+body-edited.md -> exit=0: Found no-mistakes signature in PR #53 body.
+negative control (edit that drops ## Pipeline) -> exit=1: ::error::This PR was not raised through no-mistakes.

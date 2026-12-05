@@ -1,0 +1,14 @@
+c-lo (--mode local-only): byte-identical to base commit
+c-sc (--scout): byte-identical to base commit
+c-nm (--mode no-mistakes): differs from base commit; removed lines=0, added lines=25
+76a77,101
+> # Decisions in your PR
+> Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+c-dpr (--mode direct-PR): differs from base commit; removed lines=0, added lines=22
+75a76,97
+> # Decisions in your PR
+> Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+c-stk (--mode direct-PR --stack): differs from base commit; removed lines=0, added lines=22
+75a76,97
+> # Decisions in your PR
+> Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.

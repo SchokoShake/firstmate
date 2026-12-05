@@ -1,0 +1,2 @@
+not ok - no-mistakes brief must carry the Decisions section exactly once
+not ok - a PR-based promotion hint did not point the worker at the PR Decisions section (missing: 'repeat that search just before delivering; give the PR body the Decisions section that /tmp/fm-decisions-N6Uo/basecheck/bin/fm-brief.sh --pr-decisions --mode no-mistakes prints; report done>')
