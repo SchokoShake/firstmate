@@ -470,7 +470,7 @@ EOF
     assert_grep "A PR with no real decision says so in one line under the heading rather than inventing some." "$section" \
       "$variant brief would make a worker invent decisions"
     case "$variant" in
-      no-mistakes) where="When /no-mistakes reports CI green, and before your \`done:\` line, read the body with \`gh pr view <PR url> --json body --jq .body > <file>\`" ;;
+      no-mistakes) where="When /no-mistakes reports CI green, and before your \`done:\` line, read the body with \`gh pr view <PR url> --json body --template '{{.body}}' > <file>\`" ;;
       direct-PR) where="Put the section in the body you open the PR with." ;;
       stack) where="Every layer's PR body carries its own section, for that layer's decisions." ;;
     esac

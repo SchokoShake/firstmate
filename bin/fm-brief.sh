@@ -249,7 +249,7 @@ EOF
     ;;
   *) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
 The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
-When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --jq .body > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
 Change nothing else in the body: checks and later runs read the no-mistakes signature and the hidden attestation comment in it.
 A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
 EOF
