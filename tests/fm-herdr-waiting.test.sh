@@ -144,7 +144,7 @@ case "${1:-} ${2:-}" in
       resolve($p) as $r
       | if $r == null then {error: {code: "pane_not_found", message: "pane not found"}}
         else {result: {pane: (.panes[] | select(.pane_id == $r)
-          | {pane_id, tab_id, workspace_id, terminal_id,
+          | {pane_id, tab_id, workspace_id, terminal_id, foreground_cwd: (.cwd // null),
              agent: (if .agent_status != "" then "claude" else null end)})}}
         end' "$STATE")
     printf '%s\n' "$out"
@@ -154,9 +154,15 @@ case "${1:-} ${2:-}" in
     exists 'any(.panes[]; .pane_id == $v)' "${3:-}" || fail_json pane_not_found "pane not found"
     printf 'all quiet\n> \n'
     ;;
-  "pane send-keys"|"pane send-text")
+  "pane send-keys"|"pane send-text"|"pane run")
     exists 'any(.panes[]; .pane_id == $v)' "${3:-}" || fail_json pane_not_found "pane not found"
     printf '%s %s\n' "$3" "${4:-}" >> "${FM_FAKE_HERDR_SENDS:-/dev/null}"
+    # A Claude launch line typed at the pane's shell starts an idle agent there.
+    case "${4:-}" in
+      *'claude --dangerously-skip-permissions'*)
+        jq --arg p "$3" '.panes |= map(if .pane_id == $p then .agent_status = "idle" else . end)' "$STATE" | save
+        ;;
+    esac
     ;;
   "pane close")
     exists 'any(.panes[]; .pane_id == $v)' "${3:-}" || fail_json pane_not_found "pane not found"
@@ -359,13 +365,21 @@ backdate() {  # <path>...: make fixture files look long untouched
   touch -t 202001010000 "$@"
 }
 
-# add_worker <case> <task-id> <pr-number> [<journal-version>]: one projected
-# crewmate, alone in its own presentation workspace after the captain's, idle
-# at its PR's merge with an armed merge watch, exactly as spawn and the
-# PR-ready path leave it. Journal version 1 is the token-only record every
-# spawn left when it could not publish its exact binding.
-add_worker() {  # <case> <task-id> <pr-number> [<journal-version>]
+# add_worker <case> <task-id> <pr-number> [<journal-version>] [leased]: one
+# projected crewmate, alone in its own presentation workspace after the
+# captain's, idle at its PR's merge with an armed merge watch, exactly as spawn
+# and the PR-ready path leave it. Journal version 1 is the token-only record
+# every spawn left when it could not publish its exact binding. "leased" puts
+# its local copy in a treehouse pool slot the pool durably leases to the
+# record's own claim, as a fresh spawn takes it, which revive proves first.
+add_worker() {  # <case> <task-id> <pr-number> [<journal-version>] [leased]
   local dir=$1 id=$2 pr=$3 version=${4:-2} state="$1/home/state" n ws tab pane label home_real gen
+  local wt="$1/wt-$2" project="$1/project" claim
+  local -a extra=()
+  if [ "${5:-}" = leased ]; then
+    wt="$1/pool/1/$2"
+    project="$1/project-$2"
+  fi
   n=$(herdr_state "$dir" '.next')
   ws="w$n"
   tab="$ws:t$((n + 1))"
@@ -385,17 +399,26 @@ add_worker() {  # <case> <task-id> <pr-number> [<journal-version>]
   ) || fail "fixture: could not write the presentation journal for $id"
   herdr_set "$dir" '.workspaces += [{workspace_id: $ws, label: $label, active_tab_id: $tab}]
     | .tabs += [{tab_id: $tab, label: ("fm-" + $id), workspace_id: $ws}]
-    | .panes += [{pane_id: $pane, tab_id: $tab, workspace_id: $ws, terminal_id: ("term-" + $id), agent_status: "idle"}]
-    | .next += 2' --arg ws "$ws" --arg tab "$tab" --arg pane "$pane" --arg label "$label" --arg id "$id"
-  mkdir -p "$dir/wt-$id"
-  git -C "$dir/wt-$id" init -q
-  git -C "$dir/wt-$id" commit -q --allow-empty -m init
-  git -C "$dir/wt-$id" checkout -q -b "fm/$id"
+    | .panes += [{pane_id: $pane, tab_id: $tab, workspace_id: $ws, terminal_id: ("term-" + $id), agent_status: "idle", cwd: $cwd}]
+    | .next += 2' --arg ws "$ws" --arg tab "$tab" --arg pane "$pane" --arg label "$label" --arg id "$id" --arg cwd "$wt"
+  if [ "${5:-}" = leased ]; then
+    claim="fm-task:$id:l1789026480.7.7"
+    fm_git_worktree "$project" "$wt" "fm/$id"
+    : > "$dir/pool/treehouse-state.lock"
+    printf '{"worktrees":[{"name":"1","path":"%s","leased":true,"lease_holder":"%s"}]}\n' "$wt" "$claim" \
+      > "$dir/pool/treehouse-state.json"
+    extra=("lease_holder=$claim" "model=default" "effort=default" "tasktmp=$dir/tasktmp-$id")
+  else
+    mkdir -p "$wt"
+    git -C "$wt" init -q
+    git -C "$wt" commit -q --allow-empty -m init
+    git -C "$wt" checkout -q -b "fm/$id"
+  fi
   fm_write_meta "$state/$id.meta" \
     "window=$SESSION:$pane" \
     "endpoint_task_id=$id" \
-    "worktree=$dir/wt-$id" \
-    "project=$dir/project" \
+    "worktree=$wt" \
+    "project=$project" \
     "backend=herdr" \
     "harness=claude" \
     "kind=ship" \
@@ -403,7 +426,8 @@ add_worker() {  # <case> <task-id> <pr-number> [<journal-version>]
     "herdr_session=$SESSION" \
     "herdr_workspace_id=$ws" \
     "herdr_tab_id=$tab" \
-    "herdr_pane_id=$pane"
+    "herdr_pane_id=$pane" \
+    ${extra[@]+"${extra[@]}"}
   gen=$("$ROOT/bin/fm-busy-event.sh" arm "$state" "$id") || fail "fixture: could not arm the busy record for $id"
   printf 'busy_gen=%s\n' "$gen" >> "$state/$id.meta"
   "$ROOT/bin/fm-busy-event.sh" apply "$state" "$id" idle --gen "$gen" --source claude-hook --event stop \
@@ -640,6 +664,8 @@ setup_still_working() {
   printf 'working: addressing review feedback\n' >> "$1/home/state/t1.status"
   backdate "$1/home/state/t1.status"
 }
+# setup_gone_then <setup> <case>: the worker's agent exits, then <setup> runs.
+setup_gone_then() { setup_agent_gone "$2"; "$1" "$2"; }
 
 test_keeps_workers_that_must_stay_visible() {
   keep_visible switch-off "the waiting space is switched off" setup_switch_off
@@ -650,7 +676,6 @@ test_keeps_workers_that_must_stay_visible() {
   keep_visible failed "its last status is failed" setup_failed
   keep_visible captain-held "its last status is captain-held" setup_captain_held
   keep_visible agent-working "its agent is working" setup_agent_working
-  keep_visible agent-gone "its agent reads no-agent" setup_agent_gone
   keep_visible busy-record "the busy contract reads busy" setup_busy_record
   keep_visible captain-looking "the captain is looking at it" setup_captain_looking
   keep_visible shared-workspace "its workspace holds more than its own tab" setup_shared_workspace
@@ -781,11 +806,13 @@ test_never_parks_a_secondmate() {
 
 # comes_back <name> <expected-reason> <trigger-command...>: a parked worker
 # returns to a workspace of its own on the next pass after the trigger.
+# WORKER_AGENT=gone parks it with its agent already exited.
 comes_back() {  # <name> <expected-reason> <trigger...>
   local name=$1 reason=$2 dir out journal
   shift 2
   dir=$(new_case "back-$name")
   add_worker "$dir" t1 7
+  [ "${WORKER_AGENT:-live}" = live ] || setup_agent_gone "$dir"
   park "$dir" >/dev/null
   assert_parked "$dir" t1 7
   "$@" "$dir"
@@ -812,6 +839,7 @@ trigger_new_work() { printf 'working: rebasing onto main\n' >> "$1/home/state/t1
 trigger_owner_question() { printf 'needs-decision: rename the flag?\n' >> "$1/home/state/t1.status"; }
 trigger_agent_working() { set_agent "$1" t1 working; }
 trigger_agent_blocked() { set_agent "$1" t1 blocked; }
+trigger_agent_started() { set_agent "$1" t1 idle; }
 trigger_turn() { : > "$1/home/state/t1.turn-ended"; }
 trigger_switch_off() { printf 'off\n' > "$1/home/config/herdr-waiting-space"; }
 trigger_pr_closed() {
@@ -942,6 +970,186 @@ test_return_waits_while_the_captain_watches_the_parked_tab() {
   pass "a return waits while the captain is looking at the parked tab and happens once they look away"
 }
 
+# --- workers whose agent exited ---------------------------------------------------
+
+# A worker whose agent exited holds a bare shell, where no turn can run, so it
+# parks once its PR is all it waits on, whatever its busy record last said,
+# and stays parked across passes, notes, and re-declared pauses.
+test_parks_and_holds_a_worker_whose_agent_exited() {
+  local dir out gen before_herdr before_record moves pass_no
+  dir=$(new_case gone-park)
+  add_worker "$dir" t1 7
+  add_worker "$dir" t2 8
+  set_agent "$dir" t1 ""
+  set_agent "$dir" t2 ""
+  # t1's agent died mid-turn, so its busy record still claims that turn; t2's left none.
+  gen=$(meta_value "$dir" t1 busy_gen)
+  "$ROOT/bin/fm-busy-event.sh" apply "$dir/home/state" t1 busy --gen "$gen" --source claude-hook --event prompt \
+    || fail "fixture: could not record t1 as busy"
+  rm -f "$dir/home/state/t2.busy-state"
+  out=$(waiting "$dir" status)
+  assert_contains "$out" "t1: visible - ready to park on the next pass" \
+    "a worker whose agent exited mid-turn was not ready to park: $out"
+  assert_contains "$out" "t2: visible - ready to park on the next pass" \
+    "a worker whose agent exited with no busy record was not ready to park: $out"
+  out=$(park "$dir")
+  assert_contains "$out" "parked t1 (PR 7 merge)" "a worker whose agent exited did not park"
+  assert_contains "$out" "parked t2 (PR 8 merge)" "a second worker whose agent exited did not park"
+  assert_parked "$dir" t1 7
+  assert_parked "$dir" t2 8
+  [ "$(herdr_state "$dir" '[.workspaces[] | select(.label == $l)] | length' --arg l "$WAITING_LABEL")" = 1 ] \
+    || fail "workers whose agent exited did not share one waiting workspace"
+  [ "$(herdr_state "$dir" '[.panes[] | select(.terminal_id == "term-t1")] | length')" = 1 ] \
+    || fail "the parked shell did not keep its terminal"
+  out=$(waiting "$dir" status)
+  assert_contains "$out" "t1: parked in $(meta_value "$dir" t1 herdr_workspace_id) since" \
+    "status did not report the worker whose agent exited as parked: $out"
+  assert_contains "$out" "(PR 7 merge) - its agent has exited" "status did not say the parked worker's agent exited: $out"
+
+  printf '%s\n' 'paused: still waiting on the captain merge' \
+    'note: firstmate: rechecked; PR 7 still waits on the captain merge' >> "$dir/home/state/t1.status"
+  before_herdr=$(cat "$dir/herdr.json")
+  before_record=$(cat "$dir/home/state/t1.herdr-waiting")
+  moves=$(grep -c '^pane move' "$dir/herdr.log")
+  for pass_no in 1 2 3; do
+    out=$(park "$dir")
+    [ -z "$out" ] || fail "pass $pass_no moved a parked worker whose agent exited: $out"
+  done
+  [ "$(cat "$dir/herdr.json")" = "$before_herdr" ] || fail "holding a parked worker whose agent exited changed Herdr"
+  [ "$(cat "$dir/home/state/t1.herdr-waiting")" = "$before_record" ] || fail "holding a parked worker rewrote its waiting record"
+  [ "$(grep -c '^pane move' "$dir/herdr.log")" = "$moves" ] || fail "holding a parked worker moved a pane"
+  assert_captain_focus_kept "$dir"
+  assert_scoped "$dir"
+  pass "a worker whose agent exited parks once its PR is all it waits on, whatever its busy record says, and stays parked"
+}
+
+# Every other condition still holds for a worker whose agent exited, and
+# status names the real reason it stays visible.
+test_a_worker_whose_agent_exited_still_needs_every_other_condition() {
+  keep_visible gone-owner-question "it has an open decision (needs-decision)" setup_gone_then setup_owner_question
+  keep_visible gone-blocked "it has an open decision (blocked)" setup_gone_then setup_blocked
+  keep_visible gone-failed "its last status is failed" setup_gone_then setup_failed
+  keep_visible gone-captain-held "its last status is captain-held" setup_gone_then setup_captain_held
+  keep_visible gone-no-pr-watch "it has no armed PR merge watch" setup_gone_then setup_no_pr_watch
+  keep_visible gone-recent-activity "it was active" setup_gone_then setup_recent_activity
+  keep_visible gone-captain-looking "the captain is looking at it" setup_gone_then setup_captain_looking
+  keep_visible gone-shared-workspace "its workspace holds more than its own tab" setup_gone_then setup_shared_workspace
+  keep_visible gone-mid-work "its crew state is exited" setup_gone_then setup_still_working
+  keep_visible gone-switch-off "the waiting space is switched off" setup_gone_then setup_switch_off
+  keep_visible gone-no-record "it has no presentation record" setup_gone_then setup_flat_worker
+  pass "a worker whose agent exited still stays visible for every other reason, and status names it"
+}
+
+# An agent that exits while its worker is parked keeps it parked, the record
+# notes it once, and an agent starting in that pane again brings it back. A
+# record written before the agent line existed still reads as a live agent.
+test_a_parked_worker_stays_parked_when_its_agent_exits() {
+  local dir out record before
+  dir=$(new_case gone-while-parked)
+  add_worker "$dir" t1 7
+  park "$dir" >/dev/null
+  assert_parked "$dir" t1 7
+  record="$dir/home/state/t1.herdr-waiting"
+  grep -qx 'agent=live' "$record" || fail "a worker parked with an idle agent was not recorded as live: $(cat "$record")"
+  # The same record as an earlier version of the owner wrote it.
+  sed -i.bak -e 's/^version=2$/version=1/' -e '/^agent=/d' "$record" && rm -f "$record.bak"
+  out=$(waiting "$dir" status)
+  assert_contains "$out" "t1: parked in" "a version 1 waiting record no longer reads: $out"
+  assert_not_contains "$out" "its agent has exited" "a version 1 record read as an exited agent"
+  before=$(cat "$record")
+  out=$(park "$dir")
+  [ -z "$out" ] || fail "a converged pass over a version 1 record acted: $out"
+  [ "$(cat "$record")" = "$before" ] || fail "a converged pass rewrote a version 1 record"
+
+  set_agent "$dir" t1 ""
+  out=$(park "$dir")
+  [ -z "$out" ] || fail "an agent exiting brought its parked worker back: $out"
+  assert_parked "$dir" t1 7
+  if ! grep -qx 'version=2' "$record" || ! grep -qx 'agent=gone' "$record"; then
+    fail "the pass did not record that the parked worker's agent exited: $(cat "$record")"
+  fi
+  out=$(waiting "$dir" status)
+  assert_contains "$out" "(PR 7 merge) - its agent has exited" "status did not say the parked worker's agent exited: $out"
+  before=$(cat "$record")
+  out=$(park "$dir")
+  [ -z "$out" ] || fail "a later pass moved the worker whose agent exited: $out"
+  [ "$(cat "$record")" = "$before" ] || fail "a later pass rewrote the record again"
+
+  trigger_agent_started "$dir"
+  out=$(park "$dir")
+  assert_contains "$out" "returned t1 (an agent started in its pane)" "an agent starting in the parked pane did not bring it back"
+  assert_visible "$dir" t1
+  assert_captain_focus_kept "$dir"
+  assert_scoped "$dir"
+  pass "an agent exiting keeps its worker parked, the record notes it, and an agent starting there again brings it back"
+}
+
+test_a_parked_worker_whose_agent_exited_comes_back_when_needed() {
+  WORKER_AGENT=gone comes_back gone-new-work "it wrote a new status (working)" trigger_new_work
+  WORKER_AGENT=gone comes_back gone-owner-question "it wrote a new status (needs-decision)" trigger_owner_question
+  WORKER_AGENT=gone comes_back gone-pr-closed "its PR merge watch ended without a merge" trigger_pr_closed
+  WORKER_AGENT=gone comes_back gone-switch-off "the waiting space was switched off" trigger_switch_off
+  WORKER_AGENT=gone comes_back gone-agent-started "an agent started in its pane" trigger_agent_started
+  WORKER_AGENT=gone comes_back gone-agent-working "an agent started in its pane" trigger_agent_working
+  pass "a parked worker whose agent exited comes back on new work, an owner question, a closed PR, an opt-out, or a new agent"
+}
+
+# A steer to a parked worker whose agent exited brings it back first; the send
+# then refuses to type into the bare shell and names revive.
+test_a_steer_brings_back_a_parked_worker_whose_agent_exited() {
+  local dir out rc=0
+  dir=$(new_case gone-steer)
+  add_worker "$dir" t1 7
+  setup_agent_gone "$dir"
+  park "$dir" >/dev/null
+  assert_parked "$dir" t1 7
+  out=$(case_env "$dir" "$SEND" t1 "please rebase onto main" 2>&1) || rc=$?
+  expect_code 1 "$rc" "a steer to a worker whose agent exited must not report delivery"
+  assert_contains "$out" "agent has exited" "the steer did not say the agent exited: $out"
+  assert_contains "$out" "bin/fm-control.sh t1 revive" "the steer did not name revive: $out"
+  assert_visible "$dir" t1
+  [ ! -s "$dir/sends.log" ] || fail "the steer typed into the bare shell: $(cat "$dir/sends.log")"
+  out=$(park "$dir")
+  [ -z "$out" ] || fail "a just-steered worker was parked again at once: $out"
+  assert_captain_focus_kept "$dir"
+  assert_scoped "$dir"
+  pass "a steer brings a parked worker whose agent exited back first, and nothing is typed into its shell"
+}
+
+# Revive on a parked worker whose agent exited brings it back first, then
+# revives it in its own workspace as it would any stopped worker. Its id is
+# this suite's own, because the relaunch keeps a temp root named after it.
+test_revive_brings_a_parked_worker_back_first() {
+  local dir out pane parked_pane id=hwrevive
+  dir=$(new_case gone-revive)
+  FM_TEST_CLEANUP_DIRS+=("/tmp/fm-$id")
+  add_worker "$dir" "$id" 7 2 leased
+  set_agent "$dir" "$id" ""
+  park "$dir" >/dev/null
+  assert_parked "$dir" "$id" 7
+  mkdir -p "$dir/home/data/$id"
+  printf '# %s\nKeep waiting on PR 7.\n' "$id" > "$dir/home/data/$id/brief.md"
+  parked_pane=$(pane_of "$dir" "$id")
+  out=$(case_env "$dir" env FM_CONTROL_POLL=0.1 FM_CONTROL_LAUNCH_WAIT=10 FM_CONTROL_HERDR_RESTORE_WAIT=1 \
+    "$ROOT/bin/fm-control.sh" "$id" revive 2>&1) || fail "revive of a parked worker failed: $out"
+  assert_contains "$out" "revived $id via=fresh" "revive did not revive the worker: $out"
+  assert_visible "$dir" "$id"
+  pane=$(pane_of "$dir" "$id")
+  # Coming back moves the pane, which gives it a new id; nothing reached the parked one.
+  [ "$pane" != "$parked_pane" ] || fail "revive did not bring the worker back out of the waiting space"
+  assert_no_grep "$parked_pane " "$dir/sends.log" "the revive typed into the parked pane"
+  grep -q -- "^$pane .*claude --dangerously-skip-permissions" "$dir/sends.log" \
+    || fail "the revive did not launch the agent in the returned pane: $(cat "$dir/sends.log")"
+  [ "$(herdr_state "$dir" '.panes[] | select(.pane_id == $p) | .agent_status' --arg p "$pane")" = idle ] \
+    || fail "the revived pane holds no agent"
+  [ "$(herdr_state "$dir" '[.panes[] | select(.terminal_id == $t)] | length' --arg t "term-$id")" = 1 ] \
+    || fail "the revive did not keep the worker's own terminal"
+  assert_captain_focus_kept "$dir"
+  assert_scoped "$dir"
+  rm -rf "/tmp/fm-$id"
+  pass "revive brings a parked worker whose agent exited back to its own workspace first, then revives it there"
+}
+
 # --- failures never strand a pane ----------------------------------------------
 
 test_refused_move_leaves_the_worker_where_it_was() {
@@ -1026,7 +1234,7 @@ test_settle_finishes_a_move_a_crash_interrupted() {
     # shellcheck source=/dev/null
     . "$ROOT/bin/fm-herdr-waiting-lib.sh"
     fm_herdr_waiting_record_write "$dir/home/state/t1.herdr-waiting" t1 "$home_real" "$SESSION" parking \
-      "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 ""
+      "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 "" live
   ) || fail "fixture: could not write the in-flight record"
   moved=$(fake_herdr "$dir" pane move "$old_pane" --new-workspace --label "$WAITING_LABEL" --tab-label "t1 · PR 7 merge" --no-focus) \
     || fail "fixture: the fake refused the interrupted move"
@@ -1045,7 +1253,7 @@ test_settle_finishes_a_move_a_crash_interrupted() {
     # shellcheck source=/dev/null
     . "$ROOT/bin/fm-herdr-waiting-lib.sh"
     fm_herdr_waiting_record_write "$dir/home/state/t1.herdr-waiting" t1 "$home_real" "$SESSION" parking \
-      "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 ""
+      "$old_ws" "$old_tab" "$old_pane" term-t1 "" "PR 7 merge" 0 1 "" live
   ) || fail "fixture: could not write the in-flight record"
   waiting "$dir" settle t1 || fail "settle failed on a park that never moved"
   [ ! -e "$dir/home/state/t1.herdr-waiting" ] || fail "a park that never moved kept its waiting record"
@@ -1098,6 +1306,12 @@ test_steer_brings_a_parked_worker_back_first
 test_a_steer_racing_a_park_still_reaches_the_worker_in_its_own_workspace
 test_lifecycle_control_brings_a_parked_worker_back_first
 test_return_waits_while_the_captain_watches_the_parked_tab
+test_parks_and_holds_a_worker_whose_agent_exited
+test_a_worker_whose_agent_exited_still_needs_every_other_condition
+test_a_parked_worker_stays_parked_when_its_agent_exits
+test_a_parked_worker_whose_agent_exited_comes_back_when_needed
+test_a_steer_brings_back_a_parked_worker_whose_agent_exited
+test_revive_brings_a_parked_worker_back_first
 test_refused_move_leaves_the_worker_where_it_was
 test_watcher_logs_why_a_move_was_refused
 test_ambiguous_moves_settle_from_where_herdr_says_the_pane_is

@@ -2022,10 +2022,10 @@ configure_herdr_parked_teardown_case() {  # <case-dir> <phase>
       "$(fm_backend_herdr_projection_workspace_label task-x1 "$token")" fm-task-x1 || exit 1
     if [ "$phase" = parked ]; then
       fm_herdr_waiting_record_write "$case_dir/state/task-x1.herdr-waiting" task-x1 "$ROOT" fmtest parked \
-        "$ws" "$tab" "$pane" term-x1 "$ws" "PR 7 merge" 0 1 merged
+        "$ws" "$tab" "$pane" term-x1 "$ws" "PR 7 merge" 0 1 merged gone
     else
       fm_herdr_waiting_record_write "$case_dir/state/task-x1.herdr-waiting" task-x1 "$ROOT" fmtest parking \
-        "$ws" "$tab" "$pane" term-x1 "" "PR 7 merge" 0 1 ""
+        "$ws" "$tab" "$pane" term-x1 "" "PR 7 merge" 0 1 "" gone
     fi
   ) || fail "fixture: could not write the parked worker's records"
   : > "$case_dir/state/task-x1.herdr-waiting-hold"

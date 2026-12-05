@@ -8,7 +8,12 @@
 # workspace closes with its last tab. Teardown of a parked worker closes its
 # tab in place and leaves no empty waiting workspace. A worker holding only a
 # version 1 presentation journal, beside a workspace the captain named helm,
-# makes the same round trip and returns ordered right after helm.
+# makes the same round trip and returns ordered right after helm. A worker
+# whose agent exited, its pane left at the shell, parks and stays parked; a
+# steer brings it back and types nothing into the shell; a revive brings it
+# back first and starts its agent again in its own workspace; once that agent
+# exits it parks again, stays parked through its PR's merge, and its teardown
+# closes its waiting tab and the emptied waiting workspace.
 # Every Herdr operation goes through bin/fm-herdr-lab.sh on one named
 # non-default lab session, and lab teardown verifies the default session is
 # untouched. The portable regression is tests/fm-herdr-waiting.test.sh.
@@ -105,16 +110,25 @@ SH
 chmod +x "$FAKEBIN/treehouse" "$FAKEBIN/gh-axi" "$FAKEBIN/tmux"
 # A stand-in worker Herdr detects as a Claude agent: a script named after the
 # agent stays the foreground process, so its name is what Herdr reads. It must
-# not exec its sleep, which would rename the process.
+# not exec its sleep, which would rename the process. It exits, leaving its
+# pane at the shell, once a file named for its --name appears beside it.
 cat > "$AGENT_DIR/claude" <<'SH'
 #!/bin/sh
+name=
+while [ "$#" -gt 0 ]; do
+  [ "$1" != --name ] || name=${2:-}
+  shift
+done
+stop="$(dirname "$0")/exit-${name:-unnamed}"
 i=1
 while [ "$i" -le 30 ]; do
   printf 'worker scrollback line %s\n' "$i"
   i=$((i + 1))
 done
 printf 'fake claude ready\n'
-sleep 100000
+while [ ! -e "$stop" ]; do
+  sleep 1
+done
 SH
 chmod +x "$FAKEBIN/herdr" "$FAKEBIN/gh" "$FAKEBIN/no-mistakes" "$AGENT_DIR/claude"
 
@@ -147,19 +161,54 @@ label_of_tab() {
 workspace_present() {
   lab workspace list | jq -e --arg w "$1" 'any(.result.workspaces[]; .workspace_id == $w)' >/dev/null
 }
+# agent_state_of <pane>: the adapter's own read of a pane, dead, no-agent,
+# live, or unknown, which is what the waiting space parks on.
+agent_state_of() {  # <pane>
+  # shellcheck disable=SC2016 # the positional arguments expand in the child shell
+  env PATH="$FAKEBIN:$HERDR_ORIGINAL_PATH" bash -c '
+    . "$1/bin/backends/herdr.sh"
+    fm_backend_herdr_pane_agent_state "$2" "$3"
+  ' _ "$ROOT" "$HERDR_LAB_SESSION" "$1"
+}
+# stop_agent <pane>: the current worker's stand-in agent exits, as a real one
+# the captain quits does, and leaves its pane at the shell.
+stop_agent() {  # <pane>
+  local attempt=0
+  : > "$AGENT_DIR/exit-fm-$ID"
+  while [ "$(agent_state_of "$1")" != no-agent ]; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 60 ]; then
+      rm -f "$AGENT_DIR/exit-fm-$ID"
+      fail "Herdr still reads an agent in the pane of $ID after it exited: $(agent_state_of "$1")"
+    fi
+    sleep 0.5
+  done
+  rm -f "$AGENT_DIR/exit-fm-$ID"
+}
 
-# start_worker <id> <pr> <journal-version> [<parent-ws> <parent-label>]: one
-# projected worker, as spawn leaves it: alone in its own presentation
+# start_worker <id> <pr> <journal-version> [<parent-ws> <parent-label> [leased]]:
+# one projected worker, as spawn leaves it: alone in its own presentation
 # workspace, idle at its PR's merge with an armed merge watch. Version 2 binds
 # it beneath <parent-ws>; version 1 is the token-only journal every spawn left
-# when it could not publish its exact binding. Sets ID, PR, WT, LABEL, WS,
-# TAB, PANE, TERMINAL, and SCREEN for the assertions that follow.
-start_worker() {  # <id> <pr> <journal-version> [<parent-ws> <parent-label>]
-  local version=$3 parent_ws=${4:-} parent_label=${5:-} token worker gen attempt
+# when it could not publish its exact binding. "leased" puts its local copy in
+# a pool slot the pool durably leases to its record's own claim, as a fresh
+# spawn takes it, which a revive proves first. Sets ID, PR, WT, LABEL, WS, TAB,
+# PANE, TERMINAL, and SCREEN for the assertions that follow.
+start_worker() {  # <id> <pr> <journal-version> [<parent-ws> <parent-label> [leased]]
+  local version=$3 parent_ws=${4:-} parent_label=${5:-} token worker gen attempt claim=
   ID=$1
   PR=$2
   WT="$TMP_ROOT/wt-$ID"
+  if [ "${6:-}" = leased ]; then
+    WT="$TMP_ROOT/pool/1/$ID"
+    claim="fm-task:$ID:l1789026480.7.7"
+  fi
   fm_git_worktree "$TMP_ROOT/project-$ID" "$WT" "fm/$ID"
+  if [ -n "$claim" ]; then
+    : > "$TMP_ROOT/pool/treehouse-state.lock"
+    printf '{"worktrees":[{"name":"1","path":"%s","leased":true,"lease_holder":"%s"}]}\n' "$WT" "$claim" \
+      > "$TMP_ROOT/pool/treehouse-state.json"
+  fi
   token=$(
     # Not followed: the adapter read from a fixture subshell would make
     # ShellCheck treat every later use of STATE as modified in a subshell.
@@ -182,7 +231,7 @@ start_worker() {  # <id> <pr> <journal-version> [<parent-ws> <parent-label>]
         "$HERDR_LAB_SESSION" "$WS" "$TAB" "$PANE" "$parent_ws" "$parent_label" "$LABEL" "fm-$ID"
     ) || fail "could not bind the presentation journal for $ID"
   fi
-  lab pane run "$PANE" "$AGENT_DIR/claude" >/dev/null || fail "could not start the stand-in agent for $ID"
+  lab pane run "$PANE" "$AGENT_DIR/claude --name fm-$ID" >/dev/null || fail "could not start the stand-in agent for $ID"
   attempt=0
   while [ "$attempt" -lt 60 ]; do
     [ "$(lab agent get "$PANE" 2>/dev/null | jq -r '.result.agent.agent_status // empty')" = idle ] && break
@@ -198,6 +247,7 @@ start_worker() {  # <id> <pr> <journal-version> [<parent-ws> <parent-label>]
     printf '%s\n' "window=$HERDR_LAB_SESSION:$PANE" "endpoint_task_id=$ID" "worktree=$WT" \
       "project=$TMP_ROOT/project-$ID" "backend=herdr" "harness=claude" "kind=ship" "mode=no-mistakes" \
       "herdr_session=$HERDR_LAB_SESSION" "herdr_workspace_id=$WS" "herdr_tab_id=$TAB" "herdr_pane_id=$PANE"
+    [ -z "$claim" ] || printf '%s\n' "lease_holder=$claim" "model=default" "effort=default" "tasktmp=/tmp/fm-$ID"
   } > "$STATE/$ID.meta"
   gen=$("$ROOT/bin/fm-busy-event.sh" arm "$STATE" "$ID") || fail "could not arm the busy record for $ID"
   printf 'busy_gen=%s\n' "$gen" >> "$STATE/$ID.meta"
@@ -423,3 +473,149 @@ for record in meta herdr-presentation herdr-waiting herdr-waiting-hold; do
   [ ! -e "$STATE/$ID.$record" ] || fail "teardown left the parked old-format worker's $record record"
 done
 pass 'old format: a parked worker parks again once quiet, and its teardown retires every record'
+
+# A worker whose agent exited, the clutter the waiting space exists to clear:
+# its stand-in exits and leaves the pane at the shell, as a real agent the
+# captain quits does. Its local copy is a pool slot leased to its own claim, so
+# a revive can prove the copy is its own.
+start_worker hwgone 9 2 "$ANCHOR_WS" firstmate leased
+FM_TEST_CLEANUP_DIRS+=("/tmp/fm-$ID")
+mkdir -p "$HOME_DIR/data/$ID"
+printf '# %s\n\nKeep waiting on PR %s.\n' "$ID" "$PR" > "$HOME_DIR/data/$ID/brief.md"
+stop_agent "$PANE"
+[ "$(lab pane get "$PANE" | jq -r '.result.pane.terminal_id')" = "$TERMINAL" ] || fail 'the exited agent took its terminal with it'
+# A revive types its launch line into this shell; make sure it starts the
+# stand-in, never a real agent.
+WHICH="$TMP_ROOT/which-claude-$ID"
+lab pane run "$PANE" "export PATH='$AGENT_DIR':\"\$PATH\"; command -v claude > '$WHICH'" >/dev/null \
+  || fail "could not point the shell of $ID at the stand-in agent"
+attempt=0
+while [ ! -s "$WHICH" ] && [ "$attempt" -lt 40 ]; do
+  sleep 0.25
+  attempt=$((attempt + 1))
+done
+[ "$(cat "$WHICH" 2>/dev/null)" = "$AGENT_DIR/claude" ] \
+  || fail "the shell of $ID does not resolve claude to the stand-in: $(cat "$WHICH" 2>/dev/null)"
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" status 2>&1) || fail "status failed: $OUT"
+case "$OUT" in *"$ID: visible - ready to park on the next pass"*) ;; *) fail "the worker whose agent exited was not ready to park: $OUT" ;; esac
+pass 'gone agent: a worker whose agent exited, its pane at the shell, reads as ready to park'
+
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>"$TMP_ROOT/gone-park.err") \
+  || fail "the gone-agent placement pass failed: $(cat "$TMP_ROOT/gone-park.err")"
+case "$OUT" in *"parked $ID (PR $PR merge)"*) ;; *) fail "the worker whose agent exited was not parked: $OUT $(cat "$TMP_ROOT/gone-park.err")" ;; esac
+G_PANE=$(meta_value herdr_pane_id)
+G_WS=$(meta_value herdr_workspace_id)
+[ "$(label_of_workspace "$G_WS")" = "$WAITING_LABEL" ] || fail 'the worker whose agent exited is not in the waiting workspace'
+[ "$(lab pane get "$G_PANE" | jq -r '.result.pane.terminal_id')" = "$TERMINAL" ] || fail 'the parked shell is not the same terminal'
+[ "$(agent_state_of "$G_PANE")" = no-agent ] || fail 'the parked pane no longer reads as a bare shell'
+workspace_present "$WS" && fail "the gone-agent worker's own workspace outlived its last tab"
+grep -qx 'agent=gone' "$STATE/$ID.herdr-waiting" || fail "the waiting record does not say the agent exited: $(cat "$STATE/$ID.herdr-waiting")"
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'parking the gone-agent worker moved the captain focus'
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" status 2>&1) || fail "status failed: $OUT"
+case "$OUT" in *"$ID: parked in $G_WS since "*"(PR $PR merge) - its agent has exited"*) ;; *) fail "status did not report the parked worker whose agent exited: $OUT" ;; esac
+CREW=$(production "$ROOT/bin/fm-crew-state.sh" "$ID")
+case "$CREW" in 'state: done'*) ;; *) fail "crew state did not read the parked worker whose agent exited: $CREW" ;; esac
+pass 'gone agent: it parks as the same shell in a waiting tab, its record and status say its agent exited, focus stayed'
+
+printf '%s\n' 'paused: still waiting on the captain merge' \
+  "note: firstmate: rechecked; PR $PR still waits on the captain merge" >> "$STATE/$ID.status"
+BEFORE_META=$(cat "$STATE/$ID.meta")
+BEFORE_RECORD=$(cat "$STATE/$ID.herdr-waiting")
+G_SCREEN=$(screen_of "$G_PANE")
+for pass_no in 1 2 3; do
+  OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "hold pass $pass_no failed: $OUT"
+  [ -z "$OUT" ] || fail "hold pass $pass_no moved the parked worker whose agent exited: $OUT"
+  sleep 1
+done
+[ "$(cat "$STATE/$ID.meta")" = "$BEFORE_META" ] || fail 'holding the parked worker rewrote its endpoint'
+[ "$(cat "$STATE/$ID.herdr-waiting")" = "$BEFORE_RECORD" ] || fail 'holding the parked worker rewrote its waiting record'
+[ "$(meta_value herdr_pane_id)" = "$G_PANE" ] && [ "$(label_of_workspace "$G_WS")" = "$WAITING_LABEL" ] \
+  || fail 'the worker whose agent exited left the waiting space while held'
+[ "$(screen_of "$G_PANE")" = "$G_SCREEN" ] || fail 'holding the parked worker changed its screen'
+pass 'gone agent: three passes, a pause, and a note leave the parked worker exactly where it is'
+
+# A steer brings it back first; the send then refuses to type into the bare
+# shell and names the revive that would start its agent again.
+RC=0
+production "$ROOT/bin/fm-send.sh" "$ID" "please rebase onto main" > "$TMP_ROOT/gone-steer.out" 2>&1 || RC=$?
+[ "$RC" = 1 ] || fail "a steer to a worker whose agent exited exited $RC: $(cat "$TMP_ROOT/gone-steer.out")"
+if ! grep -q 'agent has exited' "$TMP_ROOT/gone-steer.out" \
+  || ! grep -qF "bin/fm-control.sh $ID revive" "$TMP_ROOT/gone-steer.out"; then
+  fail "the steer did not say the agent exited and name revive: $(cat "$TMP_ROOT/gone-steer.out")"
+fi
+V_PANE=$(meta_value herdr_pane_id)
+V_TAB=$(meta_value herdr_tab_id)
+V_WS=$(meta_value herdr_workspace_id)
+[ "$(lab pane get "$V_PANE" | jq -r '.result.pane | "\(.workspace_id) \(.tab_id) \(.terminal_id)"')" = "$V_WS $V_TAB $TERMINAL" ] \
+  || fail 'the steered endpoint is not the same terminal'
+[ "$(label_of_workspace "$V_WS")" = "$LABEL" ] || fail 'the steer did not bring the worker whose agent exited back under its own label'
+[ "$(label_of_tab "$V_WS" "$V_TAB")" = "fm-$ID" ] || fail 'the steered worker lost its usual tab label'
+workspace_present "$G_WS" && fail 'the waiting workspace outlived the steered worker'
+[ ! -e "$STATE/$ID.herdr-waiting" ] || fail 'the steered worker kept its waiting record'
+case "$(screen_of "$V_PANE")" in *'please rebase'*) fail 'the steer typed into the bare shell' ;; esac
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the steer moved the captain focus'
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "the post-steer pass failed: $OUT"
+[ -z "$OUT" ] || fail "a worker firstmate just steered was parked again at once: $OUT"
+pass 'gone agent: a steer brings it back to its own workspace first and types nothing into the shell'
+
+# Revive: park it again once the quiet window has passed, then revive it. It
+# comes back first, and its agent starts again in its own workspace.
+touch -t 202001010000 "$STATE/$ID.meta" "$STATE/$ID.status" "$STATE/$ID.herdr-waiting-hold"
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "the pre-revive park pass failed: $OUT"
+case "$OUT" in *"parked $ID (PR $PR merge)"*) ;; *) fail "the worker whose agent exited did not park before the revive: $OUT" ;; esac
+G_WS=$(meta_value herdr_workspace_id)
+G_PANE=$(meta_value herdr_pane_id)
+production env FM_CONTROL_POLL=0.2 "$ROOT/bin/fm-control.sh" "$ID" revive > "$TMP_ROOT/revive.out" 2>&1 \
+  || fail "revive of the parked worker failed: $(cat "$TMP_ROOT/revive.out")"
+grep -q "revived $ID via=fresh" "$TMP_ROOT/revive.out" || fail "the revive did not start the agent again: $(cat "$TMP_ROOT/revive.out")"
+R_PANE=$(meta_value herdr_pane_id)
+R_TAB=$(meta_value herdr_tab_id)
+R_WS=$(meta_value herdr_workspace_id)
+[ "$R_PANE" != "$G_PANE" ] || fail 'the revive acted on the parked pane'
+[ "$(lab pane get "$R_PANE" | jq -r '.result.pane | "\(.workspace_id) \(.tab_id) \(.terminal_id)"')" = "$R_WS $R_TAB $TERMINAL" ] \
+  || fail 'the revived endpoint is not the same terminal'
+[ "$(label_of_workspace "$R_WS")" = "$LABEL" ] || fail 'the revived worker is not back under its own label'
+workspace_present "$G_WS" && fail 'the waiting workspace outlived the revived worker'
+[ ! -e "$STATE/$ID.herdr-waiting" ] || fail 'the revived worker kept its waiting record'
+[ "$(agent_state_of "$R_PANE")" = live ] || fail "the revived pane holds no agent: $(agent_state_of "$R_PANE")"
+[ "$(lab agent get "$R_PANE" | jq -r '.result.agent.agent')" = claude ] || fail 'Herdr does not read the revived agent as claude'
+case "$(screen_of "$R_PANE")" in *'fake claude ready'*) ;; *) fail 'the revived agent did not draw its screen' ;; esac
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the revive moved the captain focus'
+pass 'gone agent: a revive brings the parked worker back first, then starts its agent again in its own workspace'
+
+# Its agent exits again; once quiet it parks again, its PR merges, and passes
+# keep it parked until teardown closes its tab and the emptied waiting space.
+stop_agent "$R_PANE"
+touch -t 202001010000 "$STATE/$ID.meta" "$STATE/$ID.status" "$STATE/$ID.herdr-waiting-hold"
+OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "the post-revive park pass failed: $OUT"
+case "$OUT" in *"parked $ID (PR $PR merge)"*) ;; *) fail "the worker did not park once its revived agent exited: $OUT" ;; esac
+T_PANE=$(meta_value herdr_pane_id)
+T_WS=$(meta_value herdr_workspace_id)
+[ "$(label_of_workspace "$T_WS")" = "$WAITING_LABEL" ] || fail 'the worker is not parked before its merge'
+grep -qx 'agent=gone' "$STATE/$ID.herdr-waiting" || fail "the re-parked record does not say the agent exited: $(cat "$STATE/$ID.herdr-waiting")"
+production "$ROOT/bin/fm-herdr-waiting.sh" pr-outcome "$ID" merged > "$TMP_ROOT/pr-outcome.out" 2>&1 \
+  || fail "pr-outcome refused the merge: $(cat "$TMP_ROOT/pr-outcome.out")"
+(
+  # shellcheck source=bin/fm-pr-lib.sh
+  . "$ROOT/bin/fm-pr-lib.sh"
+  fm_pr_poll_snapshot_capture "$STATE" "$ID" "$ROOT/bin/fm-pr-poll.sh" \
+    && fm_pr_poll_retirement_publish "$STATE" "$ID" "$ROOT/bin/fm-pr-poll.sh" merged \
+    && fm_pr_poll_retirement_recover_one "$STATE" "$ID" "$ROOT/bin/fm-pr-poll.sh"
+) || fail 'could not retire the merged PR watch as the watcher does'
+for pass_no in 1 2 3; do
+  OUT=$(production "$ROOT/bin/fm-herdr-waiting.sh" reconcile 2>&1) || fail "post-merge pass $pass_no failed: $OUT"
+  [ -z "$OUT" ] || fail "post-merge pass $pass_no moved the merged worker: $OUT"
+done
+[ "$(meta_value herdr_pane_id)" = "$T_PANE" ] && [ "$(label_of_workspace "$T_WS")" = "$WAITING_LABEL" ] \
+  || fail 'the merged worker left the waiting space before teardown'
+grep -qx 'pr_outcome=merged' "$STATE/$ID.herdr-waiting" || fail 'the waiting record did not keep the merge'
+touch "$STATE/.last-watcher-beat"
+production "$ROOT/bin/fm-teardown.sh" "$ID" --force > "$TMP_ROOT/gone-teardown.out" 2>&1 \
+  || fail "teardown of the parked worker whose agent exited failed: $(cat "$TMP_ROOT/gone-teardown.out")"
+lab pane get "$T_PANE" >/dev/null 2>&1 && fail 'teardown left the parked shell running'
+workspace_present "$T_WS" && fail 'teardown left an empty waiting workspace behind the worker whose agent exited'
+[ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'teardown of the worker whose agent exited moved the captain focus'
+for record in meta herdr-presentation herdr-waiting herdr-waiting-hold; do
+  [ ! -e "$STATE/$ID.$record" ] || fail "teardown left the gone-agent worker's $record record"
+done
+pass 'gone agent: it parks again once its revived agent exits, stays parked through the merge, and teardown leaves no waiting workspace'
