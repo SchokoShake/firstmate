@@ -164,7 +164,7 @@ family_for_basename() {
     fm-backend-herdr-eventwait-smoke.test.sh|fm-backend-herdr-presentation-e2e.test.sh|\
     fm-backend-herdr-launcher-workspace-e2e.test.sh|\
     fm-backend-herdr-prune-safety-e2e.test.sh|fm-backend-herdr-respawn-idem-e2e.test.sh|\
-    fm-herdr-session-cleanup-e2e.test.sh|\
+    fm-herdr-session-cleanup-e2e.test.sh|fm-herdr-waiting-e2e.test.sh|\
     fm-backend-herdr-smoke.test.sh|fm-backend-herdr-workspace-per-home-e2e.test.sh|\
     fm-control-herdr-smoke.test.sh)
       printf '%s\n' real-herdr-gated
@@ -204,7 +204,8 @@ family_for_basename() {
     fm-backend-herdr.test.sh|fm-backend-tmux-smoke.test.sh|fm-backend.test.sh|\
     fm-tmux-agent-liveness.test.sh|fm-agent-view-pilot.test.sh|\
     fm-control.test.sh|fm-control-relaunch.test.sh|fm-restart-recovery.test.sh|\
-    fm-herdr-session-cleanup.test.sh|fm-send-resolve-key.test.sh|fm-send-strict.test.sh|fm-send-exited-agent.test.sh|\
+    fm-herdr-session-cleanup.test.sh|fm-herdr-waiting.test.sh|\
+    fm-send-resolve-key.test.sh|fm-send-strict.test.sh|fm-send-exited-agent.test.sh|\
     fm-spawn-batch.test.sh|\
     fm-spawn-dispatch-profile.test.sh|\
     fm-trace-context-spawn.test.sh|fm-spawn-worktree-settle.test.sh|\
@@ -878,6 +879,15 @@ families_for_changed_path() {
       printf '%s\n' session-bootstrap
       printf '%s\n' real-herdr-gated
       printf '%s\n' backend-dispatch
+      ;;
+    bin/fm-herdr-waiting.sh|bin/fm-herdr-waiting-lib.sh)
+      # Waiting-space placement: its own portable suite and the steer and
+      # control hooks (backend-dispatch), the lab round trip
+      # (real-herdr-gated), and teardown, which sources the record library
+      # (pr-forge).
+      printf '%s\n' backend-dispatch
+      printf '%s\n' real-herdr-gated
+      printf '%s\n' pr-forge
       ;;
     bin/backends/zellij*|tests/zellij-test-safety.sh)
       printf '%s\n' zellij

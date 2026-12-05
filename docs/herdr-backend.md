@@ -173,6 +173,45 @@ Operational compromises:
 `tests/fm-herdr-session-cleanup-e2e.test.sh` covers the restored-shell cleanup in a guarded non-default named lab.
 `tests/fm-backend-herdr-focus-flash-e2e.test.sh` reproduces the raw explicit-close focus steal on the installed release and proves the focus-safe emptying-close plan removes a doomed workspace with no wrong-focus interval; [`verification/runtime-backends.md`](verification/runtime-backends.md#workspace-removal-focus-safety) owns the active versioned evidence.
 
+## Waiting space
+
+A worker whose only remaining wait is its pull request's review or merge moves out of the sidebar into one shared waiting workspace, and comes back to a workspace of its own as soon as it is needed again.
+The waiting workspace is labelled `⏸ waiting` for the primary home and `⏸ waiting · <home-label>` for a secondmate home.
+It holds one tab per parked worker, labelled with the task and its reason, such as `t1 · PR 7 merge`.
+The first worker to park creates it, and Herdr removes it when its last tab leaves.
+Herdr moves the terminal itself, so the worker's process, conversation, scrollback, screen, and native agent state survive both moves; only its pane, tab, and workspace ids change.
+
+The waiting space is on by default in every Herdr home.
+A home turns it off by writing `off` into local gitignored `config/herdr-waiting-space`.
+An absent or empty file and the value `on` keep it on, values are compared with whitespace stripped and case ignored, and an unrecognized value warns and keeps it off, because rearranging the captain's sidebar on a guess is worse than leaving a worker visible.
+Turning it off brings every parked worker back on the next pass.
+The setting is inherited into secondmate homes under the primary-authoritative contract owned by [`secondmate-provisioning`](../.agents/skills/secondmate-provisioning/SKILL.md), so the primary's file governs the whole fleet and its absence means the default everywhere.
+Other runtime backends ignore the file.
+
+`bin/fm-herdr-waiting.sh` is the single placement owner, and its header owns the exact conditions, timing knobs, and subcommands.
+The watcher runs its reconciliation pass, which decides each of this home's workers from current state alone, so a missed or repeated pass converges on the same layout.
+A worker parks only when it is this home's own crewmate or scout, alone in its projected presentation workspace, with an armed PR merge watch, untouched for the owner's quiet window, with no open decision and no decision request, blocker, failure, or captain hold as its last status, and read as idle by Herdr's native agent state, the busy contract, and crew state.
+A worker waiting on the captain's answer or decision therefore stays in its own workspace, and a parked worker whose wait turns into one on the captain comes back.
+A worker on the flat layout already lives as a tab of its home workspace and is never moved, and neither is a secondmate or a remote route.
+
+A parked worker comes back when firstmate steers it or drives its lifecycle, writes a status line other than a pause or a resolved decision, opens a decision, takes a turn, is read by Herdr as working, blocked, or gone, is read as busy by the busy contract, or has its PR closed without a merge, and when the switch turns off.
+`bin/fm-send.sh` and `bin/fm-control.sh` bring the worker back before they read its endpoint, so a steer or lifecycle action reaches it in its own workspace, even one that arrives while the worker is being parked.
+It returns to a recreated workspace with its usual presentation label and `fm-<id>` tab, ordered after its home workspace like a fresh projection, and its presentation journal is rebound so restart reclaim and session-start cleanup keep working.
+A merged PR keeps the worker parked, because cleanup closes its tab inside the waiting workspace.
+
+Every move rewrites the task's `window=` and Herdr ids through the endpoint owner in `bin/fm-backend.sh` and re-keys the watcher's per-window markers, so peek, send, control, crew state, busy reads, liveness and stale detection, the session-start digest, revive, and teardown all follow the pane with no knowledge of the waiting space.
+The owner holds the task's metadata lock and then the named session's presentation lock, never parks a worker from the workspace the captain has focused, moves without focusing, and restores the captain's exact workspace and tab afterwards.
+A return that would move the tab the captain is looking at waits until they look away; a steer or lifecycle action in that moment reaches the worker where it is.
+Each move is recorded before Herdr is asked, so a move a crash or a lost response interrupted is settled from where Herdr then says the pane is, before anything else happens to that task.
+A refused move changes nothing, leaves the worker where it was, and names Herdr's reason in a warning.
+Cleanup of a parked worker closes its tab inside the waiting workspace, Herdr removes the emptied waiting workspace with it, and the waiting records retire with the task.
+Cleanup refuses while a move is still unsettled and names the command that settles it.
+The owner moves only panes this home records as its own direct reports and positively locates in their named session; it never touches another home's workspaces, a secondmate's own pane, the captain's workspaces, or any pane it does not record.
+
+`tests/fm-herdr-waiting.test.sh` pins placement, every return trigger, a steer racing a park, endpoint following, focus safety, refused and interrupted moves, and scope against a stateful stand-in Herdr.
+`tests/fm-herdr-waiting-e2e.test.sh` drives the real park, return, steer, and parked-worker cleanup in a guarded named lab, and [`verification/runtime-backends.md`](verification/runtime-backends.md#waiting-space) records the dated evidence.
+`tests/fm-teardown.test.sh` pins parked-worker cleanup and the unsettled-move refusal, and `tests/fm-secondmate-harness.test.sh` pins the switch's inheritance.
+
 ## Default-tab prune safety
 
 `herdr workspace create` seeds one default tab.
@@ -200,6 +239,7 @@ herdr_pane_id=<pane-id>
 A Herdr pane id contains a colon, so the adapter splits `window=` on the first colon only.
 The recorded pane is the operational fast path.
 Workspace and tab ids support verification and cleanup but are not inferred from mutable labels during normal operation.
+A [waiting-space](#waiting-space) move changes a live worker's workspace, tab, and pane ids, and its owner rewrites them together with `window=`.
 
 ## Current transport behavior
 
@@ -338,6 +378,7 @@ Tests use thin compatibility wrappers in `tests/herdr-test-safety.sh` and never 
 - OpenCode 1.18.4 can accept Enter while busy without clearing the composer.
   The tmux backend has a busy-queue fallback, but Herdr still reports this case as submit pending and needs a separate adapter fix.
 - Only tmux and Herdr can host the away-mode supervisor terminal.
+- The waiting space needs Herdr's pane move; on a release without it every worker stays in its own workspace.
 
 ## Regression entry points
 
@@ -352,6 +393,8 @@ tests/fm-backend-herdr-presentation-e2e.test.sh
 tests/fm-backend-herdr-eventwait-smoke.test.sh
 tests/fm-herdr-session-cleanup.test.sh
 tests/fm-herdr-session-cleanup-e2e.test.sh
+tests/fm-herdr-waiting.test.sh
+tests/fm-herdr-waiting-e2e.test.sh
 tests/fm-afk-inject-herdr-e2e.test.sh
 tests/fm-afk-pi-herdr-return-e2e.test.sh
 ```

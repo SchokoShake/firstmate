@@ -531,6 +531,48 @@ fm_backend_validate_task_endpoint() {  # <meta-file> <task-id>
   return 0
 }
 
+# fm_backend_meta_rebind_herdr_endpoint: the one writer that moves a recorded
+# Herdr endpoint to the new workspace, tab, and pane ids a verified pane move
+# gave the SAME terminal (bin/fm-herdr-waiting.sh is its caller). The caller
+# holds the task's metadata lock. Compare-and-swap: the record must validate
+# as this task's Herdr endpoint and still name exactly the old ids, or nothing
+# is written. The window and the three Herdr id lines are rewritten in place
+# and every other line keeps its bytes and position, because readers such as
+# bin/fm-pr-lib.sh's identity parse depend on line order. The new record is
+# validated before it atomically replaces the old one.
+fm_backend_meta_rebind_herdr_endpoint() {  # <meta> <task-id> <old-workspace> <old-tab> <old-pane> <new-workspace> <new-tab> <new-pane>
+  local meta=$1 id=$2 old_ws=$3 old_tab=$4 old_pane=$5 new_ws=$6 new_tab=$7 new_pane=$8
+  local session dir base tmp
+  [ -f "$meta" ] && [ ! -L "$meta" ] || return 1
+  fm_backend_validate_task_endpoint "$meta" "$id" 2>/dev/null || return 1
+  [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] || return 1
+  session=$(fm_backend_meta_exact_value "$meta" herdr_session) || return 1
+  [ "$(fm_backend_meta_exact_value "$meta" herdr_workspace_id)" = "$old_ws" ] \
+    && [ "$(fm_backend_meta_exact_value "$meta" herdr_tab_id)" = "$old_tab" ] \
+    && [ "$(fm_backend_meta_exact_value "$meta" herdr_pane_id)" = "$old_pane" ] \
+    && [ "$FM_BACKEND_VALIDATED_TARGET" = "$session:$old_pane" ] || return 1
+  fm_backend_endpoint_atom_valid "$new_ws" \
+    && fm_backend_endpoint_atom_valid "${new_tab//:/_}" \
+    && fm_backend_endpoint_atom_valid "${new_pane//:/_}" || return 1
+  dir=${meta%/*}
+  base=${meta##*/}
+  [ "$dir" != "$meta" ] || dir=.
+  tmp=$(mktemp "$dir/.${base}.herdr-rebind.XXXXXX") || return 1
+  if ! awk -v window="$session:$new_pane" -v ws="$new_ws" -v tab="$new_tab" -v pane="$new_pane" '
+      /^window=/ { print "window=" window; next }
+      /^herdr_workspace_id=/ { print "herdr_workspace_id=" ws; next }
+      /^herdr_tab_id=/ { print "herdr_tab_id=" tab; next }
+      /^herdr_pane_id=/ { print "herdr_pane_id=" pane; next }
+      { print }
+    ' "$meta" > "$tmp" \
+    || ! fm_backend_validate_task_endpoint "$tmp" "$id" 2>/dev/null \
+    || [ "$FM_BACKEND_VALIDATED_TARGET" != "$session:$new_pane" ] \
+    || ! mv -f "$tmp" "$meta"; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+
 fm_backend_meta_for_window() {  # <target> <state-dir>
   local target=$1 state=$2 meta window terminal
   for meta in "$state"/*.meta; do
@@ -1075,6 +1117,20 @@ fm_backend_clear_transition() {  # <backend> <state_dir> <window>
   fm_backend_source "$backend" || return 1
   case "$backend" in
     herdr) fm_backend_herdr_clear_transition "$@" ;;
+    *) return 0 ;;
+  esac
+}
+
+# fm_backend_rekey_transition: carry a push-transition dedupe marker from an
+# endpoint's old window to the new one after the endpoint moved, so a moved
+# worker neither re-delivers nor loses an already-handled edge.
+fm_backend_rekey_transition() {  # <backend> <state_dir> <old-window> <new-window>
+  local backend=$1
+  shift
+  fm_backend_has_push "$backend" || return 0
+  fm_backend_source "$backend" || return 1
+  case "$backend" in
+    herdr) fm_backend_herdr_rekey_transition "$@" ;;
     *) return 0 ;;
   esac
 }

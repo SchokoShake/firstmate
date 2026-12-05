@@ -1989,6 +1989,129 @@ test_herdr_projection_teardown_retains_journal_when_close_unconfirmed() {
   pass "herdr projection teardown retains every record when post-close presence is unknown"
 }
 
+# configure_herdr_parked_teardown_case <case-dir> <phase>: a worker the Herdr
+# waiting space holds (bin/fm-herdr-waiting.sh). Its endpoint names its tab
+# w9:t12 in the shared waiting workspace w9, next to another parked worker's
+# tab, while its presentation journal still names the workspace it left. With
+# phase=parking the move is unsettled instead: the endpoint and the record both
+# name the pre-move pane, and Herdr cannot say where that pane is.
+configure_herdr_parked_teardown_case() {  # <case-dir> <phase>
+  local case_dir=$1 phase=$2 ws=w9 tab=w9:t12 pane=w9:p12
+  if [ "$phase" != parked ]; then
+    ws=w1 tab=w1:t2 pane=w1:p2
+  fi
+  sed -i.bak "s/^window=.*/window=fmtest:$pane/" "$case_dir/state/task-x1.meta"
+  rm -f "$case_dir/state/task-x1.meta.bak"
+  printf '%s\n' \
+    'backend=herdr' \
+    'herdr_session=fmtest' \
+    "herdr_workspace_id=$ws" \
+    "herdr_tab_id=$tab" \
+    "herdr_pane_id=$pane" >> "$case_dir/state/task-x1.meta"
+  (
+    # Not followed: the adapter's own background jobs would read to ShellCheck
+    # as this subshell changing $!, which this suite reads elsewhere.
+    # shellcheck source=/dev/null
+    . "$ROOT/bin/backends/herdr.sh"
+    # shellcheck source=/dev/null
+    . "$ROOT/bin/fm-herdr-waiting-lib.sh"
+    journal="$case_dir/state/task-x1.herdr-presentation"
+    fm_backend_herdr_projection_journal_create "$case_dir/state" task-x1 >/dev/null || exit 1
+    token=$(fm_backend_herdr_projection_journal_token "$journal" task-x1) || exit 1
+    fm_backend_herdr_projection_journal_bind "$journal" task-x1 "$ROOT" fmtest w1 w1:t2 w1:p2 w0 firstmate \
+      "$(fm_backend_herdr_projection_workspace_label task-x1 "$token")" fm-task-x1 || exit 1
+    if [ "$phase" = parked ]; then
+      fm_herdr_waiting_record_write "$case_dir/state/task-x1.herdr-waiting" task-x1 "$ROOT" fmtest parked \
+        "$ws" "$tab" "$pane" term-x1 "$ws" "PR 7 merge" 0 1 merged
+    else
+      fm_herdr_waiting_record_write "$case_dir/state/task-x1.herdr-waiting" task-x1 "$ROOT" fmtest parking \
+        "$ws" "$tab" "$pane" term-x1 "" "PR 7 merge" 0 1 ""
+    fi
+  ) || fail "fixture: could not write the parked worker's records"
+  : > "$case_dir/state/task-x1.herdr-waiting-hold"
+  cat > "$case_dir/fakebin/herdr" <<SH
+#!/usr/bin/env bash
+set -u
+printf '%s\n' "\$*" >> "\${FM_FAKE_HERDR_LOG:?}"
+closed="$case_dir/closed"
+case "\${1:-} \${2:-}" in
+  "status --json") printf '%s\n' '{"server":{"running":true}}' ;;
+  "session list")
+    printf '%s\n' '{"sessions":[{"name":"fmtest","running":true,"socket_path":"$case_dir/fmtest.sock"}]}'
+    ;;
+  "workspace list")
+    printf '%s\n' '{"result":{"workspaces":[{"workspace_id":"w2","active_tab_id":"w2:t2","label":"firstmate","focused":true},{"workspace_id":"w9","active_tab_id":"w9:t14","label":"⏸ waiting","focused":false}]}}'
+    ;;
+  "tab list")
+    case "\$*" in
+      *"--workspace w2"*) printf '%s\n' '{"result":{"tabs":[{"tab_id":"w2:t2","focused":true}]}}' ;;
+      *"--workspace w9"*)
+        if [ -e "\$closed" ]; then
+          printf '%s\n' '{"result":{"tabs":[{"tab_id":"w9:t14","focused":false}]}}'
+        else
+          printf '%s\n' '{"result":{"tabs":[{"tab_id":"w9:t12","focused":false},{"tab_id":"w9:t14","focused":false}]}}'
+        fi
+        ;;
+      *) printf '%s\n' '{"result":{"tabs":[]}}' ;;
+    esac
+    ;;
+  "pane get")
+    if [ "\${FM_FAKE_HERDR_UNREADABLE:-0}" = 1 ]; then
+      printf '%s\n' '{"error":{"code":"internal"}}'
+      exit 1
+    fi
+    if [ -e "\$closed" ]; then
+      printf '%s\n' '{"error":{"code":"pane_not_found"}}'
+      exit 1
+    fi
+    printf '%s\n' '{"result":{"pane":{"pane_id":"w9:p12","tab_id":"w9:t12","workspace_id":"w9","terminal_id":"term-x1"}}}'
+    ;;
+  "pane close") : > "\$closed" ;;
+  "tab get") printf '%s\n' '{"result":{"tab":{"tab_id":"w2:t2","workspace_id":"w2"}}}' ;;
+  "tab focus") printf '%s\n' '{"result":{}}' ;;
+  "agent get") printf '%s\n' '{"error":{"code":"agent_not_found"}}'; exit 1 ;;
+  *) exit 1 ;;
+esac
+SH
+  chmod +x "$case_dir/fakebin/herdr"
+}
+
+test_herdr_parked_worker_teardown_closes_its_waiting_tab() {
+  local case_dir log
+  case_dir=$(make_case herdr-parked-teardown)
+  write_meta "$case_dir" local-only ship
+  configure_herdr_parked_teardown_case "$case_dir" parked
+  log="$case_dir/herdr.log"; : > "$log"
+  FM_FAKE_HERDR_LOG="$log" run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" \
+    || fail "herdr-parked-teardown: forced teardown of a parked worker failed: $(cat "$case_dir/stderr")"
+  assert_grep "pane close w9:p12" "$log" "herdr-parked-teardown: the parked worker's tab was not closed in place"
+  assert_not_contains "$(cat "$log")" "pane move" "herdr-parked-teardown: teardown moved the parked worker"
+  assert_not_contains "$(cat "$log")" "workspace close" "herdr-parked-teardown: teardown closed a workspace"
+  [ ! -e "$case_dir/state/task-x1.herdr-presentation" ] \
+    || fail "herdr-parked-teardown: the presentation journal was not retired after the confirmed close"
+  [ ! -e "$case_dir/state/task-x1.herdr-waiting" ] && [ ! -e "$case_dir/state/task-x1.herdr-waiting-hold" ] \
+    || fail "herdr-parked-teardown: the waiting-space records outlived the task"
+  pass "teardown of a parked worker closes its waiting tab in place and retires its waiting records and journal"
+}
+
+test_herdr_teardown_refuses_an_unsettled_waiting_move() {
+  local case_dir log rc=0
+  case_dir=$(make_case herdr-unsettled-teardown)
+  write_meta "$case_dir" local-only ship
+  configure_herdr_parked_teardown_case "$case_dir" parking
+  log="$case_dir/herdr.log"; : > "$log"
+  FM_FAKE_HERDR_LOG="$log" FM_FAKE_HERDR_UNREADABLE=1 \
+    run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  [ "$rc" -ne 0 ] || fail "herdr-unsettled-teardown: teardown ran over a move whose outcome is unknown"
+  assert_grep "has not settled" "$case_dir/stderr" "herdr-unsettled-teardown: the refusal did not name the unsettled move"
+  assert_not_contains "$(cat "$log")" "pane close" "herdr-unsettled-teardown: teardown closed a pane before the move settled"
+  [ -e "$case_dir/state/task-x1.meta" ] && [ -e "$case_dir/state/task-x1.herdr-waiting" ] \
+    && [ -e "$case_dir/state/task-x1.herdr-presentation" ] \
+    || fail "herdr-unsettled-teardown: the refusal removed a record"
+  [ -d "$case_dir/wt" ] || fail "herdr-unsettled-teardown: the refusal touched the worktree"
+  pass "teardown refuses, with nothing changed, while a waiting-space move is unsettled"
+}
+
 test_herdr_projection_teardown_surfaces_restore_failure_without_blocking_cleanup() {
   local case_dir log closed restored
   case_dir=$(make_case herdr-projection-restore-failure)
@@ -2914,6 +3037,8 @@ test_forced_teardown_retains_nested_secondmate_home_when_grandchild_close_unconf
 test_herdr_projection_teardown_retires_journal_only_after_confirmed_close
 test_herdr_projection_teardown_retains_journal_when_close_unconfirmed
 test_herdr_projection_teardown_surfaces_restore_failure_without_blocking_cleanup
+test_herdr_parked_worker_teardown_closes_its_waiting_tab
+test_herdr_teardown_refuses_an_unsettled_waiting_move
 test_herdr_endpoint_close_precedes_worktree_return
 test_squash_merged_branch_deleted_allows
 test_squash_merged_pr_allows_when_head_ancestor_of_pr_head

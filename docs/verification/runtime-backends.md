@@ -1006,6 +1006,38 @@ ok - claude 2.1.332 (Claude Code) on herdr 0.9.5: case stopped: the revived work
 FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=47143
 ```
 
+### Waiting space
+
+The [waiting space](../herdr-backend.md#waiting-space) round trip was verified on 2026-12-05 on Herdr 0.9.5 protocol 22 on Linux x86_64 in a guarded named lab session.
+The guard gives the lab a focused stand-in captain workspace and one projected worker workspace running a stand-in process named `claude`, which Herdr detects natively as an idle Claude agent, records that worker as a task whose PR merge watch is armed, and runs the production placement owner, a real steer through `bin/fm-send.sh`, and cleanup against it.
+Observed: the park moved the same terminal, with an identical screen and the same detected agent, into a `⏸ waiting` tab labelled `t1 · PR 7 merge`, Herdr removed the emptied worker workspace, `window=` and the Herdr ids named the moved pane, crew state still read the worker, and the captain's focused workspace and tab never changed.
+A second pass changed nothing.
+The return brought the same terminal back into a recreated workspace with its original presentation label and `fm-t1` tab after the captain's workspace, Herdr removed the emptied waiting workspace, and both the endpoint and the presentation journal named the returned pane.
+After a re-park, a key steered through `bin/fm-send.sh` brought the same terminal back under its own label and `fm-t1` tab before the send returned, Herdr removed the emptied waiting workspace, and the captain's focus stayed.
+After another re-park, forced cleanup closed the parked tab in place, Herdr removed the emptied waiting workspace, and the task's metadata, presentation journal, and waiting records retired.
+The stand-in agent must stay the pane's foreground process: a script that ends by `exec`ing into `sleep` takes the `sleep` name, and Herdr no longer detects it as an agent.
+`tests/fm-herdr-waiting.test.sh` is the portable half that CI runs everywhere.
+Run the guard after every Herdr upgrade and before refreshing this record:
+
+```sh
+HERDR_LAB_HELPER=bin/fm-herdr-lab.sh \
+HERDR_LAB_SESSION=$(bin/fm-herdr-lab.sh name herdr-waiting-space) \
+  bin/fm-test-run.sh tests/fm-herdr-waiting-e2e.test.sh
+```
+
+Bounded output from the run that produced this record:
+
+```text
+ok - real named lab holds one idle projected worker waiting on its PR merge
+ok - park: the same terminal, agent, and screen moved into a labelled waiting tab, the endpoint followed, focus stayed
+ok - a second placement pass changes nothing
+ok - return: the same terminal, agent, and screen came back under its own label, the endpoint and journal followed, the waiting workspace closed
+ok - a worker firstmate just acted on stays visible for the quiet window
+ok - steer: a real steer brings a parked worker back to a workspace of its own before it returns
+ok - teardown of a parked worker closes its waiting tab in place, removes the emptied waiting workspace, and retires its records
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=14191
+```
+
 ### Away-mode transport
 
 The Pi/Herdr return and injection path was reverified on Herdr 0.7.3 and Pi 0.80.7:

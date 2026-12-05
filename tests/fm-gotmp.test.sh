@@ -65,6 +65,9 @@ make_fake_root() {
   # ownership verdict and busy-state retirement.
   ln -s "$ROOT/bin/fm-slot-lib.sh" "$fake/bin/fm-slot-lib.sh"
   ln -s "$ROOT/bin/fm-busy-lib.sh" "$fake/bin/fm-busy-lib.sh"
+  # fm-herdr-waiting-lib.sh: teardown sources it to retire the Herdr
+  # waiting-space records; it does nothing for this tmux fixture.
+  ln -s "$ROOT/bin/fm-herdr-waiting-lib.sh" "$fake/bin/fm-herdr-waiting-lib.sh"
   # Lifecycle serialization, status presentation retirement, and shared adapter
   # ownership are sourced by teardown.
   ln -s "$ROOT/bin/fm-control-lib.sh" "$fake/bin/fm-control-lib.sh"
@@ -147,6 +150,7 @@ test_teardown_skips_gracefully_without_tasktmp() {
   ln -s "$ROOT/bin/fm-lock-lib.sh" "$fake/bin/fm-lock-lib.sh"
   ln -s "$ROOT/bin/fm-slot-lib.sh" "$fake/bin/fm-slot-lib.sh"
   ln -s "$ROOT/bin/fm-busy-lib.sh" "$fake/bin/fm-busy-lib.sh"
+  ln -s "$ROOT/bin/fm-herdr-waiting-lib.sh" "$fake/bin/fm-herdr-waiting-lib.sh"
   ln -s "$ROOT/bin/fm-control-lib.sh" "$fake/bin/fm-control-lib.sh"
   ln -s "$ROOT/bin/fm-classify-lib.sh" "$fake/bin/fm-classify-lib.sh"
   ln -s "$ROOT/bin/fm-wake-lib.sh" "$fake/bin/fm-wake-lib.sh"

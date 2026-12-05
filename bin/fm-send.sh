@@ -118,6 +118,8 @@ fi
 . "$SCRIPT_DIR/fm-line-cap-lib.sh"
 # shellcheck source=bin/fm-wake-lib.sh
 . "$SCRIPT_DIR/fm-wake-lib.sh"
+# shellcheck source=bin/fm-herdr-waiting-lib.sh
+. "$SCRIPT_DIR/fm-herdr-waiting-lib.sh"
 
 FM_GUARD_CONTINUE_LINE='This is a supervision warning only; the requested message WILL still be sent.' "$SCRIPT_DIR/fm-guard.sh" || true
 
@@ -298,7 +300,26 @@ fm_send_resolve_target() {  # <raw-target>
   return 1
 }
 
+# A worker parked in the Herdr waiting space comes back to a workspace of its
+# own before anything is sent to it, and a visible one stays out of the
+# waiting space while firstmate acts on it (fm_herdr_waiting_note_action, then
+# bin/fm-herdr-waiting.sh return only when it is parked). Only a task selector
+# this home records qualifies; an explicit backend target is never moved. This
+# runs before resolution, so the send reads the endpoint a return rebinds. A
+# return that fails leaves the worker parked at the endpoint its record names,
+# which is where the send then goes.
+fm_send_waiting_return() {  # <raw-target>
+  local meta id
+  meta=$(fm_backend_meta_for_selector "$1" "$STATE" 2>/dev/null || true)
+  [ -n "$meta" ] || return 0
+  [ "$(fm_backend_of_meta "$meta")" = herdr ] || return 0
+  id=$(fm_send_id_from_meta "$meta")
+  fm_herdr_waiting_note_action "$STATE" "$id" || return 0
+  FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-herdr-waiting.sh" return "$id" || true
+}
+
 RAW_TARGET=$1
+fm_send_waiting_return "$RAW_TARGET"
 fm_send_resolve_target "$RAW_TARGET" || exit 1
 T=$RESOLVED_TARGET
 shift

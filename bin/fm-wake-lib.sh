@@ -1058,6 +1058,41 @@ fm_wake_signal_seen_path() {  # <state> <file>
   printf '%s/.seen-%s' "$1" "$(basename "$2" | tr '.' '_')"
 }
 
+# The watcher's per-window supervision markers (bin/fm-watch.sh's stale scan
+# and pause cadence, also read by bin/fm-supervise-daemon.sh) are keyed by the
+# endpoint window with ':', '/', and '.' mapped to '_'. These helpers are the
+# one owner of that family's names: bin/fm-teardown.sh retires exactly this
+# list, and an endpoint that moves to a new window (bin/fm-herdr-waiting.sh)
+# carries it over, so the same screen is not surfaced again as fresh.
+FM_WATCH_WINDOW_MARKERS='hash count stale stale-since wedge-escalations paused paused-rechecked paused-resurfaced'
+
+fm_watch_window_marker_paths() {  # <state> <window>
+  local state=$1 key marker
+  key=$(printf '%s' "$2" | tr ':/.' '___')
+  for marker in $FM_WATCH_WINDOW_MARKERS; do
+    printf '%s\n' "$state/.$marker-$key"
+  done
+}
+
+# Move every marker the old window has onto the new window. A marker the new
+# window already has wins and the old copy is dropped, so a rerun converges.
+fm_watch_window_markers_rekey() {  # <state> <old-window> <new-window>
+  local state=$1 old_key new_key marker old new
+  old_key=$(printf '%s' "$2" | tr ':/.' '___')
+  new_key=$(printf '%s' "$3" | tr ':/.' '___')
+  [ "$old_key" != "$new_key" ] || return 0
+  for marker in $FM_WATCH_WINDOW_MARKERS; do
+    old="$state/.$marker-$old_key"
+    new="$state/.$marker-$new_key"
+    [ -e "$old" ] || continue
+    if [ -e "$new" ]; then
+      rm -f -- "$old" || return 1
+    else
+      mv -f -- "$old" "$new" || return 1
+    fi
+  done
+}
+
 # 0 when <file>'s current signature exactly matches its recorded seen marker,
 # meaning every byte in it was already surfaced or deliberately absorbed.
 # A missing marker or unreadable signature is NOT a match, so uncertainty reads

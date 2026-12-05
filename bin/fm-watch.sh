@@ -893,6 +893,23 @@ while :; do
     triage_log "inactive-outcome reconciliation unavailable"
   fi
 
+  # Herdr waiting space: park idle workers whose only wait is a PR review or
+  # merge in one shared workspace and bring them back once active
+  # (bin/fm-herdr-waiting.sh owns the rule, its cadence, and its budget). It
+  # runs before the stale scan below, so a move it makes is never read half
+  # way, and it never wakes firstmate.
+  waiting_out=
+  if waiting_out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+    "$SCRIPT_DIR/fm-herdr-waiting.sh" reconcile 2>/dev/null); then
+    while IFS= read -r waiting_line; do
+      [ -z "$waiting_line" ] || triage_log "herdr waiting space: $waiting_line"
+    done <<EOF
+$waiting_out
+EOF
+  else
+    triage_log "herdr waiting-space reconciliation unavailable"
+  fi
+
   # Slow per-task checks (firstmate writes these, e.g. a merged-PR poll).
   # Time-based via .last-check mtime so the cadence survives watcher restarts.
   # Evaluated BEFORE the signal scan: wake() exits the cycle, so a check placed
@@ -945,6 +962,10 @@ while :; do
           case "$out" in merged|"closed-unmerged $url by "*) terminal=${out%% *} ;; esac
         fi
         if [ -n "$terminal" ]; then
+          # A merged PR keeps its worker in the Herdr waiting space for
+          # teardown to close there; any other end brings it back.
+          FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+            "$SCRIPT_DIR/fm-herdr-waiting.sh" pr-outcome "$id" "$terminal" >/dev/null 2>&1 || true
           if fm_pr_poll_retirement_publish "$STATE" "$id" "$SCRIPT_DIR/fm-pr-poll.sh" "$terminal"; then
             fm_pr_poll_retirement_recover_one "$STATE" "$id" "$SCRIPT_DIR/fm-pr-poll.sh" \
               || triage_log "$terminal PR poll retirement remains recoverable for $id"

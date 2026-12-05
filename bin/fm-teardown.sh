@@ -254,6 +254,8 @@ SUB_HOME_PARENT_MARKER=".fm-secondmate-parent"
 . "$SCRIPT_DIR/fm-slot-lib.sh"
 # shellcheck source=bin/fm-busy-lib.sh
 . "$SCRIPT_DIR/fm-busy-lib.sh"
+# shellcheck source=bin/fm-herdr-waiting-lib.sh
+. "$SCRIPT_DIR/fm-herdr-waiting-lib.sh"
 if [ "$#" -lt 1 ] || ! fm_task_id_path_safe "$1"; then
   echo "error: invalid teardown request" >&2
   exit 2
@@ -330,6 +332,12 @@ FM_LOCK_LOG_PREFIX=teardown
 
 META="$STATE/$ID.meta"
 [ -f "$META" ] || { echo "error: no meta for task $ID at $META" >&2; exit 1; }
+# A Herdr waiting-space move a crash interrupted is settled first, before this
+# teardown takes the metadata lock the placement owner needs; the Herdr
+# preflight below refuses if it is still unsettled.
+if [ -e "$(fm_herdr_waiting_record_path "$STATE" "$ID")" ]; then
+  FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-herdr-waiting.sh" settle "$ID" >/dev/null || true
+fi
 META_LOCK=$(fm_meta_lock_path "$META") || exit 1
 fm_lock_acquire_wait "$META_LOCK"
 META_LOCK_HELD=1
@@ -2482,13 +2490,14 @@ remove_secondmate_registry_entry() {
 # markers, so a watcher poll that starts after it no longer tracks the task and
 # cannot recreate them, and every step before it can simply be rerun.
 task_plain_record_files() {  # <state> <id> <target>
-  local state=$1 id=$2 target=$3 key marker
+  local state=$1 id=$2 target=$3 key
   printf '%s\n' "$state/$id.turn-ended" "$state/$id.pi-ext.ts" \
     "$state/$id.grok-turnend-token" "$state/$id.kimi-turnend-token" \
     "$state/$id.muse-session" "$state/$id.muse-session-current" \
     "$state/$id.cursor-session" "$state/$id.control-relaunch" \
     "$state/$id.control-relaunch.meta-prior" "$state/$id.control-relaunch.brief-prior" \
     "$state/$id.control-relaunch.note" "$state/$id.harness-session" "$state/$id.meta"
+  fm_herdr_waiting_record_files "$state" "$id"
   # Supervision markers keyed to this task, in the formats owned by
   # fm_wake_signal_seen_path, bin/fm-push-transition-lib.sh, bin/fm-watch.sh, and
   # bin/fm-supervise-daemon.sh. Left behind they are litter, and a later task
@@ -2499,10 +2508,7 @@ task_plain_record_files() {  # <state> <id> <target>
     "$state/.hb-surfaced-$key" "$state/.subsuper-paused-$key" \
     "$state/.subsuper-stale-$key" "$state/.subsuper-seen-status-$key"
   [ -n "$target" ] || return 0
-  key=$(printf '%s' "$target" | tr ':/.' '___')
-  for marker in hash count stale stale-since wedge-escalations paused paused-rechecked paused-resurfaced; do
-    printf '%s\n' "$state/.$marker-$key"
-  done
+  fm_watch_window_marker_paths "$state" "$target"
 }
 
 # Every per-task state path teardown retires, for --retire-record's report.
@@ -2920,6 +2926,11 @@ fi
 TEARDOWN_HERDR_SESSION=
 TEARDOWN_HERDR_PANE=
 if [ "$BACKEND" = herdr ]; then
+  if fm_herdr_waiting_record_parse "$(fm_herdr_waiting_record_path "$STATE" "$ID")" "$ID" \
+     && [ "$FM_HW_PHASE" != parked ]; then
+    echo "error: a Herdr waiting-space move for $ID has not settled; nothing was changed - rerun teardown once bin/fm-herdr-waiting.sh settle $ID succeeds" >&2
+    exit 1
+  fi
   teardown_herdr_preflight_target "$T" "$ID" || exit 1
   fm_backend_herdr_parse_target "$T" || exit 1
   TEARDOWN_HERDR_SESSION=$FM_BACKEND_HERDR_SESSION
@@ -2935,6 +2946,10 @@ fi
 # stays with the close, so a refused, skipped, or unconfirmed close still stops
 # before the isolated copy is touched, and a rerun retries the locked close
 # with the worktree, every durable record, and the endpoint intact.
+# A worker parked in the Herdr waiting space (bin/fm-herdr-waiting-lib.sh)
+# closes in place through the same focus-preserving close: its tab leaves the
+# waiting workspace, Herdr removes that workspace with its last tab, and the
+# journal retires once the pane is confirmed gone, like a projected worker's.
 HERDR_PRESENTATION_JOURNAL="$STATE/$ID.herdr-presentation"
 HERDR_PRESENTATION_RETIRE_CANDIDATE=0
 HERDR_PRESENTATION_SESSION=
@@ -2949,9 +2964,12 @@ if [ "$BACKEND" = herdr ] \
      && [ -n "$HERDR_PRESENTATION_WORKSPACE" ] \
      && [ -n "$HERDR_PRESENTATION_PANE" ] \
      && [ "$T" = "$HERDR_PRESENTATION_SESSION:$HERDR_PRESENTATION_PANE" ] \
-     && fm_backend_herdr_projection_endpoint_matches_journal \
-       "$HERDR_PRESENTATION_SESSION" "$HERDR_PRESENTATION_WORKSPACE" \
-       "$HERDR_PRESENTATION_JOURNAL" "$ID"; then
+     && { fm_backend_herdr_projection_endpoint_matches_journal \
+            "$HERDR_PRESENTATION_SESSION" "$HERDR_PRESENTATION_WORKSPACE" \
+            "$HERDR_PRESENTATION_JOURNAL" "$ID" \
+          || fm_herdr_waiting_parked_binding "$STATE" "$ID" \
+            "$HERDR_PRESENTATION_SESSION" "$HERDR_PRESENTATION_WORKSPACE" \
+            "$(meta_value "$META" herdr_tab_id)" "$HERDR_PRESENTATION_PANE"; }; then
     HERDR_PRESENTATION_RETIRE_CANDIDATE=1
   fi
 fi

@@ -624,6 +624,27 @@ fm_backend_herdr_projection_journal_replace_endpoint() {  # <journal> <task-id> 
     "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_LABEL" "$FM_BACKEND_HERDR_JOURNAL_TASK_LABEL"
 }
 
+# fm_backend_herdr_projection_journal_rebind: atomically move one exact
+# version 2 binding to the workspace, tab, and pane a verified waiting-space
+# return recreated for the same terminal. The token, labels, home, session,
+# and parent are kept, so the recreated workspace is the same projection.
+fm_backend_herdr_projection_journal_rebind() {  # <journal> <task-id> <old-workspace> <old-tab> <old-pane> <new-workspace> <new-tab> <new-pane>
+  local journal=$1 id=$2 old_ws=$3 old_tab=$4 old_pane=$5 new_ws=$6 new_tab=$7 new_pane=$8
+  fm_backend_herdr_projection_journal_snapshot "$journal" "$id" || return 1
+  [ "$FM_BACKEND_HERDR_JOURNAL_VERSION" = 2 ] \
+    && [ "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID" = "$old_ws" ] \
+    && [ "$FM_BACKEND_HERDR_JOURNAL_TAB_ID" = "$old_tab" ] \
+    && [ "$FM_BACKEND_HERDR_JOURNAL_PANE_ID" = "$old_pane" ] || return 1
+  case "$new_ws$new_tab$new_pane" in *[[:space:]]*) return 1 ;; esac
+  [ -n "$new_ws" ] && [ -n "$new_tab" ] && [ -n "$new_pane" ] || return 1
+  fm_backend_herdr_projection_journal_write_v2 \
+    "$journal" "$id" "$FM_BACKEND_HERDR_JOURNAL_PROJECTION_ID" \
+    "$FM_BACKEND_HERDR_JOURNAL_HOME" "$FM_BACKEND_HERDR_JOURNAL_SESSION" \
+    "$new_ws" "$new_tab" "$new_pane" \
+    "$FM_BACKEND_HERDR_JOURNAL_PARENT_WORKSPACE_ID" "$FM_BACKEND_HERDR_JOURNAL_PARENT_LABEL" \
+    "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_LABEL" "$FM_BACKEND_HERDR_JOURNAL_TASK_LABEL"
+}
+
 # fm_backend_herdr_projection_concise_task_label: strip redundant owner
 # prefixes from a task id used only in the presentation workspace label.
 # Removes firstmate/, 2ndmate-<id>/, and a presentation-level fm- owner
@@ -2508,6 +2529,207 @@ fm_backend_herdr_projection_endpoint_matches_journal() {  # <session> <workspace
   [ "$matches" = "$workspace_id" ]
 }
 
+# --- waiting space primitives -----------------------------------------------
+#
+# Mechanics only: bin/fm-herdr-waiting.sh owns WHEN a worker moves into this
+# home's shared waiting workspace and back out (docs/herdr-backend.md
+# "Waiting space"). These helpers own HOW one exact pane moves and how the
+# result is proven. Verified on Herdr 0.9.5 (protocol 22): `pane move` keeps
+# the pane's process, scrollback, screen, native agent detection, and Herdr
+# terminal_id, but gives it new pane and tab ids; a pane id a move retired
+# still resolves through `pane get` to the moved pane, while `agent get` does
+# not; a move into a new workspace appends it last; and moving or closing the
+# last tab out of a workspace removes that workspace.
+
+FM_BACKEND_HERDR_WAITING_CONFIG="herdr-waiting-space"
+
+# fm_backend_herdr_waiting_preference <config-dir>: on or off from
+# config/herdr-waiting-space. Absent or empty is on. Any other value is off,
+# with a warning naming it, so a mistyped opt-out never moves anything.
+fm_backend_herdr_waiting_preference() {  # <config-dir>
+  local config_dir=${1:-} file value
+  [ -n "$config_dir" ] || { printf 'on\n'; return 0; }
+  file="$config_dir/$FM_BACKEND_HERDR_WAITING_CONFIG"
+  [ -f "$file" ] || { printf 'on\n'; return 0; }
+  value=$(tr -d '[:space:]' < "$file" 2>/dev/null | tr '[:upper:]' '[:lower:]') || value=""
+  case "$value" in
+    ''|on) printf 'on\n' ;;
+    off) printf 'off\n' ;;
+    *)
+      echo "warning: $file: unrecognized value \"$value\"; the herdr waiting space stays off until it reads \"on\" or \"off\"" >&2
+      printf 'off\n'
+      ;;
+  esac
+}
+
+# fm_backend_herdr_waiting_workspace_label: one waiting workspace per
+# firstmate home, named so a secondmate's waiting space is told apart from the
+# primary's in the shared sidebar.
+fm_backend_herdr_waiting_workspace_label() {
+  local home_label
+  home_label=$(fm_backend_herdr_workspace_label)
+  if [ "$home_label" = firstmate ]; then
+    printf '⏸ waiting'
+  else
+    printf '⏸ waiting · %s' "$home_label"
+  fi
+}
+
+# fm_backend_herdr_pane_move_capable <session>: the running Herdr exposes the
+# pane.move request with the new_tab and new_workspace destinations. Silent.
+fm_backend_herdr_pane_move_capable() {  # <session>
+  local session=$1 schema
+  schema=$(fm_backend_herdr_cli "$session" api schema --json 2>/dev/null) || return 1
+  printf '%s' "$schema" | jq -e '
+    any(.schemas.request.oneOf[]?; .properties.method.const == "pane.move")
+    and ((.schemas.request["$defs"].PaneMoveParams.required // []) as $required
+      | ($required | index("pane_id")) != null and ($required | index("destination")) != null)
+    and ([.schemas.request["$defs"].PaneMoveDestination | .. | .const? | strings] as $types
+      | ($types | index("new_tab")) != null and ($types | index("new_workspace")) != null)
+  ' >/dev/null 2>&1
+}
+
+# fm_backend_herdr_pane_locate <session> <pane-id>: where one pane is now.
+# Because Herdr resolves a moved-away pane id to the moved pane, this also
+# finds a pane whose move outran its bookkeeping. Sets
+# FM_BACKEND_HERDR_LOCATED_PANE_ID, _TAB_ID, _WORKSPACE_ID, and _TERMINAL_ID
+# (empty when Herdr reports none). Returns 0 found, 1 gone (a structured
+# pane_not_found), 2 unreadable.
+fm_backend_herdr_pane_locate() {  # <session> <pane-id>
+  local session=$1 pane=$2 out code fields located_pane located_tab located_ws located_terminal
+  FM_BACKEND_HERDR_LOCATED_PANE_ID=""
+  FM_BACKEND_HERDR_LOCATED_TAB_ID=""
+  FM_BACKEND_HERDR_LOCATED_WORKSPACE_ID=""
+  FM_BACKEND_HERDR_LOCATED_TERMINAL_ID=""
+  out=$(fm_backend_herdr_cli "$session" pane get "$pane" 2>&1)
+  code=$(printf '%s' "$out" | jq -r '.error.code // empty' 2>/dev/null)
+  if [ -n "$code" ]; then
+    [ "$code" = pane_not_found ] && return 1
+    return 2
+  fi
+  fields=$(printf '%s' "$out" | jq -r '
+    .result.pane
+    | select(type == "object")
+    | [.pane_id, .tab_id, .workspace_id, (.terminal_id // "")]
+    | map(if type == "string" then . else "" end)
+    | @tsv
+  ' 2>/dev/null) || return 2
+  IFS=$'\t' read -r located_pane located_tab located_ws located_terminal <<FMEOF
+$fields
+FMEOF
+  [ -n "$located_pane" ] && [ -n "$located_tab" ] && [ -n "$located_ws" ] || return 2
+  # shellcheck disable=SC2034 # Output globals are consumed by sourcing callers.
+  {
+    FM_BACKEND_HERDR_LOCATED_PANE_ID=$located_pane
+    FM_BACKEND_HERDR_LOCATED_TAB_ID=$located_tab
+    FM_BACKEND_HERDR_LOCATED_WORKSPACE_ID=$located_ws
+    FM_BACKEND_HERDR_LOCATED_TERMINAL_ID=$located_terminal
+  }
+  return 0
+}
+
+# fm_backend_herdr_pane_move: move one exact pane without touching focus.
+#   fm_backend_herdr_pane_move <session> <pane-id> new-tab <workspace-id> <tab-label>
+#   fm_backend_herdr_pane_move <session> <pane-id> new-workspace <workspace-label> <tab-label>
+# The first form adds the pane as a new tab of an existing workspace; the
+# second creates a workspace for it, appended last. The response must name the
+# requested pane as the moved one, land it in the requested destination with
+# the requested labels, and report complete new ids. Sets
+# FM_BACKEND_HERDR_MOVED_PANE_ID, _TAB_ID, _WORKSPACE_ID, _TERMINAL_ID, and
+# _CLOSED_WORKSPACE_ID (the source workspace Herdr removed because the move
+# emptied it, or empty), plus FM_BACKEND_HERDR_MOVE_ERROR for a refusal.
+# Returns 0 for a verified move, 1 when Herdr refused with a structured error
+# (nothing moved), and 2 when the outcome is ambiguous, after which the caller
+# must locate the pane before trusting any record.
+fm_backend_herdr_pane_move() {  # <session> <pane-id> <new-tab|new-workspace> <workspace-id|workspace-label> <tab-label>
+  local session=$1 pane=$2 kind=$3 dest=$4 tab_label=$5 out code fields
+  local moved_pane moved_tab moved_ws moved_terminal closed_ws
+  FM_BACKEND_HERDR_MOVED_PANE_ID=""
+  FM_BACKEND_HERDR_MOVED_TAB_ID=""
+  FM_BACKEND_HERDR_MOVED_WORKSPACE_ID=""
+  FM_BACKEND_HERDR_MOVED_TERMINAL_ID=""
+  FM_BACKEND_HERDR_MOVED_CLOSED_WORKSPACE_ID=""
+  FM_BACKEND_HERDR_MOVE_ERROR=""
+  [ -n "$session" ] && [ -n "$pane" ] && [ -n "$dest" ] && [ -n "$tab_label" ] || return 1
+  case "$kind" in
+    new-tab)
+      out=$(fm_backend_herdr_cli "$session" pane move "$pane" \
+        --new-tab --workspace "$dest" --label "$tab_label" --no-focus 2>&1)
+      ;;
+    new-workspace)
+      out=$(fm_backend_herdr_cli "$session" pane move "$pane" \
+        --new-workspace --label "$dest" --tab-label "$tab_label" --no-focus 2>&1)
+      ;;
+    *) return 1 ;;
+  esac
+  code=$(printf '%s' "$out" | jq -r '.error.code // empty' 2>/dev/null)
+  if [ -n "$code" ]; then
+    # shellcheck disable=SC2034 # Output global is consumed by sourcing callers.
+    FM_BACKEND_HERDR_MOVE_ERROR=$code
+    return 1
+  fi
+  fields=$(printf '%s' "$out" | jq -r --arg pane "$pane" --arg kind "$kind" \
+    --arg dest "$dest" --arg tab_label "$tab_label" '
+    .result.move_result
+    | select(type == "object")
+    | select(.previous_pane_id == $pane)
+    | select((.pane.pane_id | type) == "string" and (.pane.pane_id | length) > 0)
+    | select((.pane.tab_id | type) == "string" and (.pane.tab_id | length) > 0)
+    | select((.pane.workspace_id | type) == "string" and (.pane.workspace_id | length) > 0)
+    | select(.created_tab.tab_id == .pane.tab_id and .created_tab.label == $tab_label)
+    | select(
+        if $kind == "new-tab"
+        then .pane.workspace_id == $dest and .created_workspace == null
+        else .created_workspace.workspace_id == .pane.workspace_id and .created_workspace.label == $dest
+        end)
+    | [.pane.pane_id, .pane.tab_id, .pane.workspace_id,
+       (.pane.terminal_id // "" | if type == "string" then . else "" end),
+       (.closed_workspace_id // "" | if type == "string" then . else "" end)]
+    | @tsv
+  ' 2>/dev/null) || return 2
+  IFS=$'\t' read -r moved_pane moved_tab moved_ws moved_terminal closed_ws <<FMEOF
+$fields
+FMEOF
+  [ -n "$moved_pane" ] && [ -n "$moved_tab" ] && [ -n "$moved_ws" ] || return 2
+  # shellcheck disable=SC2034 # Output globals are consumed by sourcing callers.
+  {
+    FM_BACKEND_HERDR_MOVED_PANE_ID=$moved_pane
+    FM_BACKEND_HERDR_MOVED_TAB_ID=$moved_tab
+    FM_BACKEND_HERDR_MOVED_WORKSPACE_ID=$moved_ws
+    FM_BACKEND_HERDR_MOVED_TERMINAL_ID=$moved_terminal
+    FM_BACKEND_HERDR_MOVED_CLOSED_WORKSPACE_ID=$closed_ws
+  }
+  return 0
+}
+
+# fm_backend_herdr_workspace_label_of <session> <workspace-id>: the exact
+# current label of one workspace, or failure when it is absent or ambiguous.
+fm_backend_herdr_workspace_label_of() {  # <session> <workspace-id>
+  local session=$1 workspace=$2 list
+  list=$(fm_backend_herdr_cli "$session" workspace list 2>/dev/null) || return 1
+  printf '%s' "$list" | jq -er --arg ws "$workspace" '
+    [.result.workspaces[]? | select(.workspace_id == $ws)]
+    | if length == 1 and (.[0].label | type) == "string" then .[0].label else empty end
+  ' 2>/dev/null
+}
+
+# fm_backend_herdr_workspace_holds_only <session> <workspace> <tab> <pane>:
+# the workspace holds exactly that one tab with that one pane, so moving the
+# pane out removes the workspace rather than leaving someone else's tab under
+# a projection label.
+fm_backend_herdr_workspace_holds_only() {  # <session> <workspace> <tab> <pane>
+  local session=$1 workspace=$2 tab=$3 pane=$4 tabs panes
+  tabs=$(fm_backend_herdr_cli "$session" tab list --workspace "$workspace" 2>/dev/null) || return 1
+  panes=$(fm_backend_herdr_cli "$session" pane list --workspace "$workspace" 2>/dev/null) || return 1
+  printf '%s' "$tabs" | jq -e --arg tab "$tab" '
+    (.result.tabs | type) == "array" and (.result.tabs | length) == 1 and .result.tabs[0].tab_id == $tab
+  ' >/dev/null 2>&1 || return 1
+  printf '%s' "$panes" | jq -e --arg tab "$tab" --arg pane "$pane" '
+    (.result.panes | type) == "array" and (.result.panes | length) == 1
+    and .result.panes[0].pane_id == $pane and .result.panes[0].tab_id == $tab
+  ' >/dev/null 2>&1
+}
+
 # fm_backend_herdr_parse_target: split "<session>:<pane_id>" (pane_id itself
 # contains a colon, e.g. "w1:p2") on the FIRST colon only. Sets
 # FM_BACKEND_HERDR_SESSION and FM_BACKEND_HERDR_PANE for the caller.
@@ -3284,6 +3506,23 @@ fm_backend_herdr_clear_transition() {  # <state_dir> <window>
   [ -n "$window" ] || return 0
   marker=$(fm_backend_herdr_escalation_marker "$state" "$window")
   rm -f "$marker" 2>/dev/null || true
+}
+
+# fm_backend_herdr_rekey_transition: a moved pane keeps its terminal but gets a
+# new pane id, so its dedupe marker follows it to the new window key. A marker
+# the new window already has wins.
+fm_backend_herdr_rekey_transition() {  # <state_dir> <old-window> <new-window>
+  local state=$1 old new
+  [ -n "$2" ] && [ -n "$3" ] || return 0
+  old=$(fm_backend_herdr_escalation_marker "$state" "$2")
+  new=$(fm_backend_herdr_escalation_marker "$state" "$3")
+  [ "$old" != "$new" ] || return 0
+  [ -e "$old" ] || return 0
+  if [ -e "$new" ]; then
+    rm -f -- "$old"
+  else
+    mv -f -- "$old" "$new"
+  fi
 }
 
 # fm_backend_herdr_wait_transition: the bounded event wait. Blocks up to
