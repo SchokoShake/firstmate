@@ -122,6 +122,7 @@ chmod +x "$FAKEBIN/herdr" "$FAKEBIN/gh" "$FAKEBIN/no-mistakes" "$AGENT_DIR/claud
 lab() { env PATH="$HERDR_ORIGINAL_PATH" "$HERDR_LAB_HELPER" run "$HERDR_LAB_SESSION" "$@"; }
 # The waiting space needs Herdr's pane move; an older release keeps every
 # worker in place, which tests/fm-herdr-waiting.test.sh pins portably.
+# shellcheck disable=SC2016 # the positional arguments expand in the child shell
 if ! env PATH="$FAKEBIN:$HERDR_ORIGINAL_PATH" bash -c '
   . "$1/bin/backends/herdr.sh"
   fm_backend_herdr_pane_move_capable "$2"
@@ -160,7 +161,9 @@ FOCUS_BEFORE="$ANCHOR_WS $ANCHOR_TAB"
 fm_git_worktree "$TMP_ROOT/project" "$WT" "fm/$ID"
 HOME_REAL=$(cd "$HOME_DIR" && pwd -P)
 TOKEN=$(
-  # shellcheck source=bin/backends/herdr.sh
+  # Not followed: the adapter read from a fixture subshell would make ShellCheck
+  # treat every later use of STATE as modified in a subshell.
+  # shellcheck source=/dev/null
   . "$ROOT/bin/backends/herdr.sh"
   fm_backend_herdr_projection_journal_create "$STATE" "$ID" >/dev/null || exit 1
   fm_backend_herdr_projection_journal_token "$STATE/$ID.herdr-presentation" "$ID"
@@ -171,6 +174,8 @@ WS=$(printf '%s' "$WORKER" | jq -r '.result.workspace.workspace_id')
 TAB=$(printf '%s' "$WORKER" | jq -r '.result.tab.tab_id')
 PANE=$(printf '%s' "$WORKER" | jq -r '.result.root_pane.pane_id')
 (
+  # Not followed from a fixture subshell, as above.
+  # shellcheck source=/dev/null
   . "$ROOT/bin/backends/herdr.sh"
   fm_backend_herdr_projection_journal_bind "$STATE/$ID.herdr-presentation" "$ID" "$HOME_REAL" \
     "$HERDR_LAB_SESSION" "$WS" "$TAB" "$PANE" "$ANCHOR_WS" firstmate "$LABEL" "fm-$ID"
@@ -250,6 +255,8 @@ workspace_present "$P_WS" && fail 'the waiting workspace outlived its last tab'
 [ "$(screen_of "$R_PANE")" = "$SCREEN" ] || fail 'the screen changed across the return'
 [ "$(focus_of)" = "$FOCUS_BEFORE" ] || fail 'the return moved the captain focus'
 JOURNAL=$(
+  # Not followed from a fixture subshell, as above.
+  # shellcheck source=/dev/null
   . "$ROOT/bin/backends/herdr.sh"
   fm_backend_herdr_projection_journal_snapshot "$STATE/$ID.herdr-presentation" "$ID" || exit 1
   printf '%s %s %s' "$FM_BACKEND_HERDR_JOURNAL_WORKSPACE_ID" "$FM_BACKEND_HERDR_JOURNAL_TAB_ID" "$FM_BACKEND_HERDR_JOURNAL_PANE_ID"
