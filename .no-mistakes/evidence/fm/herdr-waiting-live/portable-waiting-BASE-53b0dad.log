@@ -1,0 +1,8 @@
+ok - idle workers waiting on a PR merge park as labelled tabs of one waiting workspace, and their endpoint follows
+ok - running the placement pass again changes nothing
+ok - busy, owner-waiting, blocked, mid-work, watched, shared, unmovable, and opted-out workers all stay visible
+not ok - no-record: status did not name why it stays visible (missing: 't1: visible - it has no presentation record')
+--- output ---
+switch: on
+t1: visible - it is not alone in its own presentation workspace
+exit=1

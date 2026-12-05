@@ -1,0 +1,7 @@
+ok - real herdr E2E: with one 'firstmate' workspace and no herdr parent, a crewmate still lands in this home's own workspace without stealing focus
+ok - real herdr E2E: the normal unique-label path is unchanged when the launcher's own pane identifies the workspace
+ok - real herdr E2E: presentation spaces still create the isolated child workspace and bind it under the launcher's exact parent, without stealing focus
+not ok - a launcher workspace named 'helm' left the projection without its exact restart binding
+warning: /tmp/fm-herdr-launcher-e2e.eHC7vb/presentation-home/data/presH/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+warning: herdr presentation could not publish an exact restart binding; this task will use flat fallback after a restart
+exit=1

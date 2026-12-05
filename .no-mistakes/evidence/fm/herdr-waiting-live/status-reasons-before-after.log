@@ -1,0 +1,101 @@
+# lab session: fm-lab-nm-status-3017810-2663
+
+## Lab layout (workspace_id, title), before any pass
+w1	helm	(focused)
+w2	└ v1a · p:ul1jPTukK42DzXdwCy1MEQ
+w3	renamed by hand · p:FoO8flziDZqtHOJp5AuMTQ
+w4	└ v1dup · p:ekpZ0EkBliP9EC8BzOhF3A
+w5	copy · p:ekpZ0EkBliP9EC8BzOhF3A
+w6	└ v1else · p:thoyyUYjvd-vjsmd4a5YnA
+w7	scratch
+w8	└ v1tabs · p:B518pwNlQh9dt59_nIhaoA
+w9	└ v1dec · p:AG3vfIr0sCIavLt9ZYq7dQ
+wA	└ v1nowatch · p:1z4hjJrjwN3W2s22-X4MDw
+wB	└ v2other · p:4wStyVqdCzCz3tmNYPA-7Q
+wC	decoy
+wD	fm-nojournal
+wE	└ z9 · p:ForeignTokenForeignTokenAB
+
+## BEFORE: base 53b0dad bin/fm-herdr-waiting.sh status
+nojournal: visible - it is not alone in its own presentation workspace
+switch: on
+v1a: visible - it is not alone in its own presentation workspace
+v1dec: visible - it is not alone in its own presentation workspace
+v1dup: visible - it is not alone in its own presentation workspace
+v1else: visible - it is not alone in its own presentation workspace
+v1flat: visible - it is not alone in its own presentation workspace
+v1nowatch: visible - it is not alone in its own presentation workspace
+v1ret: visible - it is not alone in its own presentation workspace
+v1tabs: visible - it is not alone in its own presentation workspace
+v2other: visible - it is not alone in its own presentation workspace
+
+## AFTER: target 9eeb005 bin/fm-herdr-waiting.sh status
+nojournal: visible - it has no presentation record
+switch: on
+v1a: visible - ready to park on the next pass
+v1dec: visible - it has an open decision (needs-decision)
+v1dup: visible - more than one workspace carries its presentation title
+v1else: visible - it runs outside the workspace carrying its presentation title
+v1flat: visible - no workspace carries its presentation title
+v1nowatch: visible - it has no armed PR merge watch
+v1ret: visible - its workspace title does not match its presentation record
+v1tabs: visible - its workspace holds more than its own tab
+v2other: visible - its presentation record does not name where it runs
+
+## Checks on the AFTER status
+ok - v1a reads: ready to park on the next pass
+ok - v1flat reads: no workspace carries its presentation title
+ok - v1ret reads: its workspace title does not match its presentation record
+ok - v1dup reads: more than one workspace carries its presentation title
+ok - v1else reads: it runs outside the workspace carrying its presentation title
+ok - v1tabs reads: its workspace holds more than its own tab
+ok - v1dec reads: it has an open decision (needs-decision)
+ok - v1nowatch reads: it has no armed PR merge watch
+ok - v2other reads: its presentation record does not name where it runs
+ok - nojournal reads: it has no presentation record
+ok - no worker reads the false "not alone in its own presentation workspace"
+
+## AFTER: target reconcile pass
+parked v1a (PR 11 merge)
+
+## Lab layout after the reconcile pass
+w1	helm	(focused)
+w3	renamed by hand · p:FoO8flziDZqtHOJp5AuMTQ
+w4	└ v1dup · p:ekpZ0EkBliP9EC8BzOhF3A
+w5	copy · p:ekpZ0EkBliP9EC8BzOhF3A
+w6	└ v1else · p:thoyyUYjvd-vjsmd4a5YnA
+w7	scratch
+w8	└ v1tabs · p:B518pwNlQh9dt59_nIhaoA
+w9	└ v1dec · p:AG3vfIr0sCIavLt9ZYq7dQ
+wA	└ v1nowatch · p:1z4hjJrjwN3W2s22-X4MDw
+wB	└ v2other · p:4wStyVqdCzCz3tmNYPA-7Q
+wC	decoy
+wD	fm-nojournal
+wE	└ z9 · p:ForeignTokenForeignTokenAB
+wF	⏸ waiting
+
+## target status after the reconcile pass
+nojournal: visible - it has no presentation record
+switch: on
+v1a: parked in wF since 1796507524 (PR 11 merge)
+v1dec: visible - it has an open decision (needs-decision)
+v1dup: visible - more than one workspace carries its presentation title
+v1else: visible - it runs outside the workspace carrying its presentation title
+v1flat: visible - no workspace carries its presentation title
+v1nowatch: visible - it has no armed PR merge watch
+v1ret: visible - its workspace title does not match its presentation record
+v1tabs: visible - its workspace holds more than its own tab
+v2other: visible - its presentation record does not name where it runs
+
+## Checks after the reconcile pass
+ok - exactly one worker parked, and it is the eligible version 1 worker v1a
+ok - status reports v1a parked
+ok - captain focus stayed on helm
+ok - helm keeps its name
+ok - the flat worker tab inside helm was not moved
+ok - the foreign home's unrecorded workspace is untouched
+ok - v1a's emptied own workspace closed
+ok - every presentation journal is byte-identical (no version 1 journal rewritten)
+ok - only v1a had its endpoint rewritten; every visible worker kept its metadata
+# all checks passed
+exit=0
