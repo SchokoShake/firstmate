@@ -944,7 +944,7 @@ resolve_relaunch_profile() {
   # conversations live in that login's folder (bin/fm-spawn.sh --account owns
   # the launch and the same rule). Every refusal lands here, before anything is
   # stopped, rather than in the launch owner after the old agent is gone.
-  local prior_dir
+  local prior_dir remedy
   PRIOR_ACCOUNT=$(fm_meta_get "$META" account)
   prior_dir=$(fm_meta_get "$META" account_dir)
   [ -n "$prior_dir" ] || PRIOR_ACCOUNT=default
@@ -958,8 +958,11 @@ resolve_relaunch_profile() {
       || die "--account: $FM_CLAUDE_ACCOUNTS_ERROR"
     TARGET_ACCOUNT=$NEW_ACCOUNT
   elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ] && [ "$KIND" != secondmate ]; then
+    remedy="pass --account <name> to move it to another login, or --account default for firstmate's own"
+    [ "$VERB" != revive ] \
+      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch"
     [ -d "$prior_dir" ] \
-      || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; pass --account <name> to move it to another login, or --account default for firstmate's own"
+      || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; $remedy"
     TARGET_ACCOUNT=$PRIOR_ACCOUNT
   else
     TARGET_ACCOUNT=default

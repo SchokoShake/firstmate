@@ -725,6 +725,9 @@ test_revive_keeps_the_claude_subscription() {
   rc=$?
   expect_code 1 "$rc" "a revive whose login folder is gone"
   assert_contains "$out" "whose folder $login no longer exists" "the refusal should name the missing login folder"
+  assert_contains "$out" "restore that login folder at exactly that path, or spawn a fresh task from its branch" \
+    "the revive refusal should name the steps that can bring the worker back"
+  assert_not_contains "$out" "--account" "revive refuses --account, so its refusal must not suggest it"
   pass "fm-control revive: a worker on a named Claude subscription comes back on it, resumed or fresh, and refuses once its folder is gone"
 }
 
