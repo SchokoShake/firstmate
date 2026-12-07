@@ -1,0 +1,28 @@
+=== acct-live-a1.meta (selected keys, final state) ===
+window=firstmate:fm-acct-live-a1
+worktree=/tmp/fm-acct-live.IaROG9/pool/1/wt
+harness=claude
+kind=ship
+model=default
+effort=default
+account=spare
+account_dir=/tmp/fm-acct-live.IaROG9/logins/spare
+=== acct-live-b2.meta (selected keys, final state) ===
+window=firstmate:fm-acct-live-b2
+worktree=/tmp/fm-acct-live.IaROG9/pool/2/wt
+harness=claude
+kind=ship
+model=default
+effort=default
+=== acct-live-a1.control-relaunch (last transaction journal) ===
+phase=complete
+from_harness=claude
+to_harness=claude
+from_account=spare
+to_account=spare
+=== acct-live-b2.control-relaunch (last transaction journal) ===
+phase=complete
+from_harness=claude
+to_harness=claude
+from_account=default
+to_account=default

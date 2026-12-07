@@ -1,0 +1,81 @@
+LAB=/tmp/fm-acct-live.IaROG9
+$ fm_env {run-worktree}/bin/fm-spawn.sh acct-live-a1 /tmp/fm-acct-live.IaROG9/proj --mode no-mistakes --yolo off --account work
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+spawned acct-live-a1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-acct-live-a1 worktree=/tmp/fm-acct-live.IaROG9/pool/1/wt account=work
+[exit 0]
+
+claude saw: launch pid=1200496 cwd=/tmp/fm-acct-live.IaROG9/pool/1/wt CLAUDE_CONFIG_DIR=/tmp/fm-acct-live.IaROG9/logins/work CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset args1=--dangerously-skip-permissions --name fm-acct-live-a1
+meta:
+window=firstmate:fm-acct-live-a1
+harness=claude
+account=work
+account_dir=/tmp/fm-acct-live.IaROG9/logins/work
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-a1 relaunch --note live check: relaunch keeps its login
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+relaunched acct-live-a1 harness=claude from=claude model=default effort=default account=work backend=tmux endpoint=firstmate:fm-acct-live-a1 worktree=/tmp/fm-acct-live.IaROG9/pool/1/wt
+[exit 0]
+
+claude saw: launch pid=1214212 cwd=/tmp/fm-acct-live.IaROG9/pool/1/wt CLAUDE_CONFIG_DIR=/tmp/fm-acct-live.IaROG9/logins/work CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset args1=--dangerously-skip-permissions --name fm-acct-live-a1
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-a1 relaunch --account spare --note live check: move to spare
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+relaunched acct-live-a1 harness=claude from=claude model=default effort=default account=spare backend=tmux endpoint=firstmate:fm-acct-live-a1 worktree=/tmp/fm-acct-live.IaROG9/pool/1/wt
+[exit 0]
+
+claude saw: launch pid=1229368 cwd=/tmp/fm-acct-live.IaROG9/pool/1/wt CLAUDE_CONFIG_DIR=/tmp/fm-acct-live.IaROG9/logins/spare CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset args1=--dangerously-skip-permissions --name fm-acct-live-a1
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-a1 relaunch --account nope --note x
+error: --account: unknown account 'nope' (not listed in config/claude-accounts)
+[exit 1]
+
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-a1 relaunch --harness codex --account spare --note x
+error: --account names a Claude subscription, so it cannot apply to harness 'codex'
+[exit 1]
+
+$ fm_env {run-worktree}/bin/fm-control.sh revive acct-live-a1
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+revived acct-live-a1 via=fresh harness=claude model=default effort=default account=spare backend=tmux endpoint=firstmate:fm-acct-live-a1 worktree=/tmp/fm-acct-live.IaROG9/pool/1/wt fresh_because="no conversation was recorded for its current agent"
+[exit 0]
+
+claude saw: launch pid=1242310 cwd=/tmp/fm-acct-live.IaROG9/pool/1/wt CLAUDE_CONFIG_DIR=/tmp/fm-acct-live.IaROG9/logins/spare CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset args1=--dangerously-skip-permissions --name fm-acct-live-a1
+S8: moving recorded login folder /tmp/fm-acct-live.IaROG9/logins/spare away
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-a1 relaunch --note x
+error: task acct-live-a1 runs on Claude subscription 'spare', whose folder /tmp/fm-acct-live.IaROG9/logins/spare no longer exists; pass --account <name> to move it to another login, or --account default for firstmate's own
+[exit 1]
+
+$ fm_env {run-worktree}/bin/fm-control.sh revive acct-live-a1
+error: task acct-live-a1 runs on Claude subscription 'spare', whose folder /tmp/fm-acct-live.IaROG9/logins/spare no longer exists; a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch
+error: 1 of 1 revives did not complete; each one above names its task and what is left to do
+[exit 1]
+
+$ fm_env {run-worktree}/bin/fm-spawn.sh acct-live-b2 /tmp/fm-acct-live.IaROG9/proj --mode no-mistakes --yolo off
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-b2/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+spawned acct-live-b2 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-acct-live-b2 worktree=/tmp/fm-acct-live.IaROG9/pool/2/wt
+[exit 0]
+
+claude saw: launch pid=1257706 cwd=/tmp/fm-acct-live.IaROG9/pool/2/wt CLAUDE_CONFIG_DIR=/tmp/fm-acct-live.IaROG9/own-login CLAUDE_CODE_OAUTH_TOKEN=set ANTHROPIC_API_KEY=set ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset args1=--dangerously-skip-permissions --name fm-acct-live-b2
+$ fm_env {run-worktree}/bin/fm-control.sh acct-live-b2 relaunch --note plain relaunch
+warning: /tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-b2/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+relaunched acct-live-b2 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-acct-live-b2 worktree=/tmp/fm-acct-live.IaROG9/pool/2/wt
+[exit 0]
+
+$ fm_env {run-worktree}/bin/fm-spawn.sh acct-live-c3 /tmp/fm-acct-live.IaROG9/proj --mode no-mistakes --yolo off --account nope
+error: --account: unknown account 'nope' (not listed in config/claude-accounts)
+[exit 1]
+
+$ fm_env {run-worktree}/bin/fm-spawn.sh acct-live-c3 /tmp/fm-acct-live.IaROG9/proj --mode no-mistakes --yolo off --harness codex --account work
+error: --account names a Claude subscription, so it applies only to the claude harness launched from its own template; refusing to run acct-live-c3 on 'work' with harness 'codex'
+[exit 1]
+
+acct-live-a1.busy-gen
+acct-live-a1.busy-state
+acct-live-a1.control-relaunch
+acct-live-a1.control-relaunch.brief-prior
+acct-live-a1.control-relaunch.meta-prior
+acct-live-a1.control-relaunch.note
+acct-live-a1.meta
+acct-live-b2.busy-gen
+acct-live-b2.busy-state
+acct-live-b2.control-relaunch
+acct-live-b2.control-relaunch.brief-prior
+acct-live-b2.control-relaunch.meta-prior
+acct-live-b2.control-relaunch.note
+acct-live-b2.meta

@@ -1,0 +1,95 @@
+## bootstrap [valid]
+crew-dispatch.json: {"rules":[{"when":"big feature","use":[{"harness":"claude","model":"claude-opus-5","effort":"high","account":"work"},{"harness":"claude","model":"claude-opus-5","effort":"high","account":"spare"},{"harness":"claude"}]}],"default":{"harness":"claude"}}
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/acct/work;spare /tmp/fm-acct-live2.YYTIbH/acct/spare
+CREW_DISPATCH lines: <none>
+
+## bootstrap [omitted]
+crew-dispatch.json: {"default":{"harness":"claude","model":"claude-opus-5"}}
+claude-accounts: -
+CREW_DISPATCH lines: <none>
+
+## bootstrap [unknown]
+crew-dispatch.json: {"rules":[{"when":"x","use":{"harness":"claude","account":"nope"}}]}
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/acct/work;spare /tmp/fm-acct-live2.YYTIbH/acct/spare
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/crew-dispatch.json - unknown account: nope (not listed in config/claude-accounts)
+
+## bootstrap [malformed]
+crew-dispatch.json: {"rules":[{"when":"x","use":{"harness":"claude","account":["work"]}}]}
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/acct/work;spare /tmp/fm-acct-live2.YYTIbH/acct/spare
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/crew-dispatch.json - use profile account must be a non-empty string when present
+
+## bootstrap [nonclaude]
+crew-dispatch.json: {"default":[{"harness":"codex","account":"work"}]}
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/acct/work;spare /tmp/fm-acct-live2.YYTIbH/acct/spare
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/crew-dispatch.json - account applies only to claude profiles: codex:work
+
+## bootstrap [noregistry]
+crew-dispatch.json: {"default":{"harness":"claude","account":"work"}}
+claude-accounts: -
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/crew-dispatch.json - account work named but config/claude-accounts is absent
+
+## bootstrap [missingfolder]
+crew-dispatch.json: {"default":{"harness":"claude","account":"work"}}
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/acct/work;gone /tmp/fm-acct-live2.YYTIbH/acct/gone
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/claude-accounts - line 2: account 'gone' folder does not exist: /tmp/fm-acct-live2.YYTIbH/acct/gone
+
+## bootstrap [defaultfolder]
+crew-dispatch.json: <none>
+claude-accounts: work /tmp/fm-acct-live2.YYTIbH/fakehome/.claude
+CREW_DISPATCH lines: CREW_DISPATCH: invalid config/claude-accounts - line 1: account 'work' folder is the default login folder; omit the account, or name it 'default', to run on firstmate's own login: /tmp/fm-acct-live2.YYTIbH/fakehome/.claude
+
+## list
+work	/tmp/fm-acct-live2.YYTIbH/acct/work	ready
+spare	/tmp/fm-acct-live2.YYTIbH/acct/spare	ready
+
+## fm-claude-accounts.sh quota --json --full (exit 1)
+env seen by quota-axi: QUOTA_AXI_CLAUDE_PROFILES=<unset>
+QUOTA_AXI_CLAUDE_PROFILES=/tmp/fm-acct-live2.YYTIbH/acct/work:/tmp/fm-acct-live2.YYTIbH/acct/spare
+stderr: 
+claude rows' accountLocator.path values:
+/tmp/fm-acct-live2.YYTIbH/acct/spare
+/tmp/fm-acct-live2.YYTIbH/acct/work
+/tmp/fm-acct-live2.YYTIbH/fakehome/.claude
+
+## quota with malformed registry (exit 2): error: config/claude-accounts is invalid - line 1: account 'work' folder must be an absolute path: relative/x; no quota was read
+## quota with no registry (exit 1): QUOTA_AXI_CLAUDE_PROFILES=<unset>
+## share second (exit 0), source /tmp/fm-acct-live2.YYTIbH/own -> /tmp/fm-acct-live2.YYTIbH/dotfiles/claude
+created /tmp/fm-acct-live2.YYTIbH/acct/second
+linked settings.json
+linked CLAUDE.md
+linked commands
+linked agents
+linked plugins
+linked skills/no-mistakes
+linked skills/other
+next, if this folder has no login yet: CLAUDE_CONFIG_DIR='/tmp/fm-acct-live2.YYTIbH/acct/second' claude
+
+## resulting account folder
+.:
+total 12
+drwx------ 3 paul paul 4096 Dec  7 15:43 .
+drwxrwxr-x 5 paul paul 4096 Dec  7 15:43 ..
+lrwxrwxrwx 1 paul paul   36 Dec  7 15:43 agents -> <LAB>/own/agents
+lrwxrwxrwx 1 paul paul   44 Dec  7 15:43 CLAUDE.md -> <LAB>/dotfiles/CLAUDE.md
+lrwxrwxrwx 1 paul paul   38 Dec  7 15:43 commands -> <LAB>/own/commands
+lrwxrwxrwx 1 paul paul   37 Dec  7 15:43 plugins -> <LAB>/own/plugins
+lrwxrwxrwx 1 paul paul   43 Dec  7 15:43 settings.json -> <LAB>/own/settings.json
+drwxrwxr-x 2 paul paul 4096 Dec  7 15:43 skills
+
+skills:
+total 8
+drwxrwxr-x 2 paul paul 4096 Dec  7 15:43 .
+drwx------ 3 paul paul 4096 Dec  7 15:43 ..
+lrwxrwxrwx 1 paul paul   48 Dec  7 15:43 no-mistakes -> <LAB>/own/skills/no-mistakes
+lrwxrwxrwx 1 paul paul   42 Dec  7 15:43 other -> <LAB>/own/skills/other
+mode: 700
+## share second, re-run
+unchanged settings.json
+unchanged CLAUDE.md
+unchanged commands
+unchanged agents
+unchanged plugins
+unchanged skills/no-mistakes
+unchanged skills/other
+next, if this folder has no login yet: CLAUDE_CONFIG_DIR='/tmp/fm-acct-live2.YYTIbH/acct/second' claude
+

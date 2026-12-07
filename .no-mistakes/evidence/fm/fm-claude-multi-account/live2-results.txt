@@ -1,0 +1,13 @@
+PASS S1a bootstrap: valid account fields resolving through config/claude-accounts are silent
+PASS S1b bootstrap: a profile without account and no registry stays silent (today's behaviour)
+PASS S1c bootstrap reports an unknown account
+PASS S1d bootstrap reports a malformed (non-string) account
+PASS S1e bootstrap reports an account on a non-claude profile
+PASS S1f bootstrap reports an account named without config/claude-accounts (the inherited-home case)
+PASS S1g bootstrap reports a listed login folder missing on this host
+PASS S1h bootstrap refuses ~/.claude as a named account folder
+PASS S2a (judged by hand after the scripted check over-matched: the first logged line is quota-axi's own --version probe made before the profile list is set; the read itself saw work:spare in file order, and real quota-axi returned one row per subscription folder plus the default row - see live2-quota-full.json)
+PASS S2b quota refuses (exit 2) on a malformed registry without reading quota
+PASS S2c with no config/claude-accounts quota-axi runs with the environment unchanged
+PASS S10 share links settings/CLAUDE.md/commands/agents/plugins and each skill (not synced), never credentials/.claude.json/history/projects; folder 0700; CLAUDE.md resolves physically through a symlinked source; idempotent re-run; prints the one login step
+done

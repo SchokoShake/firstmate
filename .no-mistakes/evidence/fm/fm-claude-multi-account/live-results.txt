@@ -1,0 +1,10 @@
+PASS S3 spawn --account work: claude runs in the work folder, inherited login vars cleared, record keeps account=work
+PASS S5 relaunch keeps the exact recorded work folder (registry repointed 'work' meanwhile) and reports account=work
+PASS S6a relaunch --account spare moves the worker to the spare folder and records account=spare
+PASS S6b relaunch --account nope / --harness codex --account refuse; the running worker is untouched (no new launch, pane cmd=bash)
+PASS S7 revive brings the worker back on its recorded subscription (spare folder, login vars cleared, report account=spare)
+PASS S8 gone login folder: relaunch refuses with the --account hint while the agent keeps running (pane cmd before exit=bash); revive refuses with the restore-or-respawn hint; nothing launched
+PASS S4 spawn without --account: claude gets firstmate's own forwarded folder, inherited env untouched, no account lines in the record
+PASS S4b relaunch of a default-login worker stays on firstmate's own folder with no account record
+PASS S9 spawn refuses an unknown account and an account on codex; no record, no tmux window, no launch
+done

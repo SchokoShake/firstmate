@@ -1,0 +1,8 @@
+ok - a well-formed config/claude-accounts lists every account and checks silently once each folder exists
+ok - every malformed config/claude-accounts line is refused with its line number and reason
+ok - the quota read derives QUOTA_AXI_CLAUDE_PROFILES from config/claude-accounts, so the two cannot drift
+ok - with subscriptions listed, a quota-axi older than 0.1.61 is named on stderr with every unavailable lane and the upgrade
+ok - share links only the captain's own configuration, never credentials, state, or per-login data, and is safe to re-run
+ok - share links the file a relative '..' link really names when the login folder is itself a link
+ok - share refuses the default login, unknown names, a folder that is firstmate's own login folder, and a relative login folder
+exit=0

@@ -1,0 +1,833 @@
+{
+  "generatedAt": "2026-12-07T14:43:10.164Z",
+  "schemaVersion": 6,
+  "providers": [
+    {
+      "provider": "claude",
+      "label": "Claude",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "credentials_missing",
+        "sourcesTried": [
+          "oauth-file"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "oauth-file",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "accountKey": "profile:235523e593af64454fb55c0e",
+      "accountLocator": {
+        "kind": "config-dir",
+        "path": "/tmp/fm-acct-live2.YYTIbH/fakehome/.claude",
+        "delegateEligible": true
+      },
+      "accountKeys": [
+        "profile:235523e593af64454fb55c0e"
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "notSetUp": true
+    },
+    {
+      "provider": "claude",
+      "label": "Claude",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "credentials_missing",
+        "sourcesTried": [
+          "oauth-file"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "oauth-file",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "accountKey": "profile:264beeb9610f99239a8261bf",
+      "accountLocator": {
+        "kind": "config-dir",
+        "path": "/tmp/fm-acct-live2.YYTIbH/acct/work",
+        "delegateEligible": false
+      },
+      "accountKeys": [
+        "profile:264beeb9610f99239a8261bf"
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "notSetUp": true
+    },
+    {
+      "provider": "claude",
+      "label": "Claude",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "credentials_missing",
+        "sourcesTried": [
+          "oauth-file"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "oauth-file",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "accountKey": "profile:5948bc6e8f0b27ee64b7e3e1",
+      "accountLocator": {
+        "kind": "config-dir",
+        "path": "/tmp/fm-acct-live2.YYTIbH/acct/spare",
+        "delegateEligible": false
+      },
+      "accountKeys": [
+        "profile:5948bc6e8f0b27ee64b7e3e1"
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "notSetUp": true
+    },
+    {
+      "provider": "codex",
+      "label": "Codex",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "Codex sign-in required",
+        "sourcesTried": [
+          "oauth",
+          "pi:openai-codex",
+          "cli-rpc"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "oauth",
+          "status": "skipped",
+          "error": "credentials_missing"
+        },
+        {
+          "source": "pi:openai-codex",
+          "status": "skipped",
+          "error": "credentials_missing"
+        },
+        {
+          "source": "cli-rpc",
+          "status": "failed",
+          "error": "Codex quota unavailable"
+        }
+      ],
+      "accountKeys": [
+        "default",
+        "codex-home"
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default"
+    },
+    {
+      "provider": "cursor",
+      "label": "Cursor",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "Cursor sign-in required",
+        "sourcesTried": [
+          "state-vscdb",
+          "cli-authfile"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "state-vscdb",
+          "status": "skipped",
+          "error": "credentials_missing"
+        },
+        {
+          "source": "cli-authfile",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "copilot",
+      "label": "GitHub Copilot",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "GitHub Copilot sign-in required",
+        "sourcesTried": [
+          "apps-json",
+          "copilot-cli:keychain",
+          "gh:hosts.yml"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "apps-json",
+          "status": "skipped",
+          "error": "credentials_missing"
+        },
+        {
+          "source": "copilot-cli:keychain",
+          "status": "skipped",
+          "error": "credentials_missing",
+          "degraded": false
+        },
+        {
+          "source": "gh:hosts.yml",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": [],
+        "unresolvedWindowIds": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "grok",
+      "label": "Grok",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "Grok sign-in required",
+        "sourcesTried": [
+          "auth-json",
+          "pi:xai"
+        ],
+        "authStatus": "unusable"
+      },
+      "attempts": [
+        {
+          "source": "auth-json",
+          "status": "skipped",
+          "error": "credentials_missing"
+        },
+        {
+          "source": "pi:xai",
+          "status": "skipped",
+          "error": "credentials_missing"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "kimi",
+      "label": "Kimi",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "kimi_credential_unavailable",
+        "sourcesTried": [
+          "pi:kimi-coding",
+          "kimi-code-cli"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "pi:kimi-coding",
+          "status": "skipped",
+          "error": "kimi_credential_unavailable"
+        },
+        {
+          "source": "kimi-code-cli",
+          "status": "skipped",
+          "error": "kimi_code_cli_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "zai",
+      "label": "Z.AI",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "zai_credential_unavailable",
+        "sourcesTried": [
+          "pi:zai",
+          "opencode:auth.json"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "pi:zai",
+          "status": "skipped",
+          "error": "zai_credential_unavailable"
+        },
+        {
+          "source": "opencode:auth.json",
+          "status": "skipped",
+          "error": "zai_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "agy",
+      "label": "Antigravity",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "unavailable",
+        "stale": false,
+        "error": "Antigravity/agy is not running",
+        "sourcesTried": [
+          "cli",
+          "loopback"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "cli",
+          "status": "skipped",
+          "error": "agy CLI is not installed",
+          "degraded": false
+        },
+        {
+          "source": "loopback",
+          "status": "skipped",
+          "error": "Antigravity/agy is not running",
+          "degraded": false
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "alibaba",
+      "label": "Alibaba Coding Plan",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "unavailable",
+        "stale": false,
+        "error": "bl_cli_unavailable",
+        "sourcesTried": [
+          "bl-cli"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "bl-cli",
+          "status": "skipped",
+          "error": "bl_cli_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "opencode-go",
+      "label": "OpenCode Go",
+      "source": "api",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "opencode_go_credential_unavailable",
+        "sourcesTried": [
+          "opencode:opencode.db",
+          "opencode:auth.json"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "opencode:opencode.db",
+          "status": "skipped",
+          "error": "opencode_go_credential_unavailable"
+        },
+        {
+          "source": "opencode:auth.json",
+          "status": "skipped",
+          "error": "opencode_go_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": [],
+        "unresolvedWindowIds": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "commandcode",
+      "label": "Command Code",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "commandcode_sign_in_required",
+        "authStatus": "unusable",
+        "sourcesTried": [
+          "pi:commandcode",
+          "env:COMMAND_CODE_API_KEY",
+          "env:COMMANDCODE_API_KEY",
+          "commandcode-cli",
+          "omp:commandcode"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "pi:commandcode",
+          "status": "skipped",
+          "error": "commandcode_sign_in_required"
+        },
+        {
+          "source": "env:COMMAND_CODE_API_KEY",
+          "status": "skipped",
+          "error": "commandcode_sign_in_required"
+        },
+        {
+          "source": "env:COMMANDCODE_API_KEY",
+          "status": "skipped",
+          "error": "commandcode_sign_in_required"
+        },
+        {
+          "source": "commandcode-cli",
+          "status": "skipped",
+          "error": "commandcode_sign_in_required"
+        },
+        {
+          "source": "omp:commandcode",
+          "status": "skipped",
+          "error": "commandcode_sign_in_required"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "minimax",
+      "label": "MiniMax",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "minimax_credential_unavailable",
+        "sourcesTried": [
+          "env:MINIMAX_API_KEY",
+          "pi:minimax",
+          "minimax:config.json"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:MINIMAX_API_KEY",
+          "status": "skipped",
+          "error": "minimax_credential_unavailable"
+        },
+        {
+          "source": "pi:minimax",
+          "status": "skipped",
+          "error": "minimax_credential_unavailable"
+        },
+        {
+          "source": "minimax:config.json",
+          "status": "skipped",
+          "error": "minimax_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "mimo",
+      "label": "MiMo",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "mimo_credential_unavailable",
+        "sourcesTried": [
+          "env:MIMO_API_KEY",
+          "pi:xiaomi",
+          "pi:xiaomi-token-plan-sgp",
+          "pi:xiaomi-token-plan-cn",
+          "pi:xiaomi-token-plan-ams"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:MIMO_API_KEY",
+          "status": "skipped",
+          "error": "mimo_credential_unavailable"
+        },
+        {
+          "source": "pi:xiaomi",
+          "status": "skipped",
+          "error": "mimo_credential_unavailable"
+        },
+        {
+          "source": "pi:xiaomi-token-plan-sgp",
+          "status": "skipped",
+          "error": "mimo_credential_unavailable"
+        },
+        {
+          "source": "pi:xiaomi-token-plan-cn",
+          "status": "skipped",
+          "error": "mimo_credential_unavailable"
+        },
+        {
+          "source": "pi:xiaomi-token-plan-ams",
+          "status": "skipped",
+          "error": "mimo_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": [],
+        "unresolvedWindowIds": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "deepseek",
+      "label": "DeepSeek",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "deepseek_credential_unavailable",
+        "sourcesTried": [
+          "env:DEEPSEEK_API_KEY",
+          "pi:deepseek"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:DEEPSEEK_API_KEY",
+          "status": "skipped",
+          "error": "deepseek_credential_unavailable"
+        },
+        {
+          "source": "pi:deepseek",
+          "status": "skipped",
+          "error": "deepseek_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": [],
+        "unresolvedWindowIds": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "openrouter",
+      "label": "OpenRouter",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "openrouter_credential_unavailable",
+        "sourcesTried": [
+          "env:OPENROUTER_API_KEY",
+          "pi:openrouter"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:OPENROUTER_API_KEY",
+          "status": "skipped",
+          "error": "openrouter_credential_unavailable"
+        },
+        {
+          "source": "pi:openrouter",
+          "status": "skipped",
+          "error": "openrouter_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": [],
+        "unresolvedWindowIds": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "elevenlabs",
+      "label": "ElevenLabs",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "elevenlabs_credential_unavailable",
+        "authStatus": "unusable",
+        "sourcesTried": [
+          "env:ELEVENLABS_API_KEY"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:ELEVENLABS_API_KEY",
+          "status": "skipped",
+          "error": "elevenlabs_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "devin",
+      "label": "Devin",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "devin_credential_unavailable",
+        "authStatus": "unusable",
+        "remedyCommand": "devin auth login",
+        "sourcesTried": [
+          "env:WINDSURF_API_KEY",
+          "file:credentials.toml"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "env:WINDSURF_API_KEY",
+          "status": "skipped",
+          "error": "devin_credential_unavailable"
+        },
+        {
+          "source": "file:credentials.toml",
+          "status": "skipped",
+          "error": "devin_credential_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "muse",
+      "label": "Muse",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "error": "muse_credential_unavailable",
+        "authStatus": "unusable",
+        "sourcesTried": [
+          "muse:auth.json",
+          "cli-keychain",
+          "env:META_API_KEY"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "muse:auth.json",
+          "status": "skipped"
+        },
+        {
+          "source": "cli-keychain",
+          "status": "skipped"
+        },
+        {
+          "source": "env:META_API_KEY",
+          "status": "skipped"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    },
+    {
+      "provider": "higgsfield",
+      "label": "Higgsfield",
+      "source": "unavailable",
+      "windows": [],
+      "state": {
+        "status": "unavailable",
+        "stale": false,
+        "error": "higgsfield_cli_unavailable",
+        "sourcesTried": [
+          "higgsfield-cli"
+        ]
+      },
+      "attempts": [
+        {
+          "source": "higgsfield-cli",
+          "status": "skipped",
+          "error": "higgsfield_cli_unavailable"
+        }
+      ],
+      "quotaSemantics": {
+        "status": "unknown",
+        "description": "No quota windows are available, so no effective remaining percentage can be computed.",
+        "effectiveAvailability": []
+      },
+      "accountKey": "default",
+      "accountKeys": [
+        "default"
+      ],
+      "notSetUp": true
+    }
+  ]
+}

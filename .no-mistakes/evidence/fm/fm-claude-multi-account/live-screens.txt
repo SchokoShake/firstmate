@@ -1,0 +1,208 @@
+=== tmux screen: spawn --account work ===
+bash-5.2$ cd -- '/tmp/fm-acct-live.IaROG9/pool/1/wt'
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/work' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTOR
+AGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('{worktrees}
+1bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/work
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=== tmux screen: relaunch (no --account), registry since repointed 'work' ===
+bash-5.2$ cd -- '/tmp/fm-acct-live.IaROG9/pool/1/wt'
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/work' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTOR
+AGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('{worktrees}
+1bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/work
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+^[/exit
+bye
+bash-5.2$ ^C
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ unset TRACEPARENT; CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/work' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -
+u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('~/.no-mistake
+s/worktrees/5f97ed91bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/work
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=== tmux screen: revive after the agent exited ===
+bash-5.2$ cd -- '/tmp/fm-acct-live.IaROG9/pool/1/wt'
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/work' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTOR
+AGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('{worktrees}
+1bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/work
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+^[/exit
+bye
+bash-5.2$ ^C
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ unset TRACEPARENT; CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/work' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -
+u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('~/.no-mistake
+s/worktrees/5f97ed91bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/work
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+^[/exit
+bye
+bash-5.2$ ^C
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ unset TRACEPARENT; CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/spare' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN
+-u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('~/.no-mistak
+es/worktrees/5f97ed91bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/spare
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+/exit
+bye
+bash-5.2$ ^C
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-a1/gotmp
+bash-5.2$ unset TRACEPARENT; CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/logins/spare' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN
+-u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-acct-live-a1' "$('~/.no-mistak
+es/worktrees/5f97ed91bec6/01M98EVYGMJEACA5J8KD6DEVVY/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9/fmhome/data/acct-live-a1/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/logins/spare
+CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=== tmux screen: spawn without --account ===
+bash-5.2$ cd -- '/tmp/fm-acct-live.IaROG9/pool/2/wt'
+bash-5.2$ export GOTMPDIR=/tmp/fm-acct-live-b2/gotmp
+bash-5.2$ CLAUDE_CONFIG_DIR='/tmp/fm-acct-live.IaROG9/own-login' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerous
+ly-skip-permissions --name 'fm-acct-live-b2' "$('{run-worktree}/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-acct-live.IaROG9
+/fmhome/data/acct-live-b2/brief.md')"
+FAKE-CLAUDE running; login folder: /tmp/fm-acct-live.IaROG9/own-login
+CLAUDE_CODE_OAUTH_TOKEN=set ANTHROPIC_API_KEY=set
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
