@@ -225,6 +225,31 @@ test_share_links_only_shared_configuration() {
   pass "share links only the captain's own configuration, never credentials, state, or per-login data, and is safe to re-run"
 }
 
+# A dotfiles-managed login folder: the source folder is itself a link, and its
+# CLAUDE.md is a relative link through '..'. The kernel resolves '..' from the
+# folder the link really sits in, dotfiles/, so the account must link
+# dotfiles/CLAUDE.md, never the decoy home/CLAUDE.md that reading
+# home/.claude/.. as text would reach.
+test_share_follows_links_the_way_the_kernel_does() {
+  local dir out rc acct
+  dir=$(new_case share-physical)
+  acct="$dir/logins/work"
+  mkdir -p "$dir/dotfiles/claude"
+  printf '# shared memory\n' > "$dir/dotfiles/CLAUDE.md"
+  ln -s ../CLAUDE.md "$dir/dotfiles/claude/CLAUDE.md"
+  printf '# home-folder sessions only\n' > "$dir/home/CLAUDE.md"
+  rmdir "$dir/home/.claude"
+  ln -s ../dotfiles/claude "$dir/home/.claude"
+  write_registry "$dir" "work $acct"
+  out=$(run_accounts "$dir" share work); rc=$?
+  expect_code 0 "$rc" "share from a linked login folder should succeed:"$'\n'"$out"
+  assert_contains "$out" "linked CLAUDE.md" "share should report linking CLAUDE.md"
+  [ "$(readlink "$acct/CLAUDE.md")" = "$dir/dotfiles/CLAUDE.md" ] \
+    || fail "a relative link through '..' must be followed from its real folder, got: $(readlink "$acct/CLAUDE.md" 2>&1)"
+  [ "$(cat "$acct/CLAUDE.md")" = "# shared memory" ] || fail "the account must read the same CLAUDE.md as firstmate's own login"
+  pass "share links the file a relative '..' link really names when the login folder is itself a link"
+}
+
 test_share_refusals() {
   local dir out rc
   dir=$(new_case share-refuse)
@@ -254,4 +279,5 @@ test_malformed_registry_lines_are_named
 test_quota_read_follows_the_file
 test_quota_read_names_a_quota_axi_too_old_for_subscriptions
 test_share_links_only_shared_configuration
+test_share_follows_links_the_way_the_kernel_does
 test_share_refusals

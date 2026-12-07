@@ -260,7 +260,7 @@ fm_claude_account_link_target() {  # <path>
       *) path="${path%/*}/$link" ;;
     esac
   done
-  dir=$(cd "${path%/*}/" 2>/dev/null && pwd -P) || return 1
+  dir=$(cd -P "${path%/*}/" 2>/dev/null && pwd -P) || return 1
   printf '%s/%s\n' "${dir%/}" "${path##*/}"
 }
 
