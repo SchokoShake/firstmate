@@ -949,15 +949,15 @@ resolve_relaunch_profile() {
   prior_dir=$(fm_meta_get "$META" account_dir)
   [ -n "$prior_dir" ] || PRIOR_ACCOUNT=default
   [ -n "$PRIOR_ACCOUNT" ] || PRIOR_ACCOUNT=unnamed
+  [ "$ACCOUNT_SET" = 0 ] || [ "$KIND" != secondmate ] \
+    || die "--account applies only to crewmates and scouts; secondmate $ID runs on firstmate's own login"
   if [ "$ACCOUNT_SET" = 1 ] && [ "$NEW_ACCOUNT" != default ]; then
-    [ "$KIND" != secondmate ] \
-      || die "--account applies only to crewmates and scouts; secondmate $ID runs on firstmate's own login"
     [ "$TARGET_HARNESS" = claude ] \
       || die "--account names a Claude subscription, so it cannot apply to harness '$TARGET_HARNESS'"
     fm_claude_account_resolve "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" "$NEW_ACCOUNT" \
       || die "--account: $FM_CLAUDE_ACCOUNTS_ERROR"
     TARGET_ACCOUNT=$NEW_ACCOUNT
-  elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ]; then
+  elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ] && [ "$KIND" != secondmate ]; then
     [ -d "$prior_dir" ] \
       || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; pass --account <name> to move it to another login, or --account default for firstmate's own"
     TARGET_ACCOUNT=$PRIOR_ACCOUNT

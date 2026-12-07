@@ -1213,10 +1213,16 @@ EOF
 # config/claude-accounts lists the Claude subscriptions a profile or spawn may
 # name (bin/fm-claude-accounts.sh owns the format). It is checked whenever it
 # exists, because bin/fm-spawn.sh --account reads it with or without dispatch
-# rules, and an inherited copy must resolve on this host too.
+# rules, and an inherited copy must resolve on this host too. A quota-axi too
+# old to report a lane per listed subscription is reported on the same line.
 claude_accounts_validate() {
-  fm_claude_accounts_load "$CONFIG" && return 0
-  echo "CREW_DISPATCH: invalid config/claude-accounts - $FM_CLAUDE_ACCOUNTS_ERROR"
+  local problem
+  if ! fm_claude_accounts_load "$CONFIG"; then
+    echo "CREW_DISPATCH: invalid config/claude-accounts - $FM_CLAUDE_ACCOUNTS_ERROR"
+    return 0
+  fi
+  problem=$(fm_claude_accounts_quota_axi_problem)
+  [ -z "$problem" ] || echo "CREW_DISPATCH: invalid config/claude-accounts - $problem (install: $(install_cmd quota-axi))"
 }
 
 startup_memory_budget_setup() {

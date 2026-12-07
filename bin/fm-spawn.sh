@@ -77,10 +77,11 @@
 #   instead of firstmate's own forwarded CLAUDE_CONFIG_DIR, and the record keeps
 #   account=<name> and account_dir=<folder>. `default` means firstmate's own
 #   login, exactly as omitting the flag. Any other harness, a raw launch
-#   command, and --secondmate refuse it, and an unknown name or a missing folder
-#   refuses before anything is created. Without the flag a --relaunch keeps the
-#   recorded folder, because the task's conversations live there, and refuses
-#   when that folder is gone; --account changes it, --account default returns
+#   command, and a secondmate, fresh or relaunched, refuse it, and an unknown
+#   name or a missing folder refuses before anything is created. Without the
+#   flag a --relaunch keeps the recorded folder, because the task's
+#   conversations live there, and refuses when that folder is gone; a
+#   secondmate keeps none; --account changes it, --account default returns
 #   to firstmate's own login, a move to another harness leaves it behind, and a
 #   --resume-session relaunch refuses any change.
 #   --backend <name> is the explicit runtime session-provider backend for this
@@ -1502,6 +1503,10 @@ ACCOUNT_RAW_LAUNCH=0
 case "$ARG3" in
   *' '*) ACCOUNT_RAW_LAUNCH=1 ;;
 esac
+if [ "$ACCOUNT_SET" -eq 1 ] && [ "$KIND" = secondmate ]; then
+  echo "error: --account applies only to crewmates and scouts; secondmate $ID runs on firstmate's own login" >&2
+  exit 1
+fi
 if [ "$ACCOUNT_SET" -eq 1 ] && [ "$ACCOUNT_ARG" != default ]; then
   if [ "$HARNESS" != claude ] || [ "$ACCOUNT_RAW_LAUNCH" -eq 1 ]; then
     echo "error: --account names a Claude subscription, so it applies only to the claude harness launched from its own template; refusing to run $ID on '$ACCOUNT_ARG' with harness '$HARNESS'" >&2
@@ -1513,7 +1518,7 @@ if [ "$ACCOUNT_SET" -eq 1 ] && [ "$ACCOUNT_ARG" != default ]; then
   }
   ACCOUNT=$ACCOUNT_ARG
   ACCOUNT_DIR=$FM_CLAUDE_ACCOUNT_DIR
-elif [ "$ACCOUNT_SET" -eq 0 ] && [ "$RELAUNCH" -eq 1 ]; then
+elif [ "$ACCOUNT_SET" -eq 0 ] && [ "$RELAUNCH" -eq 1 ] && [ "$KIND" != secondmate ]; then
   # A relaunch keeps the recorded login, because the task's conversations live
   # in that folder; a move to another harness leaves it behind.
   RELAUNCH_ACCOUNT_DIR=$(fm_meta_get "$RELAUNCH_META" account_dir)

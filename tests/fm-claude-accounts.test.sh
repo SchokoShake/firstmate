@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Behavior tests for bin/fm-claude-accounts.sh: the config/claude-accounts
-# format and validation, name resolution, the quota-axi profile list derived
-# from it, and the share helper. Every login folder here is an empty fake under
-# a private temporary root, HOME points at a fake too, and quota-axi is a stub,
-# so nothing reads or touches a real Claude login.
+# format and validation, the quota read derived from it, and the share helper.
+# Name resolution is exercised through its consumer, bin/fm-spawn.sh --account
+# (tests/fm-spawn-dispatch-profile.test.sh). Every login folder here is an
+# empty fake under a private temporary root, HOME points at a fake too, and
+# quota-axi is a stub, so nothing reads or touches a real Claude login.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -14,12 +15,18 @@ TMP_ROOT=$(fm_test_tmproot fm-claude-accounts)
 TMP_ROOT=$(cd "$TMP_ROOT" && pwd -P)
 
 # new_case <name>: a case root with a fake HOME (holding the default ~/.claude),
-# an empty config folder, and a stub quota-axi on its own PATH directory.
+# an empty config folder, and a stub quota-axi on its own PATH directory. The
+# stub reports version FM_TEST_QUOTA_AXI_VERSION, by default 0.1.61, the first
+# quota-axi release that reports a lane per QUOTA_AXI_CLAUDE_PROFILES folder.
 new_case() {
   local dir="$TMP_ROOT/$1"
   mkdir -p "$dir/home/.claude" "$dir/config" "$dir/bin"
   cat > "$dir/bin/quota-axi" <<'SH'
 #!/usr/bin/env bash
+if [ "${1-}" = --version ]; then
+  printf '%s\n' "${FM_TEST_QUOTA_AXI_VERSION:-0.1.61}"
+  exit 0
+fi
 printf 'QUOTA_AXI_CLAUDE_PROFILES=%s\n' "${QUOTA_AXI_CLAUDE_PROFILES-<unset>}"
 printf 'args=%s\n' "$*"
 SH
@@ -100,38 +107,10 @@ ROWS
   pass "every malformed config/claude-accounts line is refused with its line number and reason"
 }
 
-test_resolve_names_one_folder() {
-  local dir out rc
-  dir=$(new_case resolve)
-  mkdir -p "$dir/logins/work"
-  write_registry "$dir" "gone $dir/logins/gone
-work $dir/logins/work"
-  out=$(run_accounts "$dir" resolve work); rc=$?
-  expect_code 0 "$rc" "resolve should find a listed account even when another folder is missing"
-  [ "$out" = "$dir/logins/work" ] || fail "resolve printed the wrong folder: $out"
-  out=$(run_accounts "$dir" resolve default); rc=$?
-  expect_code 0 "$rc" "resolve default should succeed"
-  [ -z "$out" ] || fail "resolve default should print nothing, got: $out"
-  out=$(run_accounts "$dir" resolve gone); rc=$?
-  expect_code 1 "$rc" "resolve should refuse an account whose own folder is missing"
-  assert_contains "$out" "account 'gone' folder does not exist: $dir/logins/gone" "resolve should name the missing folder"
-  out=$(run_accounts "$dir" resolve nope); rc=$?
-  expect_code 1 "$rc" "resolve should refuse an unknown name"
-  assert_contains "$out" "unknown account 'nope' (not listed in config/claude-accounts)" "resolve should name the unknown account"
-  rm -f "$dir/config/claude-accounts"
-  out=$(run_accounts "$dir" resolve work); rc=$?
-  expect_code 1 "$rc" "resolve should refuse when no file exists"
-  assert_contains "$out" "config/claude-accounts is absent" "resolve should say the file is absent"
-  pass "resolve prints one account's folder, treats default as firstmate's own login, and refuses only on that account's own problem"
-}
-
-test_quota_profiles_follow_the_file() {
+test_quota_read_follows_the_file() {
   local dir out rc
   dir=$(new_case quota)
   mkdir -p "$dir/logins/work" "$dir/logins/spare"
-  out=$(run_accounts "$dir" quota-profiles); rc=$?
-  expect_code 0 "$rc" "quota-profiles should succeed without a file"
-  [ -z "$out" ] || fail "quota-profiles should print nothing without a file, got: $out"
   out=$(run_accounts "$dir" quota --json); rc=$?
   expect_code 0 "$rc" "quota should run quota-axi without a file"
   [ "$out" = $'QUOTA_AXI_CLAUDE_PROFILES=<unset>\nargs=--json' ] \
@@ -144,10 +123,6 @@ test_quota_profiles_follow_the_file() {
   write_registry "$dir" "spare $dir/logins/spare
 work $dir/logins/work
 later $dir/logins/later"
-  out=$(run_accounts "$dir" quota-profiles); rc=$?
-  expect_code 0 "$rc" "quota-profiles should succeed"
-  [ "$out" = "$dir/logins/spare:$dir/logins/work:$dir/logins/later" ] \
-    || fail "quota-profiles must list every folder in file order: $out"
   out=$(env QUOTA_AXI_CLAUDE_PROFILES=/stale HOME="$dir/home" FM_CONFIG_OVERRIDE="$dir/config" \
     PATH="$dir/bin:$PATH" "$ACCOUNTS" quota --json --full 2>&1); rc=$?
   expect_code 0 "$rc" "quota should run quota-axi with the derived list"
@@ -160,6 +135,32 @@ later $dir/logins/later"
   assert_contains "$out" "config/claude-accounts is invalid" "quota should name the malformed file"
   assert_not_contains "$out" "args=" "quota must not read quota from a malformed file"
   pass "the quota read derives QUOTA_AXI_CLAUDE_PROFILES from config/claude-accounts, so the two cannot drift"
+}
+
+test_quota_read_names_a_quota_axi_too_old_for_subscriptions() {
+  local dir out rc
+  dir=$(new_case quota-old)
+  mkdir -p "$dir/logins/work" "$dir/logins/spare"
+  out=$(FM_TEST_QUOTA_AXI_VERSION=0.1.60 run_accounts "$dir" quota --json); rc=$?
+  expect_code 0 "$rc" "quota without a file should read with any quota-axi"
+  [ "$out" = $'QUOTA_AXI_CLAUDE_PROFILES=<unset>\nargs=--json' ] \
+    || fail "a home without subscriptions must not be warned about the per-subscription floor:"$'\n'"$out"
+
+  write_registry "$dir" "work $dir/logins/work
+spare $dir/logins/spare"
+  out=$(FM_TEST_QUOTA_AXI_VERSION=0.1.60 run_accounts "$dir" quota --json); rc=$?
+  expect_code 0 "$rc" "quota should still read firstmate's own lane with an old quota-axi"
+  [ "$out" = "warning: quota-axi is too old to report a lane per subscription, so the lanes of work, spare are unavailable; upgrade quota-axi to 0.1.61 or later
+QUOTA_AXI_CLAUDE_PROFILES=$dir/logins/work:$dir/logins/spare
+args=--json" ] || fail "an old quota-axi must be named, with each subscription and the upgrade, before the read:"$'\n'"$out"
+
+  out=$(FM_TEST_QUOTA_AXI_VERSION=0.1.61 run_accounts "$dir" quota --json 2>/dev/null)
+  assert_not_contains "$out" "warning:" "quota-axi 0.1.61 reports per-subscription lanes and needs no warning"
+  out=$(env -u CLAUDE_CONFIG_DIR -u QUOTA_AXI_CLAUDE_PROFILES HOME="$dir/home" FM_TEST_QUOTA_AXI_VERSION=0.1.60 \
+    FM_CONFIG_OVERRIDE="$dir/config" PATH="$dir/bin:$PATH" "$ACCOUNTS" quota --json 2>/dev/null)
+  [ "$out" = "QUOTA_AXI_CLAUDE_PROFILES=$dir/logins/work:$dir/logins/spare"$'\n'"args=--json" ] \
+    || fail "the warning must stay off stdout, so the JSON snapshot stays parseable:"$'\n'"$out"
+  pass "with subscriptions listed, a quota-axi older than 0.1.61 is named on stderr with every unavailable lane and the upgrade"
 }
 
 test_share_links_only_shared_configuration() {
@@ -235,18 +236,22 @@ test_share_refusals() {
   out=$(run_accounts "$dir" share nope); rc=$?
   expect_code 1 "$rc" "share of an unknown name should refuse"
   assert_contains "$out" "unknown account 'nope'" "share should name the unknown account"
-  out=$(run_accounts "$dir" share work --from relative/src); rc=$?
-  expect_code 1 "$rc" "share from a relative source should refuse"
-  assert_contains "$out" "the source folder must be an absolute path" "share should explain the relative source"
-  out=$(run_accounts "$dir" share work --from "$dir/logins/work"); rc=$?
+  # Firstmate itself running on the account's folder would link it to itself.
+  out=$(env HOME="$dir/home" CLAUDE_CONFIG_DIR="$dir/logins/work" FM_CONFIG_OVERRIDE="$dir/config" \
+    "$ACCOUNTS" share work 2>&1); rc=$?
   expect_code 1 "$rc" "share into its own source should refuse"
-  assert_contains "$out" "is the source folder itself" "share should refuse a folder linking to itself"
-  pass "share refuses the default login, unknown names, a relative source, and a folder that is its own source"
+  assert_contains "$out" "account 'work' folder is the source folder itself: $dir/logins/work" "share should refuse a folder linking to itself"
+  [ -z "$(ls -A "$dir/logins/work")" ] || fail "a refused share must link nothing: $(ls -A "$dir/logins/work")"
+  out=$(env HOME="$dir/home" CLAUDE_CONFIG_DIR=relative/claude FM_CONFIG_OVERRIDE="$dir/config" \
+    "$ACCOUNTS" share work 2>&1); rc=$?
+  expect_code 1 "$rc" "share from a relative login folder should refuse"
+  assert_contains "$out" "firstmate's own login folder must be an absolute path: relative/claude" "share should explain the relative source"
+  pass "share refuses the default login, unknown names, a folder that is firstmate's own login folder, and a relative login folder"
 }
 
 test_valid_registry_lists_and_checks
 test_malformed_registry_lines_are_named
-test_resolve_names_one_folder
-test_quota_profiles_follow_the_file
+test_quota_read_follows_the_file
+test_quota_read_names_a_quota_axi_too_old_for_subscriptions
 test_share_links_only_shared_configuration
 test_share_refusals

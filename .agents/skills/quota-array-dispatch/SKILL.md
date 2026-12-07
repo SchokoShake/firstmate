@@ -47,7 +47,7 @@ Map each claude candidate to exactly one row:
 - Without one, or with `default`, the row whose `accountLocator.delegateEligible` is true, which is firstmate's own login; a snapshot with no per-subscription rows has only that single claude row.
 
 Read that row's headroom, runway, and pace exactly as for any other candidate, and never apply one subscription's windows to another.
-No matching row is disclosed uncertainty, not a block: the folder may have no login yet, its credential may be folded into another row (whose `accountKeys` then carries it), or quota-axi may predate per-subscription rows.
+No matching row is disclosed uncertainty, not a block: the folder may have no login yet, its credential may be folded into another row (whose `accountKeys` then carries it), or quota-axi may predate per-subscription rows, which the `quota` read then states in a `warning:` line naming the upgrade.
 A row reporting no credential in that folder is the missing-authentication uncertainty below, never a login escalation; only a worker actually showing Claude Code's login screen proves the login is owed (`harness-adapters`).
 An account `config/claude-accounts` does not list, or a `quota` read refused because the file is malformed, is malformed configuration: report it rather than selecting around it.
 A listed account whose folder is missing on this host is concrete evidence that blocks that candidate alone, because the launch refuses it there; account for it, name the missing folder, and choose among the rest.

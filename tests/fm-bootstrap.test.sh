@@ -1152,6 +1152,8 @@ ROWS
 # crew-dispatch.json body ('' for none); <registry> is the config/claude-accounts
 # body ('-' for none), where @ACCT@ stands for a folder holding the fake login
 # folders `work` and `spare`. HOME is a fake too, so nothing reads a real login.
+# The fake quota-axi reports 0.1.61, the first release with a lane per
+# subscription, unless an env assignment names another version.
 run_claude_accounts_bootstrap() {  # <name> <dispatch> <registry> [env assignments...]
   local name=$1 body=$2 registry=$3 case_dir fakebin
   shift 3
@@ -1163,7 +1165,8 @@ run_claude_accounts_bootstrap() {  # <name> <dispatch> <registry> [env assignmen
   fakebin=$(make_fake_toolchain "$case_dir")
   add_real_jq "$fakebin"
   env PATH="$fakebin:$BASE_PATH" HOME="$case_dir/fakehome" FM_HOME="$case_dir/home" \
-    FM_ROOT_OVERRIDE="$case_dir/home" FM_FAKE_TREEHOUSE_LEASE_HELP=1 "$@" "$ROOT/bin/fm-bootstrap.sh"
+    FM_ROOT_OVERRIDE="$case_dir/home" FM_FAKE_TREEHOUSE_LEASE_HELP=1 FM_FAKE_QUOTA_AXI_VERSION=0.1.61 \
+    "$@" "$ROOT/bin/fm-bootstrap.sh"
 }
 
 test_crew_dispatch_claude_accounts() {
@@ -1224,6 +1227,16 @@ test_crew_dispatch_claude_accounts() {
   acct="$TMP_ROOT/accounts-missing-folder/acct"
   [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - line 2: account 'gone' folder does not exist: $acct/gone" ] \
     || fail "an inherited subscription folder absent on this host should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap old-quota-axi \
+    '{"default":[{"harness":"claude","account":"work"},{"harness":"claude","account":"spare"}]}' \
+    $'work @ACCT@/work\nspare @ACCT@/spare' FM_FAKE_QUOTA_AXI_VERSION=0.1.60)
+  [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - quota-axi is too old to report a lane per subscription, so the lanes of work, spare are unavailable; upgrade quota-axi to 0.1.61 or later (install: npm install -g quota-axi)" ] \
+    || fail "a quota-axi too old for per-subscription lanes should be reported once with the upgrade, got: $out"
+
+  out=$(run_claude_accounts_bootstrap old-quota-axi-no-registry \
+    '{"default":{"harness":"claude"}}' - FM_FAKE_QUOTA_AXI_VERSION=0.1.60)
+  [ -z "$out" ] || fail "a home listing no subscription needs no per-subscription quota-axi, got: $out"
   pass "bootstrap validates named Claude subscriptions in crew dispatch and config/claude-accounts"
 }
 

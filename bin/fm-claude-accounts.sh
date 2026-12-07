@@ -31,24 +31,19 @@
 #   fm-claude-accounts.sh check
 #       Validates the file, including that every folder exists. Silent with exit
 #       0 when it is valid or absent; prints the reason and exits 1 otherwise.
-#   fm-claude-accounts.sh resolve <name>
-#       Prints the account's folder. `default` prints nothing and exits 0. An
-#       unknown name, a malformed file, or a missing folder for THAT account
-#       prints the reason and exits 1; another account's missing folder does not
-#       block it.
-#   fm-claude-accounts.sh quota-profiles
-#       Prints the QUOTA_AXI_CLAUDE_PROFILES value derived from the file (every
-#       listed folder joined by ':'), or nothing when no account is configured.
 #   fm-claude-accounts.sh quota [quota-axi args...]
-#       Runs quota-axi with QUOTA_AXI_CLAUDE_PROFILES derived from the file, so
-#       one read reports a lane per subscription (quota-axi 0.1.61 or later).
-#       With no accounts it runs quota-axi with the environment unchanged. An
-#       invalid file prints the reason and exits 2 without reading.
-#   fm-claude-accounts.sh share <name> [--from <folder>]
-#       Shares the default login folder's own configuration with the account's
-#       folder by symbolic links, creating the folder (mode 0700) when absent.
-#       --from names another source folder; the default is firstmate's own
-#       login folder, ${CLAUDE_CONFIG_DIR:-$HOME/.claude}. Linked whole:
+#       Runs quota-axi with QUOTA_AXI_CLAUDE_PROFILES derived from the file
+#       (every listed folder joined by ':', in file order), so one read reports
+#       a lane per subscription. That needs quota-axi 0.1.61 or later
+#       (FM_QUOTA_AXI_PROFILES_MIN in bin/fm-quota-axi-lib.sh); with an older
+#       one it still reads, after a `warning:` line on stderr naming each
+#       subscription whose lane is unavailable and the upgrade. With no
+#       accounts it runs quota-axi with the environment unchanged. An invalid
+#       file prints the reason and exits 2 without reading.
+#   fm-claude-accounts.sh share <name>
+#       Shares firstmate's own login folder, ${CLAUDE_CONFIG_DIR:-$HOME/.claude},
+#       with the account's folder by symbolic links, creating the folder (mode
+#       0700) when absent. Linked whole:
 #       settings.json, CLAUDE.md, keybindings.json, commands, agents,
 #       output-styles, rules, themes, workflows, hooks, and plugins. skills is
 #       linked one entry at a time, skipping `synced` and `.trash`, so each login
@@ -221,6 +216,23 @@ fm_claude_account_resolve() {  # <config-dir> <name> [--allow-missing]
   return 1
 }
 
+# The reason the installed quota-axi cannot report the loaded accounts' own
+# lanes, or nothing when it can, when no account is loaded, or when quota-axi
+# is not installed at all (bootstrap reports that as MISSING). Needs
+# bin/fm-quota-axi-lib.sh sourced.
+fm_claude_accounts_quota_axi_problem() {
+  local names='' i=0
+  [ "${#FM_CLAUDE_ACCOUNT_NAMES[@]}" -gt 0 ] || return 0
+  command -v quota-axi >/dev/null 2>&1 || return 0
+  fm_quota_axi_compatible '' "$FM_QUOTA_AXI_PROFILES_MIN" && return 0
+  while [ "$i" -lt "${#FM_CLAUDE_ACCOUNT_NAMES[@]}" ]; do
+    names="${names:+$names, }${FM_CLAUDE_ACCOUNT_NAMES[$i]}"
+    i=$((i + 1))
+  done
+  printf 'quota-axi is too old to report a lane per subscription, so the lanes of %s are unavailable; upgrade quota-axi to %s or later' \
+    "$names" "$FM_QUOTA_AXI_PROFILES_MIN"
+}
+
 # Sets FM_CLAUDE_QUOTA_PROFILES to the loaded folders joined by ':'.
 fm_claude_accounts_quota_profiles() {
   local i=0
@@ -291,9 +303,9 @@ fm_claude_accounts_share() {  # <config-dir> <name> <source-folder>
   dir=$FM_CLAUDE_ACCOUNT_DIR
   case "$from" in
     /*) ;;
-    *) echo "error: the source folder must be an absolute path: $from" >&2; return 1 ;;
+    *) echo "error: firstmate's own login folder must be an absolute path: $from" >&2; return 1 ;;
   esac
-  [ -d "$from" ] || { echo "error: the source folder does not exist: $from" >&2; return 1; }
+  [ -d "$from" ] || { echo "error: firstmate's own login folder does not exist: $from" >&2; return 1; }
   if [ "$(fm_claude_account_canonical "$from")" = "$(fm_claude_account_canonical "$dir")" ]; then
     echo "error: account '$name' folder is the source folder itself: $dir" >&2
     return 1
@@ -331,7 +343,7 @@ fm_claude_accounts_share() {  # <config-dir> <name> <source-folder>
 }
 
 fm_claude_accounts_main() {
-  local script_dir fm_root fm_home config cmd from name i state
+  local script_dir fm_root fm_home config cmd i state problem
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fm_root="${FM_ROOT_OVERRIDE:-$(cd "$script_dir/.." && pwd)}"
   fm_home="${FM_HOME:-${FM_ROOT_OVERRIDE:-$fm_root}}"
@@ -362,19 +374,6 @@ fm_claude_accounts_main() {
         return 1
       }
       ;;
-    resolve)
-      [ "$#" -eq 2 ] || { echo "usage: fm-claude-accounts.sh resolve <name>" >&2; return 2; }
-      fm_claude_account_resolve "$config" "$2" || { echo "error: $FM_CLAUDE_ACCOUNTS_ERROR" >&2; return 1; }
-      [ -z "$FM_CLAUDE_ACCOUNT_DIR" ] || printf '%s\n' "$FM_CLAUDE_ACCOUNT_DIR"
-      ;;
-    quota-profiles)
-      fm_claude_accounts_load "$config" --syntax-only || {
-        echo "error: config/claude-accounts is invalid - $FM_CLAUDE_ACCOUNTS_ERROR" >&2
-        return 1
-      }
-      fm_claude_accounts_quota_profiles
-      [ -z "$FM_CLAUDE_QUOTA_PROFILES" ] || printf '%s\n' "$FM_CLAUDE_QUOTA_PROFILES"
-      ;;
     quota)
       shift
       fm_claude_accounts_load "$config" --syntax-only || {
@@ -383,27 +382,17 @@ fm_claude_accounts_main() {
       }
       fm_claude_accounts_quota_profiles
       if [ -n "$FM_CLAUDE_QUOTA_PROFILES" ]; then
+        # shellcheck source=bin/fm-quota-axi-lib.sh
+        . "$script_dir/fm-quota-axi-lib.sh"
+        problem=$(fm_claude_accounts_quota_axi_problem)
+        [ -z "$problem" ] || echo "warning: $problem" >&2
         QUOTA_AXI_CLAUDE_PROFILES=$FM_CLAUDE_QUOTA_PROFILES exec quota-axi "$@"
       fi
       exec quota-axi "$@"
       ;;
     share)
-      shift
-      name=${1-}
-      [ -n "$name" ] || { echo "usage: fm-claude-accounts.sh share <name> [--from <folder>]" >&2; return 2; }
-      shift
-      from="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}"
-      while [ "$#" -gt 0 ]; do
-        case "$1" in
-          --from)
-            [ "$#" -ge 2 ] || { echo "error: --from needs a folder" >&2; return 2; }
-            from=$2
-            shift 2
-            ;;
-          *) echo "error: unknown share option: $1" >&2; return 2 ;;
-        esac
-      done
-      fm_claude_accounts_share "$config" "$name" "$from"
+      [ "$#" -eq 2 ] && [ -n "$2" ] || { echo "usage: fm-claude-accounts.sh share <name>" >&2; return 2; }
+      fm_claude_accounts_share "$config" "$2" "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}"
       ;;
     *)
       echo "error: unknown command '$cmd' (see --help)" >&2

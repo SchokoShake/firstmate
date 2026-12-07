@@ -439,8 +439,9 @@ Each line is `<name> <folder>`, where the folder is that login's Claude config f
 The name `default` is reserved for firstmate's own login, and the default `~/.claude` folder can never be listed, because naming it explicitly moves Claude Code's state file and macOS Keychain item and so behaves as a separate, logged-out login.
 A dispatch profile names a subscription with its `account` field, and `fm-spawn.sh --account <name>` launches claude with `CLAUDE_CONFIG_DIR` set to that folder instead of firstmate's own forwarded one, recording `account=` and `account_dir=` in the task record.
 Relaunch and revive keep the recorded folder, because a worker's conversations live there ([`docs/agent-control.md`](agent-control.md)).
-For the quota-aware choice, `bin/fm-claude-accounts.sh quota --json --full` runs `quota-axi` with `QUOTA_AXI_CLAUDE_PROFILES` derived from this file, so one read reports a separate lane for every subscription (quota-axi 0.1.61 or later); `quota-array-dispatch` owns how a candidate maps to its lane.
-Bootstrap validates the file whenever it exists and reports a malformed line, a duplicate, or a folder missing on this host as `CREW_DISPATCH: invalid config/claude-accounts - <reason>`.
+For the quota-aware choice, `bin/fm-claude-accounts.sh quota --json --full` runs `quota-axi` with `QUOTA_AXI_CLAUDE_PROFILES` derived from this file, so one read reports a separate lane for every subscription; `quota-array-dispatch` owns how a candidate maps to its lane.
+Those lanes need quota-axi 0.1.61 or later, which the bootstrap floor does not require because most homes list no subscription; with an older quota-axi the `quota` read still runs but first warns on stderr that each listed subscription's lane is unavailable and names the upgrade.
+Bootstrap validates the file whenever it exists and reports a malformed line, a duplicate, a folder missing on this host, or a quota-axi too old for per-subscription lanes as `CREW_DISPATCH: invalid config/claude-accounts - <reason>`.
 Secondmate homes inherit it, so a local secondmate resolves the same folders and a remote host without them is reported instead.
 Only the claude harness supports named subscriptions today.
 
@@ -453,11 +454,13 @@ It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`,
 
 1. Choose a folder outside `~/.claude`, such as `/home/<you>/.claude-work`, and add a line such as `work /home/<you>/.claude-work` to `config/claude-accounts`.
 2. Run `bin/fm-claude-accounts.sh share work`.
-   It creates the folder with mode 0700 and links the shared configuration from firstmate's own login folder, or from another one named with `--from <folder>`.
-   Run it again after adding a skill to the source folder.
-3. Log in, the one manual step: run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude` once inside the main checkout of each project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks), using exactly the folder string from the file.
-   The first run walks through login and onboarding.
-   Each run asks once whether to trust that project, which a worker cannot answer itself, so answer yes there and then `/exit`.
+   It creates the folder with mode 0700 and links the shared configuration from firstmate's own login folder.
+   Run it again after adding a skill to that folder.
+3. Log in, the one manual step, always using exactly the folder string from the file.
+   Run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude`, complete login with `/login` and the onboarding it walks through, then `/exit`.
+   Then start it there once more the way workers launch, `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude --dangerously-skip-permissions`, accept its one-time confirmation if it shows one, and `/exit`.
+   Run that second start inside the main checkout of a project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks); if Claude Code asks whether to trust that folder, answer yes, because a worker cannot answer that prompt itself.
+   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as [`harness-adapters`](../.agents/skills/harness-adapters/SKILL.md) describes.
 4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
 5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
 

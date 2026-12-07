@@ -913,6 +913,9 @@ test_claude_account_launches_under_its_folder() {
   id=profile-claude-account-z20
   rec=$(make_spawn_case profile-claude-account claude "$id")
   read_case_record "$rec"
+  # Another subscription whose folder is missing on this host must not block
+  # this one: only the named account's own folder is required.
+  printf 'gone %s\n' "$CASE_DIR/logins/gone" >> "$HOME_DIR/config/claude-accounts"
   enable_claude_account "$HOME_DIR" "$CASE_DIR" work
   dir="$CASE_DIR/logins/work"
 
@@ -929,7 +932,7 @@ test_claude_account_launches_under_its_folder() {
   assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
   assert_grep "account=work" "$HOME_DIR/state/$id.meta" "meta missing account=work"
   assert_grep "account_dir=$dir" "$HOME_DIR/state/$id.meta" "meta missing the subscription folder"
-  pass "--account launches claude under the subscription's folder instead of firstmate's own and records it"
+  pass "--account launches claude under the subscription's folder instead of firstmate's own and records it, whatever another subscription's folder state"
 }
 
 test_claude_account_default_keeps_firstmate_login() {
@@ -956,6 +959,11 @@ test_claude_account_refusals_leave_nothing() {
   id=profile-claude-account-refuse-z22
   rec=$(make_spawn_case profile-claude-account-refuse claude "$id")
   read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness claude --account work)
+  status=$?
+  expect_code 1 "$status" "a subscription named without config/claude-accounts should refuse"
+  assert_contains "$out" "unknown account 'work': config/claude-accounts is absent" "refusal did not say the file is absent"
+
   enable_claude_account "$HOME_DIR" "$CASE_DIR" work
   printf 'gone %s\n' "$CASE_DIR/logins/gone" >> "$HOME_DIR/config/claude-accounts"
 
@@ -989,7 +997,7 @@ test_claude_account_refusals_leave_nothing() {
   expect_code 1 "$status" "a subscription on a secondmate should refuse"
   assert_contains "$out" "applies only to crewmates and scouts" "refusal did not explain the secondmate limit"
   [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "a refused secondmate subscription spawn left a task record"
-  pass "--account refuses unknown names, missing folders, other harnesses, raw commands, and secondmates before anything exists"
+  pass "--account refuses a missing file, unknown names, missing folders, other harnesses, raw commands, and secondmates before anything exists"
 }
 
 test_batch_forwards_shared_account() {

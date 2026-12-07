@@ -1767,6 +1767,65 @@ test_spawn_relaunch_keeps_the_recorded_claude_subscription() {
   pass "fm-spawn --relaunch: with no explicit --account it keeps the task's recorded subscription"
 }
 
+test_secondmate_never_runs_on_a_claude_subscription() {
+  local dir home out rc before
+  dir=$(new_case smacct sm9)
+  home="$dir/home"
+  mkdir -p "$home/config"
+  printf 'claude\n' > "$home/config/secondmate-harness"
+  mkdir -p "$home/data/sm9"
+  printf '# secondmate brief\n' > "$home/data/sm9/brief.md"
+  name_account "$dir" work
+  fm_git_worktree "$dir/proj" "$dir/smhome" sm-branch
+  mkdir -p "$dir/smhome/state" "$dir/smhome/data" "$dir/smhome/bin"
+  printf 'sm9\n' > "$dir/smhome/.fm-secondmate-home"
+  printf '# agents\n' > "$dir/smhome/AGENTS.md"
+  {
+    echo "window=fmses:fm-sm9"
+    echo "endpoint_task_id=sm9"
+    echo "worktree=$dir/smhome"
+    echo "project=$dir/smhome"
+    echo "harness=claude"
+    echo "kind=secondmate"
+    echo "mode=secondmate"
+    echo "yolo=off"
+    echo "model=default"
+    echo "effort=default"
+    echo "home=$dir/smhome"
+  } > "$home/state/sm9.meta"
+  printf '%s\n' "fm-sm9" > "$dir/fake/windows"
+  printf '%s' "$dir/smhome" > "$dir/fake/cwd"
+
+  # A direct relaunch learns the secondmate kind only from the record.
+  printf 'zsh' > "$dir/fake/command"
+  before=$(cksum < "$home/state/sm9.meta")
+  out=$(run_spawn "$dir" sm9 --relaunch --account work); rc=$?
+  expect_code 1 "$rc" "fm-spawn --relaunch --account on a secondmate record should refuse"$'\n'"$out"
+  assert_contains "$out" "--account applies only to crewmates and scouts; secondmate sm9 runs on firstmate's own login" \
+    "the refusal should name the secondmate limit"
+  [ -z "$(cat "$dir/fake/literal")" ] || fail "a refused secondmate relaunch must launch nothing: $(cat "$dir/fake/literal")"
+  [ "$(cksum < "$home/state/sm9.meta")" = "$before" ] || fail "a refused secondmate relaunch must leave its record unchanged"
+
+  printf 'claude' > "$dir/fake/command"
+  out=$(run_control "$dir" sm9 relaunch --account default); rc=$?
+  expect_code 1 "$rc" "fm-control relaunch --account on a secondmate should refuse"$'\n'"$out"
+  assert_contains "$out" "--account applies only to crewmates and scouts" "the refusal should name the secondmate limit"
+  [ "$(cat "$dir/fake/command")" = claude ] || fail "a refused secondmate relaunch must not stop the agent"
+
+  # A secondmate record naming a subscription keeps none: the replacement runs
+  # on firstmate's own login and the record drops the subscription.
+  printf 'account=work\naccount_dir=%s\n' "$dir/logins/work" >> "$home/state/sm9.meta"
+  out=$(run_control "$dir" sm9 relaunch); rc=$?
+  expect_code 0 "$rc" "a secondmate relaunch should succeed"$'\n'"$out"
+  assert_not_contains "$out" "account=" "a secondmate relaunch must not report a subscription"
+  if grep -q '^account' "$home/state/sm9.meta"; then
+    fail "a secondmate relaunch must leave no subscription in the record"$'\n'"$(cat "$home/state/sm9.meta")"
+  fi
+  assert_not_contains "$(cat "$dir/fake/literal")" "logins/work" "a secondmate must never launch under a subscription folder"
+  [ "$(journal_field "$dir" sm9 to_account)" = default ] || fail "the journal should record firstmate's own login as the target"
+  pass "a secondmate refuses --account on a direct or controlled relaunch, and a relaunch keeps no subscription for it"
+}
+
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint
 test_claude_relaunch_keeps_task_name_and_agent_view_off
 test_relaunch_preserves_durable_task_metadata
@@ -1826,3 +1885,4 @@ test_relaunch_moves_the_claude_subscription_only_when_asked
 test_harness_switch_leaves_the_claude_subscription_behind
 test_relaunch_subscription_refusals_happen_before_the_stop
 test_spawn_relaunch_keeps_the_recorded_claude_subscription
+test_secondmate_never_runs_on_a_claude_subscription
