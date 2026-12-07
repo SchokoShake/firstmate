@@ -223,6 +223,14 @@ After every spawn, peek the pane within about 20 seconds.
 If such a dialog is showing, accept it from an active firstmate session using `FM_HOME=<this-firstmate-home> bin/fm-send.sh <window> --key Enter`, or the choice the dialog requires, unless `FM_HOME` is already set to the active firstmate home; verify the brief started processing.
 Claude Code 2.1.316 preselects `No, exit` on the workspace trust prompt for a path it has never trusted, so Enter alone ends the worker; the trusting choice is one Down, then Enter, which `fm-send --key` cannot deliver (verified 2026-10-31 by `tests/fm-restart-recovery-live-e2e.test.sh`).
 
+**Named Claude subscriptions (established 2026-12-07 by reading Claude Code 2.1.337's settings and trust code; not yet live-verified with a second login).**
+A worker launched with `bin/fm-spawn.sh --account <name>` runs claude with `CLAUDE_CONFIG_DIR` set to that subscription's folder from `config/claude-accounts`, in place of firstmate's own forwarded one; [configuration](../../../docs/configuration.md#claude-subscriptions-configclaude-accounts) owns the file and the captain's one-time setup.
+Login, onboarding state, and workspace trust live in each login folder's own state file, with trust keyed on the project's main checkout, so a subscription's first worker in a project that login never trusted shows the trust prompt above, and a folder never logged in shows login or onboarding instead of starting the brief.
+Firstmate cannot get past either screen itself: the trusting choice needs the Down key described above, Enter there ends the worker, and logging in is the captain's own credential step.
+Leave the worker on that screen and tell the captain which subscription still owes its one-time login or its trust answer in which project; once the captain answers in that worker's window the brief starts, and if they complete the step elsewhere instead, bring the worker back through `stuck-crewmate-recovery`.
+Never read, copy, or edit a login folder's state file or credentials to get around that.
+The bypass-permissions confirmation follows the shared `settings.json` the folder links, so it appears only where that file does not already record the acceptance, and then the first-launch rule above applies.
+
 **Restart recovery (verified 2026-10-31, Claude Code 2.1.316).**
 A claude crewmate's own `UserPromptSubmit` and `Stop` hooks save its session id, conversation file, and working directory from the hook payload at every turn, so the last turn before a machine stop is what survives; `bin/fm-harness-session.sh` owns that record, and only the worker's own agent, the process carrying the task's `GOTMPDIR`, writes it.
 Run in the worktree, `claude --resume <session-id> "<prompt>"` continues that conversation under the same session id and submits the prompt as its next turn, and an unknown id prints `No conversation found with session ID: <id>` and exits 1.

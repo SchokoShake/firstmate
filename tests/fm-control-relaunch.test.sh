@@ -1655,6 +1655,118 @@ test_failed_pr_poll_rearm_refuses_before_the_agent_is_stopped() {
   pass "fm-control relaunch: a merge poll that cannot be re-armed refuses before the agent is stopped"
 }
 
+# add_account_task <case-dir> <id> <name>: a live claude ship task recorded on a
+# named Claude subscription whose fake login folder exists under the case.
+add_account_task() {
+  local dir=$1 id=$2 name=$3
+  add_ship_task "$dir" "$id" claude
+  mkdir -p "$dir/logins/$name"
+  printf 'account=%s\naccount_dir=%s\n' "$name" "$dir/logins/$name" >> "$dir/home/state/$id.meta"
+}
+
+# name_account <case-dir> <name>: list a fake login folder in config/claude-accounts.
+name_account() {
+  mkdir -p "$1/home/config" "$1/logins/$2"
+  printf '%s %s\n' "$2" "$1/logins/$2" >> "$1/home/config/claude-accounts"
+}
+
+test_relaunch_keeps_the_recorded_claude_subscription() {
+  local dir out rc
+  dir=$(new_case acctkeep rl40)
+  add_account_task "$dir" rl40 work
+  out=$(run_control "$dir" rl40 relaunch --note "same login"); rc=$?
+  expect_code 0 "$rc" "a relaunch on a named subscription should succeed"$'\n'"$out"
+  assert_contains "$out" "relaunched rl40 harness=claude from=claude model=default effort=default account=work " \
+    "the outcome should name the kept subscription"
+  [ "$(meta_field "$dir" rl40 account)" = work ] || fail "the subscription name should survive the relaunch"
+  [ "$(meta_field "$dir" rl40 account_dir)" = "$dir/logins/work" ] || fail "the subscription folder should survive the relaunch"
+  assert_grep "CLAUDE_CONFIG_DIR='$dir/logins/work' " "$dir/fake/literal" "the replacement should run under the recorded login folder"
+  [ "$(journal_field "$dir" rl40 to_account)" = work ] || fail "the journal should record the kept subscription"
+  pass "fm-control relaunch: a worker on a named Claude subscription keeps it, because its conversations live there"
+}
+
+test_relaunch_moves_the_claude_subscription_only_when_asked() {
+  local dir out rc
+  dir=$(new_case acctmove rl41)
+  add_account_task "$dir" rl41 work
+  name_account "$dir" spare
+  out=$(run_control "$dir" rl41 relaunch --account spare --note "move login"); rc=$?
+  expect_code 0 "$rc" "a relaunch onto another subscription should succeed"$'\n'"$out"
+  [ "$(meta_field "$dir" rl41 account)" = spare ] || fail "--account should move the worker to the named subscription"
+  [ "$(meta_field "$dir" rl41 account_dir)" = "$dir/logins/spare" ] || fail "the record should name the new login folder"
+  [ "$(journal_field "$dir" rl41 from_account)" = work ] || fail "the journal should record the origin subscription"
+  [ "$(journal_field "$dir" rl41 to_account)" = spare ] || fail "the journal should record the target subscription"
+
+  printf 'claude' > "$dir/fake/command"
+  : > "$dir/fake/literal"
+  out=$(run_control "$dir" rl41 relaunch --account default --note "back to firstmate's login"); rc=$?
+  expect_code 0 "$rc" "a relaunch back onto firstmate's own login should succeed"$'\n'"$out"
+  if grep -q '^account' "$dir/home/state/rl41.meta"; then
+    fail "--account default should leave no subscription in the record"$'\n'"$(cat "$dir/home/state/rl41.meta")"
+  fi
+  assert_not_contains "$(cat "$dir/fake/literal")" "logins/" "the replacement should no longer run under a subscription folder"
+  pass "fm-control relaunch: --account moves a worker to another subscription and --account default back to firstmate's own"
+}
+
+test_harness_switch_leaves_the_claude_subscription_behind() {
+  local dir out rc
+  dir=$(new_case acctswitch rl42)
+  add_account_task "$dir" rl42 work
+  printf 'codex' > "$dir/fake/becomes"
+  out=$(run_control "$dir" rl42 relaunch --harness codex --note "switching runtime"); rc=$?
+  expect_code 0 "$rc" "a harness switch off a subscription should succeed"$'\n'"$out"
+  if grep -q '^account' "$dir/home/state/rl42.meta"; then
+    fail "a move to another harness should leave the Claude subscription behind"
+  fi
+  assert_not_contains "$(cat "$dir/fake/literal")" "CLAUDE_CONFIG_DIR=" "a codex launch must not carry a Claude login folder"
+  pass "fm-control relaunch: a move to another harness leaves the Claude subscription behind"
+}
+
+test_relaunch_subscription_refusals_happen_before_the_stop() {
+  local dir out rc
+  dir=$(new_case acctgone rl43)
+  add_account_task "$dir" rl43 work
+  rm -rf "$dir/logins/work"
+  out=$(run_control "$dir" rl43 relaunch --note "x"); rc=$?
+  expect_code 1 "$rc" "a recorded login folder that is gone should refuse"
+  assert_contains "$out" "whose folder $dir/logins/work no longer exists" "the refusal should name the missing login folder"
+  [ "$(cat "$dir/fake/command")" = claude ] || fail "a refused relaunch must not stop the agent"
+  [ -z "$(cat "$dir/fake/literal")" ] || fail "a refused relaunch must send nothing"
+
+  dir=$(new_case acctunknown rl44)
+  add_ship_task "$dir" rl44 claude
+  name_account "$dir" work
+  out=$(run_control "$dir" rl44 relaunch --account nope --note "x"); rc=$?
+  expect_code 1 "$rc" "an unknown subscription should refuse"
+  assert_contains "$out" "unknown account 'nope'" "the refusal should name the unknown subscription"
+  [ "$(cat "$dir/fake/command")" = claude ] || fail "a refused relaunch must not stop the agent"
+  [ -z "$(cat "$dir/fake/literal")" ] || fail "a refused relaunch must send nothing"
+
+  out=$(run_control "$dir" rl44 relaunch --harness codex --account work --note "x"); rc=$?
+  expect_code 1 "$rc" "a subscription on another harness should refuse"
+  assert_contains "$out" "cannot apply to harness 'codex'" "the refusal should explain the harness limit"
+  [ "$(cat "$dir/fake/command")" = claude ] || fail "a refused relaunch must not stop the agent"
+
+  out=$(run_control "$dir" rl44 exit --account work); rc=$?
+  expect_code 1 "$rc" "--account on another verb should refuse"
+  assert_contains "$out" "apply to 'relaunch' only" "the refusal should scope the flag"
+  pass "fm-control relaunch: a gone login folder, an unknown subscription, or a non-claude target refuses before the agent is touched"
+}
+
+test_spawn_relaunch_keeps_the_recorded_claude_subscription() {
+  local dir out
+  dir=$(new_case acctspawn rl45)
+  add_account_task "$dir" rl45 work
+  printf 'zsh' > "$dir/fake/command"
+  out=$(run_spawn "$dir" rl45 --relaunch)
+  assert_contains "$out" "spawned rl45 harness=claude" "the launch should report the recorded harness"
+  assert_contains "$out" " account=work" "the launch should report the kept subscription"
+  [ "$(meta_field "$dir" rl45 account_dir)" = "$dir/logins/work" ] \
+    || fail "fm-spawn --relaunch without --account must keep the recorded login folder"
+  assert_grep "CLAUDE_CONFIG_DIR='$dir/logins/work' " "$dir/fake/literal" "the replacement should run under the recorded login folder"
+  pass "fm-spawn --relaunch: with no explicit --account it keeps the task's recorded subscription"
+}
+
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint
 test_claude_relaunch_keeps_task_name_and_agent_view_off
 test_relaunch_preserves_durable_task_metadata
@@ -1709,3 +1821,8 @@ test_relaunch_keeps_the_pr_merge_poll_armed
 test_no_record_published_during_relaunch_unarms_the_pr_merge_poll
 test_relaunch_of_a_task_without_a_pr_arms_no_merge_poll
 test_failed_pr_poll_rearm_refuses_before_the_agent_is_stopped
+test_relaunch_keeps_the_recorded_claude_subscription
+test_relaunch_moves_the_claude_subscription_only_when_asked
+test_harness_switch_leaves_the_claude_subscription_behind
+test_relaunch_subscription_refusals_happen_before_the_stop
+test_spawn_relaunch_keeps_the_recorded_claude_subscription

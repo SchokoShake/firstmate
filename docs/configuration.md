@@ -384,7 +384,7 @@ It holds `on` or `off`, and surrounding whitespace is ignored.
 An absent file or `off` leaves every launch exactly as it was.
 Any other content, including an empty file, makes `fm-spawn.sh` refuse a claude crewmate or scout launch rather than guess.
 The switch covers only fresh crewmate and scout spawns on the claude harness and the tmux backend.
-A secondmate, a raw launch command, or another backend is never piloted, and the spawn says so before launching it as an ordinary session.
+A secondmate, a raw launch command, a named Claude subscription, or another backend is never piloted, and the spawn says so before launching it as an ordinary session.
 The switch never touches a running worker, and a relaunch follows the worker's own record rather than the switch, so turning it off later leaves existing pilot workers on the pilot until they are cleaned up.
 It is local to each home and is not part of secondmate inherited configuration.
 [`tmux-backend.md`](tmux-backend.md#agent-view-pilot) owns the pilot's behavior, recovery, and limits, and `bin/fm-agent-view-lib.sh`'s header owns its mechanics.
@@ -392,7 +392,7 @@ It is local to each home and is not part of secondmate inherited configuration.
 ## Crew dispatch profiles (config/crew-dispatch.json)
 
 `config/crew-dispatch.json` is an optional local, gitignored file containing natural-language rules that firstmate reads before dispatching a crewmate or scout.
-The shell scripts do not match those rules; firstmate chooses the best matching rule with judgment, resolves its profile object or array under the operating contract in `AGENTS.md` section 4 and `quota-array-dispatch`, and passes only concrete `--harness`, `--model`, and `--effort` flags to `fm-spawn.sh`.
+The shell scripts do not match those rules; firstmate chooses the best matching rule with judgment, resolves its profile object or array under the operating contract in `AGENTS.md` section 4 and `quota-array-dispatch`, and passes only concrete `--harness`, `--model`, `--effort`, and `--account` flags to `fm-spawn.sh`.
 When the file exists, `fm-spawn.sh` enforces that contract by refusing crewmate and scout spawns that lack an explicit harness (`--harness`, a positional adapter, or a raw launch command).
 Batch spawns satisfy the same requirement with a shared `--harness`.
 Secondmate spawns are exempt and still resolve through `config/secondmate-harness` and its optional model and effort tokens.
@@ -405,7 +405,7 @@ This section is the single owner of the canonical schema and its per-field seman
     {
       "when": "<natural-language condition describing a kind of task>",
       "use": [
-        { "harness": "<adapter>", "model": "<optional model>", "effort": "<low|medium|high|xhigh|max, optional>" }
+        { "harness": "<adapter>", "model": "<optional model>", "effort": "<low|medium|high|xhigh|max, optional>", "account": "<optional Claude subscription name>" }
       ],
       "why": "<optional rationale that helps firstmate choose>"
     }
@@ -419,17 +419,49 @@ This section is the single owner of the canonical schema and its per-field seman
 Per rule, `when` and `use` are required.
 Both `use` and the optional top-level `default` accept either one profile object or a non-empty array of profile objects.
 The single-object form stays fully backward-compatible, and every profile needs `harness`.
-Profile `model` and `effort` fields and rule `why` are optional.
+Profile `model`, `effort`, and `account` fields and rule `why` are optional.
 An omitted model or effort means the selected harness uses its own default for that axis.
+`account` names a Claude subscription from `config/claude-accounts` (see "Claude subscriptions" below) and is valid only on a `claude` profile; omitted, or the reserved name `default`, it means firstmate's own login, so a file without it behaves exactly as before.
 Every profile array is an implicit quota-aware choice resolved through `quota-array-dispatch`.
 If no dispatch rule fits, firstmate resolves `default` through the same object-or-array path before falling back to `config/crew-harness`.
 If a selected profile carries an effort value the chosen harness does not accept, `fm-spawn.sh` records the requested `effort=` in task meta for traceability but omits the launch flag, and bootstrap reports the invalid harness/effort pair as a `CREW_DISPATCH` diagnostic when it is visible in the file.
 See [`docs/examples/crew-dispatch.json`](examples/crew-dispatch.json) for a starting point to copy into local `config/crew-dispatch.json`.
 When the file exists, bootstrap validates it with `jq`.
 Valid files stay silent by default; with `FM_BOOTSTRAP_VERBOSE_FACTS=1`, bootstrap emits `BOOTSTRAP_INFO: crew dispatch active config/crew-dispatch.json`, one `BOOTSTRAP_INFO:` fact per rule, and one fact for the optional default profile set.
-Malformed JSON, an empty or malformed rule/default array, an unverified harness, or an effort value unsupported by that harness is reported as `CREW_DISPATCH: invalid config/crew-dispatch.json - ...`; missing `jq` is reported through the normal `MISSING: jq` install-consent flow.
+Malformed JSON, an empty or malformed rule/default array, an unverified harness, an effort value unsupported by that harness, an empty or non-string `account`, an `account` on a non-claude profile, or an `account` that `config/claude-accounts` does not list is reported as `CREW_DISPATCH: invalid config/crew-dispatch.json - ...`; missing `jq` is reported through the normal `MISSING: jq` install-consent flow.
 While the file remains present, no crewmate or scout spawn may proceed without an explicit resolved harness; malformed configuration must be reported and corrected rather than selected around.
-Secondmate homes inherit this file from the primary, so a secondmate's own crewmates apply the same dispatch profile behavior.
+Secondmate homes inherit this file from the primary, together with `config/claude-accounts`, so a secondmate's own crewmates apply the same dispatch profile behavior.
+
+## Claude subscriptions (config/claude-accounts)
+
+`config/claude-accounts` is an optional local, gitignored file naming the Claude subscriptions (logins) a crewmate or scout can run on, so new work can go to a subscription that still has room when another one's weekly usage runs low.
+Each line is `<name> <folder>`, where the folder is that login's Claude config folder written exactly as the captain logged in with `CLAUDE_CONFIG_DIR=<folder>`; [`bin/fm-claude-accounts.sh`](../bin/fm-claude-accounts.sh) is the single owner of the format, its validation, and its helper commands.
+The name `default` is reserved for firstmate's own login, and the default `~/.claude` folder can never be listed, because naming it explicitly moves Claude Code's state file and macOS Keychain item and so behaves as a separate, logged-out login.
+A dispatch profile names a subscription with its `account` field, and `fm-spawn.sh --account <name>` launches claude with `CLAUDE_CONFIG_DIR` set to that folder instead of firstmate's own forwarded one, recording `account=` and `account_dir=` in the task record.
+Relaunch and revive keep the recorded folder, because a worker's conversations live there ([`docs/agent-control.md`](agent-control.md)).
+For the quota-aware choice, `bin/fm-claude-accounts.sh quota --json --full` runs `quota-axi` with `QUOTA_AXI_CLAUDE_PROFILES` derived from this file, so one read reports a separate lane for every subscription (quota-axi 0.1.61 or later); `quota-array-dispatch` owns how a candidate maps to its lane.
+Bootstrap validates the file whenever it exists and reports a malformed line, a duplicate, or a folder missing on this host as `CREW_DISPATCH: invalid config/claude-accounts - <reason>`.
+Secondmate homes inherit it, so a local secondmate resolves the same folders and a remote host without them is reported instead.
+Only the claude harness supports named subscriptions today.
+
+A login folder holds the login itself (`.credentials.json` on Linux; on macOS a Keychain item named after the exact folder string), `.claude.json` with onboarding state, per-project trust, and user-scope MCP servers, and the per-login runtime data: conversations and auto memory under `projects/`, sessions, history, and caches.
+Everything the captain configures can be shared by links instead, which `bin/fm-claude-accounts.sh share <name>` creates without reading, copying, or printing any file.
+It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`, `output-styles`, `rules`, `themes`, `workflows`, `hooks`, and `plugins` whole, and links `skills` one entry at a time, leaving out `synced` and `.trash` so each login keeps the skills its own claude.ai account syncs.
+`plugins` is linked whole because Claude Code keeps its installed-plugin records, marketplaces, and cache there as one set, so the plugins a claude.ai account syncs into `plugins/synced` are shared between the logins too; if the two accounts sync different plugins, remove that link and install plugins in the new folder instead.
+
+### Adding a subscription
+
+1. Choose a folder outside `~/.claude`, such as `/home/<you>/.claude-work`, and add a line such as `work /home/<you>/.claude-work` to `config/claude-accounts`.
+2. Run `bin/fm-claude-accounts.sh share work`.
+   It creates the folder with mode 0700 and links the shared configuration from firstmate's own login folder, or from another one named with `--from <folder>`.
+   Run it again after adding a skill to the source folder.
+3. Log in, the one manual step: run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude` once inside the main checkout of each project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks), using exactly the folder string from the file.
+   The first run walks through login and onboarding.
+   Each run asks once whether to trust that project, which a worker cannot answer itself, so answer yes there and then `/exit`.
+4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
+5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
+
+`bin/fm-claude-accounts.sh list` shows each subscription and whether its folder exists, and `check` validates the file the way bootstrap does.
 
 ## Toolchain
 
@@ -468,7 +500,7 @@ When a running home advances and its loaded instruction surface (`AGENTS.md`, `b
 If that send fails, bootstrap keeps an idempotent retry marker and emits `NUDGE_SECONDMATES:` with the failure reason.
 The same bootstrap run emits `SECONDMATE_LIVENESS:` only when a registered secondmate is skipped or its relaunch fails; already-live and successfully relaunched secondmates are handled silently.
 For a mid-session inherited local-material edit where tracked-file sync is not needed, run `bin/fm-config-push.sh`.
-It uses the same live secondmate discovery and propagation helper as bootstrap, prints each live home's `crew-dispatch.json`, `crew-harness`, `backlog-backend`, `backend`, `herdr-presentation-spaces`, `herdr-waiting-space`, `startup-memory-budget`, `trace-context`, and `data/captain-shared.md` result as `pushed`, `unchanged`, `skipped`, or `error`, and exits non-zero for real propagation errors or config-reread send failures.
+It uses the same live secondmate discovery and propagation helper as bootstrap, prints each live home's `crew-dispatch.json`, `claude-accounts`, `crew-harness`, `backlog-backend`, `backend`, `herdr-presentation-spaces`, `herdr-waiting-space`, `startup-memory-budget`, `trace-context`, and `data/captain-shared.md` result as `pushed`, `unchanged`, `skipped`, or `error`, and exits non-zero for real propagation errors or config-reread send failures.
 When an allowlisted config item changes for an already-running local home, it sends the literal-content reread pointer described in [`secondmate-provisioning`](../.agents/skills/secondmate-provisioning/SKILL.md); unchanged allowlisted config sends no pointer unless a previous delivery is pending.
 A changed remote home instead receives one durably recorded marked re-read instruction after the allowlisted bytes have transferred because primary-local generation paths are not meaningful on another host.
 The locked bootstrap inheritance pass uses the same placement-specific behavior; see `secondmate-provisioning` for the single contract owner.

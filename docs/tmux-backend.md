@@ -143,7 +143,7 @@ Requirements and limits:
 - Every session-list read starts a short Claude Code process, about 0.4 seconds each.
 - Each pilot worker turn adds one small summary request to the captain's usage, made by the agent view.
 - The agent view is a research preview, so rerun the live guard below after every Claude Code update.
-- Secondmates are never piloted.
+- Secondmates and workers on a named Claude subscription are never piloted.
 
 ## Limits and regression entry points
 

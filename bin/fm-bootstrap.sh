@@ -10,6 +10,7 @@
 #                 "BACKEND_INVALID: <name> (known: <names>)",
 #                 "STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - <reason>",
 #                 "CREW_DISPATCH: invalid config/crew-dispatch.json - <reason>",
+#                 "CREW_DISPATCH: invalid config/claude-accounts - <reason>",
 #                 "FLEET_SYNC: <repo>: skipped|recovered|STUCK: <detail>",
 #                 "PR_CHECK_MIGRATION: <private remediation>",
 #                 "TANGLE: <remediation>",
@@ -148,6 +149,8 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 . "$SCRIPT_DIR/fm-cursor-lib.sh"
 # shellcheck source=bin/fm-config-inherit-lib.sh disable=SC1091
 . "$SCRIPT_DIR/fm-config-inherit-lib.sh"
+# shellcheck source=bin/fm-claude-accounts.sh disable=SC1091
+. "$SCRIPT_DIR/fm-claude-accounts.sh"
 # shellcheck source=bin/fm-secondmate-nudge-lib.sh disable=SC1091
 . "$SCRIPT_DIR/fm-secondmate-nudge-lib.sh"
 # shellcheck source=bin/fm-startup-memory-budget-lib.sh disable=SC1091
@@ -1112,6 +1115,13 @@ crew_dispatch_validate() {
       | map(select(. as $p | effort_ok($p.h; $p.e) | not))
       | map("\(.h):\(.e)")
       | unique;
+    def malformed_account($items):
+      $items | any(has("account") and (((.account | type) != "string") or (.account | length) == 0));
+    def accounts_off_claude:
+      configured_profiles
+      | map(select(has("account") and .harness != "claude"))
+      | map("\(.harness):\(.account | tostring)")
+      | unique;
     if type != "object" then "top-level value must be an object"
     elif has("rules") and (.rules | type) != "array" then "rules must be an array"
     elif [(.rules // [])[]? | select(type != "object")] | length > 0 then "each rule must be an object"
@@ -1121,6 +1131,7 @@ crew_dispatch_validate() {
     elif [(.rules // [])[]? | profiles(.use?)[]? | select(type != "object")] | length > 0 then "each use profile must be an object"
     elif [(.rules // [])[]? | profiles(.use?)[]? | select((.harness? | type) != "string" or (.harness | length) == 0)] | length > 0 then "each use profile needs harness"
     elif malformed_optional_fields([(.rules // [])[]? | profiles(.use?)[]?]) then "use profile model and effort must be non-empty strings when present"
+    elif malformed_account([(.rules // [])[]? | profiles(.use?)[]?]) then "use profile account must be a non-empty string when present"
     elif [(.rules // [])[]? | select(has("select") and ((.select? | type) != "string" or (.select | length) == 0))] | length > 0 then "select must be a non-empty string"
     elif [(.rules // [])[]? | .select? // empty | select(. != "quota-balanced")] | length > 0 then
       "unknown select: " + ([ (.rules // [])[]? | .select? // empty | select(. != "quota-balanced") ] | unique | join(", "))
@@ -1129,6 +1140,7 @@ crew_dispatch_validate() {
     elif has("default") and ([profiles(.default)[]? | select(type != "object")] | length) > 0 then "each default profile must be an object"
     elif has("default") and ([profiles(.default)[]? | select((.harness? | type) != "string" or (.harness | length) == 0)] | length) > 0 then "each default profile needs harness"
     elif has("default") and malformed_optional_fields([profiles(.default)[]?]) then "default profile model and effort must be non-empty strings when present"
+    elif has("default") and malformed_account([profiles(.default)[]?]) then "default profile account must be a non-empty string when present"
     else
       (configured_profiles
         | map(.harness)
@@ -1137,6 +1149,7 @@ crew_dispatch_validate() {
         | unique) as $bad_harnesses
       | if ($bad_harnesses | length) > 0 then "unverified harness: " + ($bad_harnesses | join(", "))
         elif (bad_efforts | length) > 0 then "invalid effort: " + (bad_efforts | join(", "))
+        elif (accounts_off_claude | length) > 0 then "account applies only to claude profiles: " + (accounts_off_claude | join(", "))
         else empty
         end
     end
@@ -1145,6 +1158,36 @@ crew_dispatch_validate() {
     echo "CREW_DISPATCH: invalid config/crew-dispatch.json - $err"
     return 0
   fi
+  # Every named Claude subscription must resolve through config/claude-accounts.
+  # A malformed registry is reported once, by claude_accounts_validate.
+  local names name unknown=''
+  names=$(jq -r '
+    def profiles($value):
+      if ($value | type) == "array" then $value
+      elif ($value | type) == "object" then [$value]
+      else []
+      end;
+    [(.rules // [])[]? | profiles(.use?)[]?] + (if has("default") then [profiles(.default)[]?] else [] end)
+    | map(.account? // empty | select(. != "default"))
+    | unique
+    | .[]
+  ' "$file" 2>/dev/null || true)
+  if [ -n "$names" ] && fm_claude_accounts_load "$CONFIG" --syntax-only; then
+    if [ "$FM_CLAUDE_ACCOUNTS_PRESENT" != 1 ]; then
+      echo "CREW_DISPATCH: invalid config/crew-dispatch.json - account $(printf '%s' "$names" | paste -sd, - | sed 's/,/, /g') named but config/claude-accounts is absent"
+      return 0
+    fi
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      fm_claude_account_resolve "$CONFIG" "$name" --allow-missing >/dev/null 2>&1 || unknown="${unknown:+$unknown, }$name"
+    done <<EOF
+$names
+EOF
+    if [ -n "$unknown" ]; then
+      echo "CREW_DISPATCH: invalid config/crew-dispatch.json - unknown account: $unknown (not listed in config/claude-accounts)"
+      return 0
+    fi
+  fi
   if [ "${FM_BOOTSTRAP_VERBOSE_FACTS:-0}" = 1 ]; then
     jq -r '
     def profile($p):
@@ -1152,7 +1195,8 @@ crew_dispatch_validate() {
       + (if ($p.model? != null) then "/" + ($p.model | tostring)
          elif ($p.effort? != null) then "/default"
          else "" end)
-      + (if ($p.effort? != null) then "/" + ($p.effort | tostring) else "" end);
+      + (if ($p.effort? != null) then "/" + ($p.effort | tostring) else "" end)
+      + (if ($p.account? != null) then "@" + ($p.account | tostring) else "" end);
     def profile_set($value; $selector):
       if ($value | type) == "array" then
         (($selector // "quota-balanced") + "[" + ([$value[] | profile(.)] | join(", ")) + "]")
@@ -1164,6 +1208,15 @@ crew_dispatch_validate() {
     | .[]
   ' "$file"
   fi
+}
+
+# config/claude-accounts lists the Claude subscriptions a profile or spawn may
+# name (bin/fm-claude-accounts.sh owns the format). It is checked whenever it
+# exists, because bin/fm-spawn.sh --account reads it with or without dispatch
+# rules, and an inherited copy must resolve on this host too.
+claude_accounts_validate() {
+  fm_claude_accounts_load "$CONFIG" && return 0
+  echo "CREW_DISPATCH: invalid config/claude-accounts - $FM_CLAUDE_ACCOUNTS_ERROR"
 }
 
 startup_memory_budget_setup() {
@@ -1267,6 +1320,7 @@ detect_local_config() {
   if [ "$crew" = cursor ] && ! fm_cursor_resolve_binary >/dev/null 2>&1; then
     echo "MISSING_MANUAL: cursor-agent (instructions: $(manual_install_url cursor-agent))"
   fi
+  claude_accounts_validate
   crew_dispatch_validate
   if [ "${FM_BOOTSTRAP_VERBOSE_FACTS:-0}" = 1 ] \
     && ! fm_backlog_backend_manual "$CONFIG" && fm_tasks_axi_compatible; then

@@ -895,6 +895,126 @@ test_active_dispatch_profile_does_not_block_secondmate_launch() {
   pass "active crew-dispatch profile does not block secondmate launches"
 }
 
+# Names a fake Claude login folder in the home's config/claude-accounts. The
+# folder is an empty directory under the case: never a real login.
+enable_claude_account() {  # <home> <case-dir> <name>
+  mkdir -p "$2/logins/$3"
+  printf '%s %s\n' "$3" "$2/logins/$3" >> "$1/config/claude-accounts"
+}
+
+assert_no_account_record() {  # <meta> <msg>
+  if grep -q '^account' "$1" 2>/dev/null; then
+    fail "$2"$'\n'"$(cat "$1")"
+  fi
+}
+
+test_claude_account_launches_under_its_folder() {
+  local rec id out status launch expected dir
+  id=profile-claude-account-z20
+  rec=$(make_spawn_case profile-claude-account claude "$id")
+  read_case_record "$rec"
+  enable_claude_account "$HOME_DIR" "$CASE_DIR" work
+  dir="$CASE_DIR/logins/work"
+
+  # Firstmate's own login is forwarded too, so the subscription must replace it.
+  out=$(FM_TEST_CLAUDE_CONFIG_DIR="/opt/test/firstmate-own" \
+    run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness claude --account work)
+  status=$?
+  expect_code 0 "$status" "claude spawn on a named subscription should succeed: $out"
+  assert_contains "$out" "spawned $id harness=claude" "spawn did not report claude"
+  assert_contains "$out" " account=work" "spawn did not report the subscription"
+  launch=$(cat "$LAUNCH_LOG")
+  expected="CLAUDE_CONFIG_DIR='$dir' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' \"\$('${ROOT}/bin/fm-operational-input.sh' encode launch-brief < '$HOME_DIR/data/$id/brief.md')\""
+  [ "$launch" = "$expected" ] || fail "named-subscription launch mismatch"$'\n'"expected: $expected"$'\n'"actual:   $launch"
+  assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
+  assert_grep "account=work" "$HOME_DIR/state/$id.meta" "meta missing account=work"
+  assert_grep "account_dir=$dir" "$HOME_DIR/state/$id.meta" "meta missing the subscription folder"
+  pass "--account launches claude under the subscription's folder instead of firstmate's own and records it"
+}
+
+test_claude_account_default_keeps_firstmate_login() {
+  local rec id out status launch
+  id=profile-claude-account-default-z21
+  rec=$(make_spawn_case profile-claude-account-default claude "$id")
+  read_case_record "$rec"
+  enable_claude_account "$HOME_DIR" "$CASE_DIR" work
+
+  out=$(FM_TEST_CLAUDE_CONFIG_DIR="/opt/test/firstmate-own" \
+    run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness claude --account default)
+  status=$?
+  expect_code 0 "$status" "--account default should succeed: $out"
+  launch=$(cat "$LAUNCH_LOG")
+  assert_contains "$launch" "CLAUDE_CONFIG_DIR='/opt/test/firstmate-own' env -u CURSOR_AGENT" \
+    "--account default must keep firstmate's own forwarded login"
+  assert_not_contains "$out" "account=" "--account default must not report a subscription"
+  assert_no_account_record "$HOME_DIR/state/$id.meta" "--account default must leave the record without account lines"
+  pass "--account default is firstmate's own login, exactly as omitting the flag"
+}
+
+test_claude_account_refusals_leave_nothing() {
+  local rec id out status sm
+  id=profile-claude-account-refuse-z22
+  rec=$(make_spawn_case profile-claude-account-refuse claude "$id")
+  read_case_record "$rec"
+  enable_claude_account "$HOME_DIR" "$CASE_DIR" work
+  printf 'gone %s\n' "$CASE_DIR/logins/gone" >> "$HOME_DIR/config/claude-accounts"
+
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness claude --account nope)
+  status=$?
+  expect_code 1 "$status" "an unknown subscription should refuse"
+  assert_contains "$out" "unknown account 'nope'" "refusal did not name the unknown subscription"
+
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness claude --account gone)
+  status=$?
+  expect_code 1 "$status" "a subscription whose folder is missing should refuse"
+  assert_contains "$out" "folder does not exist: $CASE_DIR/logins/gone" "refusal did not name the missing folder"
+
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness codex --account work)
+  status=$?
+  expect_code 1 "$status" "a subscription on another harness should refuse"
+  assert_contains "$out" "applies only to the claude harness" "refusal did not explain the harness limit"
+
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" "claude --verbose" --account work)
+  status=$?
+  expect_code 1 "$status" "a subscription on a raw launch command should refuse"
+  assert_contains "$out" "applies only to the claude harness launched from its own template" "refusal did not explain the raw-command limit"
+
+  [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "a refused subscription spawn left a task record"
+  [ ! -s "$LAUNCH_LOG" ] || fail "a refused subscription spawn typed a launch: $(cat "$LAUNCH_LOG")"
+
+  sm="$CASE_DIR/secondmate-home"
+  make_seeded_secondmate_home "$sm" "$id"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$sm" --secondmate --account work)
+  status=$?
+  expect_code 1 "$status" "a subscription on a secondmate should refuse"
+  assert_contains "$out" "applies only to crewmates and scouts" "refusal did not explain the secondmate limit"
+  [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "a refused secondmate subscription spawn left a task record"
+  pass "--account refuses unknown names, missing folders, other harnesses, raw commands, and secondmates before anything exists"
+}
+
+test_batch_forwards_shared_account() {
+  local rec id1 id2 out status wt2
+  id1=profile-batch-account-a-z23
+  id2=profile-batch-account-b-z24
+  rec=$(make_spawn_case profile-batch-account claude "$id1" "$id2")
+  read_case_record "$rec"
+  enable_claude_account "$HOME_DIR" "$CASE_DIR" work
+  wt2="$CASE_DIR/wt2"
+  git -C "$PROJ_DIR" worktree add --quiet --detach "$wt2" HEAD
+  printf '%s\n%s\n' "$WT_DIR" "$wt2" > "$CASE_DIR/lease-queue"
+
+  out=$(FM_FAKE_TREEHOUSE_QUEUE="$CASE_DIR/lease-queue" FM_FAKE_PANE_CD_FILE="$CASE_DIR/pane-cwd" \
+    run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+    "$id1=$PROJ_DIR" "$id2=$PROJ_DIR" --harness claude --account work)
+  status=$?
+  expect_code 0 "$status" "batch spawn with a shared subscription should succeed: $out"
+  assert_grep "account_dir=$CASE_DIR/logins/work" "$HOME_DIR/state/$id1.meta" "the first batch task did not record the subscription"
+  assert_grep "account_dir=$CASE_DIR/logins/work" "$HOME_DIR/state/$id2.meta" "the second batch task did not record the subscription"
+  [ "$(grep -c "^CLAUDE_CONFIG_DIR='$CASE_DIR/logins/work' " "$LAUNCH_LOG")" -eq 2 ] \
+    || fail "both batch launches should run under the subscription"$'\n'"$(cat "$LAUNCH_LOG")"
+  pass "batch dispatch forwards a shared --account to every pair"
+}
+
 test_no_profile_keeps_claude_profile_defaults
 test_claude_agents_are_named_and_have_agent_view_off
 test_non_cursor_launch_clears_inherited_cursor_markers
@@ -927,5 +1047,9 @@ test_claude_forwards_firstmate_config_dir_when_set
 test_claude_omits_config_dir_prefix_when_unset
 test_non_claude_harness_ignores_config_dir
 test_active_dispatch_profile_does_not_block_secondmate_launch
+test_claude_account_launches_under_its_folder
+test_claude_account_default_keeps_firstmate_login
+test_claude_account_refusals_leave_nothing
+test_batch_forwards_shared_account
 
 echo "# all fm-spawn-dispatch-profile tests passed"

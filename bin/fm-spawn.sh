@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Spawn a direct report: a crewmate in a treehouse or Orca worktree, or a
 # secondmate in its isolated firstmate home.
-# Usage: fm-spawn.sh <task-id> <project-dir> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--backend <name>] [--base <branch>]
-#        fm-spawn.sh <task-id> <project-dir> --scout [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--backend <name>] [--base <branch>]
+# Usage: fm-spawn.sh <task-id> <project-dir> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>]
+#        fm-spawn.sh <task-id> <project-dir> --scout [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>]
 #        fm-spawn.sh <task-id> [<firstmate-home>] [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--backend <name>] --secondmate
 #   --mode and --yolo are this task's delivery contract, REQUIRED for every ship
 #   spawn and refused on --scout and --secondmate spawns. Firstmate resolves both
@@ -16,7 +16,7 @@
 #   loud one-line deviation notice is printed and the spawn continues.
 #   no-mistakes-prod-only is a registry policy rather than a task mode and is
 #   refused as a flag value.
-#        fm-spawn.sh <task-id> --relaunch [--harness <name>] [--model <name>] [--effort <level>]
+#        fm-spawn.sh <task-id> --relaunch [--harness <name>] [--model <name>] [--effort <level>] [--account <name>]
 #                    [--resume-session <session-id> --resume-prompt <file>]
 #   --relaunch launches a replacement agent for an EXISTING task into that
 #   task's own recorded endpoint and worktree instead of creating either. It is
@@ -27,8 +27,9 @@
 #   backend, kind, project or home, worktree, endpoint - comes from the task's
 #   validated state/<id>.meta, so --backend, --scout, --secondmate, a project
 #   positional, and batch pairs are all refused alongside it; only harness,
-#   model, and effort may change, which is what makes a harness switch one
-#   ordinary relaunch. It refuses unless the recorded endpoint is positively
+#   model, effort, and Claude subscription may change, which is what makes a
+#   harness switch one ordinary relaunch. It refuses unless the recorded
+#   endpoint is positively
 #   agent-free on a backend with a recovery-grade agent-state classifier (tmux
 #   or herdr), refuses unless the endpoint's shell is sitting in the recorded
 #   worktree, and clears the previous harness's per-task wiring before arming
@@ -70,6 +71,18 @@
 #   axes chosen by firstmate at intake. They are only threaded into harnesses whose
 #   installed CLIs were verified to support that axis; unsupported axes are omitted
 #   from that harness's launch rather than guessed.
+#   --account <name> runs a claude crewmate or scout on a named Claude
+#   subscription: claude launches with CLAUDE_CONFIG_DIR set to that account's
+#   folder from config/claude-accounts (bin/fm-claude-accounts.sh owns the file)
+#   instead of firstmate's own forwarded CLAUDE_CONFIG_DIR, and the record keeps
+#   account=<name> and account_dir=<folder>. `default` means firstmate's own
+#   login, exactly as omitting the flag. Any other harness, a raw launch
+#   command, and --secondmate refuse it, and an unknown name or a missing folder
+#   refuses before anything is created. Without the flag a --relaunch keeps the
+#   recorded folder, because the task's conversations live there, and refuses
+#   when that folder is gone; --account changes it, --account default returns
+#   to firstmate's own login, a move to another harness leaves it behind, and a
+#   --resume-session relaunch refuses any change.
 #   --backend <name> is the explicit runtime session-provider backend for this
 #   exact task only (docs/configuration.md "Runtime backend" owns when that flag
 #   is authorized). Without it, the script resolves FM_BACKEND, then
@@ -173,7 +186,7 @@
 # Batch dispatch: pass one or more `id=repo` pairs instead of a single <id> <project>, e.g.
 #     fm-spawn.sh fix-a-k3=projects/foo add-b-q7=projects/bar [--scout]
 #   Each pair re-execs this script in single-task mode, so the single path stays the only
-#   source of truth; shared --scout/--harness/--model/--effort/--backend/--mode/--yolo/--base
+#   source of truth; shared --scout/--harness/--model/--effort/--account/--backend/--mode/--yolo/--base
 #   applies to every pair. A ship batch therefore carries one delivery contract, and each
 #   pair still checks it against its own brief; a batch spanning modes is two invocations.
 #   If config/crew-dispatch.json exists, shared --harness is required for crewmate
@@ -275,8 +288,9 @@
 # `claude attach <id>`. The success line gains agent_view=<id>, and a viewer
 # that cannot be confirmed is a warning rather than a failure, because the
 # worker is already running. A switch file saying anything but on or off
-# refuses an eligible spawn. A secondmate, a raw launch command, or another
-# backend is never piloted and says so on stderr when the switch is on. A
+# refuses an eligible spawn. A secondmate, a raw launch command, a named Claude
+# subscription, or another backend is never piloted and says so on stderr when
+# the switch is on; a pilot record refuses --account on relaunch. A
 # relaunch follows the record, never the switch: a pilot record resumes its
 # stopped session with `claude attach <id>` and keeps the trace carrier that
 # session already holds, launches a fresh background session only when its
@@ -344,6 +358,8 @@ SUB_HOME_MARKER=".fm-secondmate-home"
 . "$SCRIPT_DIR/fm-harness-session.sh"
 # shellcheck source=bin/fm-cursor-lib.sh
 . "$SCRIPT_DIR/fm-cursor-lib.sh"
+# shellcheck source=bin/fm-claude-accounts.sh
+. "$SCRIPT_DIR/fm-claude-accounts.sh"
 # shellcheck source=bin/fm-pr-lib.sh
 . "$SCRIPT_DIR/fm-pr-lib.sh"
 # shellcheck source=bin/fm-slot-lib.sh
@@ -368,6 +384,10 @@ MODE=
 YOLO=
 BASE=
 TRACEPARENT_ARG=
+ACCOUNT_ARG=
+ACCOUNT_SET=0
+ACCOUNT=
+ACCOUNT_DIR=
 HARNESS_SET=0
 MODEL_SET=0
 EFFORT_SET=0
@@ -396,6 +416,7 @@ for a in "$@"; do
       mode) MODE=$a; MODE_SET=1 ;;
       yolo) YOLO=$a; YOLO_SET=1 ;;
       base) BASE=$a; BASE_SET=1 ;;
+      account) ACCOUNT_ARG=$a; ACCOUNT_SET=1 ;;
       traceparent) TRACEPARENT_ARG=$a; TRACEPARENT_SET=1 ;;
       resume-session) RESUME_SESSION=$a; RESUME_SESSION_SET=1 ;;
       resume-prompt) RESUME_PROMPT=$a; RESUME_PROMPT_SET=1 ;;
@@ -422,6 +443,8 @@ for a in "$@"; do
     --yolo=*) YOLO=${a#--yolo=}; YOLO_SET=1 ;;
     --base) want_value=base ;;
     --base=*) BASE=${a#--base=}; BASE_SET=1 ;;
+    --account) want_value=account ;;
+    --account=*) ACCOUNT_ARG=${a#--account=}; ACCOUNT_SET=1 ;;
     --traceparent) want_value=traceparent ;;
     --traceparent=*) TRACEPARENT_ARG=${a#--traceparent=}; TRACEPARENT_SET=1 ;;
     --resume-session) want_value=resume-session ;;
@@ -439,6 +462,7 @@ done
 [ "$MODE_SET" -eq 0 ] || [ -n "$MODE" ] || { echo "error: --mode requires a non-empty value" >&2; exit 1; }
 [ "$YOLO_SET" -eq 0 ] || [ -n "$YOLO" ] || { echo "error: --yolo requires a non-empty value" >&2; exit 1; }
 [ "$BASE_SET" -eq 0 ] || [ -n "$BASE" ] || { echo "error: --base requires a non-empty value" >&2; exit 1; }
+[ "$ACCOUNT_SET" -eq 0 ] || [ -n "$ACCOUNT_ARG" ] || { echo "error: --account requires a non-empty value" >&2; exit 1; }
 [ "$TRACEPARENT_SET" -eq 0 ] || [ -n "$TRACEPARENT_ARG" ] || { echo "error: --traceparent requires a non-empty value" >&2; exit 1; }
 # A parent-delivered carrier replaces this home's own resolution, so it is
 # refused unless it is a secondmate spawn carrying a strictly valid W3C value.
@@ -495,6 +519,14 @@ if [ "$BASE_SET" -eq 1 ]; then
     echo "error: --base must be a plain branch name (got '$BASE')" >&2
     exit 1
   }
+fi
+
+# A named Claude subscription runs a crewmate or scout under another login. A
+# secondmate is a firstmate home that runs on firstmate's own login, so the flag
+# is refused there rather than silently ignored.
+if [ "$ACCOUNT_SET" -eq 1 ] && [ "$KIND" = secondmate ]; then
+  echo "error: --account applies only to crewmates and scouts; a secondmate runs on firstmate's own login" >&2
+  exit 1
 fi
 
 # --relaunch reuses an existing task's endpoint, worktree, project, and kind,
@@ -1083,6 +1115,7 @@ if [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart" ] && case "$idpart" in *
   [ -z "$HARNESS_ARG" ] || shared_args+=(--harness "$HARNESS_ARG")
   [ -z "$MODEL" ] || shared_args+=(--model "$MODEL")
   [ -z "$EFFORT" ] || shared_args+=(--effort "$EFFORT")
+  [ "$ACCOUNT_SET" -eq 0 ] || shared_args+=(--account "$ACCOUNT_ARG")
   [ -z "$BACKEND_ARG" ] || shared_args+=(--backend "$BACKEND_ARG")
   # One delivery contract applies to every pair in a batch, exactly like the shared
   # harness. Each pair still re-validates it against its own brief, so a batch
@@ -1460,6 +1493,44 @@ if [ "$KIND" = secondmate ] && [ "$HARNESS" = muse ]; then
   exit 1
 fi
 
+# Named Claude subscription (--account in the header). Resolved once the harness
+# is known and before any endpoint exists, so every refusal leaves nothing
+# behind. Without one, claude keeps firstmate's own forwarded login below.
+ACCOUNT=
+ACCOUNT_DIR=
+ACCOUNT_RAW_LAUNCH=0
+case "$ARG3" in
+  *' '*) ACCOUNT_RAW_LAUNCH=1 ;;
+esac
+if [ "$ACCOUNT_SET" -eq 1 ] && [ "$ACCOUNT_ARG" != default ]; then
+  if [ "$HARNESS" != claude ] || [ "$ACCOUNT_RAW_LAUNCH" -eq 1 ]; then
+    echo "error: --account names a Claude subscription, so it applies only to the claude harness launched from its own template; refusing to run $ID on '$ACCOUNT_ARG' with harness '$HARNESS'" >&2
+    exit 1
+  fi
+  fm_claude_account_resolve "$CONFIG" "$ACCOUNT_ARG" || {
+    echo "error: --account: $FM_CLAUDE_ACCOUNTS_ERROR" >&2
+    exit 1
+  }
+  ACCOUNT=$ACCOUNT_ARG
+  ACCOUNT_DIR=$FM_CLAUDE_ACCOUNT_DIR
+elif [ "$ACCOUNT_SET" -eq 0 ] && [ "$RELAUNCH" -eq 1 ]; then
+  # A relaunch keeps the recorded login, because the task's conversations live
+  # in that folder; a move to another harness leaves it behind.
+  RELAUNCH_ACCOUNT_DIR=$(fm_meta_get "$RELAUNCH_META" account_dir)
+  if [ -n "$RELAUNCH_ACCOUNT_DIR" ] && [ "$HARNESS" = claude ] && [ "$ACCOUNT_RAW_LAUNCH" -eq 0 ]; then
+    ACCOUNT=$(fm_meta_get "$RELAUNCH_META" account)
+    [ -d "$RELAUNCH_ACCOUNT_DIR" ] || {
+      echo "error: task $ID runs on Claude subscription '${ACCOUNT:-unnamed}', whose folder $RELAUNCH_ACCOUNT_DIR no longer exists; pass --account <name> to move it to another login, or --account default for firstmate's own" >&2
+      exit 1
+    }
+    ACCOUNT_DIR=$RELAUNCH_ACCOUNT_DIR
+  fi
+fi
+if [ "$RESUME_SESSION_SET" -eq 1 ] && [ "$ACCOUNT_DIR" != "$(fm_meta_get "$RELAUNCH_META" account_dir)" ]; then
+  echo "error: task $ID's recorded conversation lives in the login folder it ran under, so a resume cannot change its Claude subscription; relaunch without --resume-session to move it" >&2
+  exit 1
+fi
+
 case "$HARNESS" in
   pi|pi-signed)
     PI_BIN=$(resolve_pi_executable "$HARNESS") || {
@@ -1703,6 +1774,10 @@ if [ "$RELAUNCH" -eq 1 ]; then
       echo "error: task $ID is an agent-view pilot worker, which relaunches only as itself (claude on tmux); it cannot move to harness '$HARNESS' on backend '$BACKEND'" >&2
       exit 1
     fi
+    [ -z "$ACCOUNT_DIR" ] || {
+      echo "error: task $ID is an agent-view pilot worker, which relaunches only as itself on firstmate's own login; it cannot move to Claude subscription '$ACCOUNT'" >&2
+      exit 1
+    }
     fm_agent_view_id_valid "$RELAUNCH_AGENT_VIEW_ID" || {
       echo "error: task $ID records agent-view session '$RELAUNCH_AGENT_VIEW_ID' rather than a session id, so a launch may still be in flight; find its session with 'claude agents --json --all' (name fm-$ID) and reconcile the record before relaunching" >&2
       exit 1
@@ -1734,7 +1809,9 @@ elif [ -e "$CONFIG/agent-view-workers" ] || [ -L "$CONFIG/agent-view-workers" ];
           echo "agent-view pilot: $ID uses a raw launch command, which is never piloted; launching it as an ordinary worker" >&2
           ;;
         *)
-          if [ "$AGENT_VIEW_SWITCH" = invalid ]; then
+          if [ -n "$ACCOUNT_DIR" ]; then
+            echo "agent-view pilot: $ID runs on Claude subscription '$ACCOUNT', which is never piloted; launching it as an ordinary worker" >&2
+          elif [ "$AGENT_VIEW_SWITCH" = invalid ]; then
             echo "error: config/agent-view-workers must say on or off; refusing to guess whether $ID should be an agent-view pilot worker" >&2
             exit 1
           elif [ "$BACKEND" != tmux ]; then
@@ -3094,7 +3171,7 @@ fi
 preserve_relaunch_meta() {
   awk -F= '
     BEGIN {
-      split("window endpoint_task_id worktree project harness kind mode yolo tasktmp model effort busy_gen spawn_gen traceparent agent_view_id backend herdr_session herdr_workspace_id herdr_tab_id herdr_pane_id zellij_session zellij_tab_id zellij_pane_id orca_worktree_id terminal cmux_workspace_id cmux_surface_id home projects control_relaunch_tx", keys, " ")
+      split("window endpoint_task_id worktree project harness kind mode yolo tasktmp model effort account account_dir busy_gen spawn_gen traceparent agent_view_id backend herdr_session herdr_workspace_id herdr_tab_id herdr_pane_id zellij_session zellij_tab_id zellij_pane_id orca_worktree_id terminal cmux_workspace_id cmux_surface_id home projects control_relaunch_tx", keys, " ")
       for (i in keys) owned[keys[i]] = 1
     }
     !($1 in owned)
@@ -3113,6 +3190,12 @@ preserve_relaunch_meta() {
   echo "tasktmp=$TASK_TMP"
   echo "model=${MODEL:-default}"
   echo "effort=${EFFORT:-default}"
+  # A named Claude subscription; firstmate's own login writes neither line, so
+  # an ordinary record stays byte-identical.
+  if [ -n "$ACCOUNT_DIR" ]; then
+    echo "account=$ACCOUNT"
+    echo "account_dir=$ACCOUNT_DIR"
+  fi
   [ -z "${BUSY_GEN:-}" ] || echo "busy_gen=$BUSY_GEN"
   echo "spawn_gen=$SPAWN_GEN"
   # A fresh treehouse lease names its holder; a relaunch carries the recorded
@@ -3231,8 +3314,12 @@ esac
 # different CLAUDE_CONFIG_DIR (for example a work-vs-personal subscription split).
 # Forward firstmate's own resolved store onto the claude launch so the crewmate
 # uses the same credential/config firstmate is authenticated with. Only when set;
-# an unset value is the single-store default and needs no prefix.
-if [ "$HARNESS" = claude ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+# an unset value is the single-store default and needs no prefix. A named Claude
+# subscription (--account) replaces it with that account's folder, passed as the
+# exact string the captain logged in with.
+if [ -n "$ACCOUNT_DIR" ]; then
+  LAUNCH="CLAUDE_CONFIG_DIR=$(shell_quote "$ACCOUNT_DIR") $LAUNCH"
+elif [ "$HARNESS" = claude ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
   LAUNCH="CLAUDE_CONFIG_DIR=$(shell_quote "$CLAUDE_CONFIG_DIR") $LAUNCH"
 fi
 if [ "$KIND" = secondmate ]; then
@@ -3515,4 +3602,6 @@ SPAWN_DELIVERY=
 [ -z "$MODE" ] || SPAWN_DELIVERY=" mode=$MODE yolo=$YOLO"
 SPAWN_RESUME_REPORT=
 [ "$RESUME_SESSION_SET" -eq 0 ] || SPAWN_RESUME_REPORT=" resumed=$RESUME_SESSION"
-echo "spawned $ID harness=$HARNESS kind=$KIND$SPAWN_DELIVERY window=$META_WINDOW worktree=$WT$AGENT_VIEW_REPORT$SPAWN_RESUME_REPORT"
+SPAWN_ACCOUNT_REPORT=
+[ -z "$ACCOUNT_DIR" ] || SPAWN_ACCOUNT_REPORT=" account=$ACCOUNT"
+echo "spawned $ID harness=$HARNESS kind=$KIND$SPAWN_DELIVERY window=$META_WINDOW worktree=$WT$AGENT_VIEW_REPORT$SPAWN_RESUME_REPORT$SPAWN_ACCOUNT_REPORT"

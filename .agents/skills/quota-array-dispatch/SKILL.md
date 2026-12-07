@@ -21,6 +21,7 @@ Deterministic shell owns only schema, configuration, and version validation plus
 ## Collect facts
 
 Run `quota-axi --json` once per intake and reuse that snapshot for every candidate.
+When `config/claude-accounts` exists, take that one snapshot as `bin/fm-claude-accounts.sh quota --json --full` instead, as "Named Claude subscriptions" below describes.
 Do not take a second snapshot to settle a candidate, and read `quota-axi auth --json` when a candidate's credential surface is in question.
 For each candidate, preserve explicit `harness`, `model`, and `provider`; `harness-adapters` owns identity, and model/provider never infer harness:
 
@@ -35,6 +36,21 @@ Stale raw windows are diagnostic, never headroom or fabricated runway.
 Grok's `credits.remaining` is a prepaid balance unrelated to `percentRemaining`; never read it as exhaustion.
 Read all windows named by `boundedBy`, `limitingWindowIds`, `aheadWindowIds`, `behindWindowIds`, `onPaceWindowIds`, `unknownWindowIds`, and `unmeasurableWindowIds`.
 The compact default output intentionally omits numeric reserve, while `--json` and `--full` retain reserve diagnostics.
+
+## Named Claude subscriptions
+
+A claude profile's optional `account` names a Claude subscription from `config/claude-accounts` ([configuration](../../../docs/configuration.md#claude-subscriptions-configclaude-accounts) owns the file), and profiles that differ only by `account` are distinct candidates drawing on separate quota.
+`bin/fm-claude-accounts.sh quota` runs quota-axi with `QUOTA_AXI_CLAUDE_PROFILES` derived from that same file, so the snapshot cannot drift from the configured subscriptions, and `--full` publishes each claude row's `accountLocator`; quota-axi 0.1.61 or later reports those per-subscription rows.
+Map each claude candidate to exactly one row:
+
+- With an `account`, the row whose `accountLocator.path` is exactly that account's folder string, as `bin/fm-claude-accounts.sh list` prints it.
+- Without one, or with `default`, the row whose `accountLocator.delegateEligible` is true, which is firstmate's own login; a snapshot with no per-subscription rows has only that single claude row.
+
+Read that row's headroom, runway, and pace exactly as for any other candidate, and never apply one subscription's windows to another.
+No matching row is disclosed uncertainty, not a block: the folder may have no login yet, its credential may be folded into another row (whose `accountKeys` then carries it), or quota-axi may predate per-subscription rows.
+A row reporting no credential in that folder is the missing-authentication uncertainty below, never a login escalation; only a worker actually showing Claude Code's login screen proves the login is owed (`harness-adapters`).
+An account `config/claude-accounts` does not list, or a `quota` read refused because the file is malformed, is malformed configuration: report it rather than selecting around it.
+A listed account whose folder is missing on this host is concrete evidence that blocks that candidate alone, because the launch refuses it there; account for it, name the missing folder, and choose among the rest.
 
 ## Establish the provider relation before reading quota
 

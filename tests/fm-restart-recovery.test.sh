@@ -137,6 +137,8 @@ set -u
 D=$FAKE_CLAUDE_DIR
 # One line per launch: the prompt's own newlines are folded into spaces.
 printf '%s\n' "$(printf '%s ' "$@" | tr '\n' ' ')" >> "$D/calls.log"
+# And the login folder each launch ran under, empty for the default one.
+printf '%s\n' "${CLAUDE_CONFIG_DIR-}" >> "$D/config-dirs.log"
 resume= prompt=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -682,6 +684,50 @@ test_exit_after_the_agent_ended_stays_stopped() {
   pass "fm-control exit: stopping a worker whose agent already ended still keeps it out of the restart bring-back"
 }
 
+last_config_dir() {
+  tail -n 1 "$FAKE_CLAUDE_DIR/config-dirs.log"
+}
+
+# A worker on a named Claude subscription comes back on it whether revive
+# resumes its conversation or starts it fresh, because its conversations live in
+# that login's folder. The record names the subscription exactly as
+# fm-spawn --account writes it; the folder is a fake, never a real login.
+test_revive_keeps_the_claude_subscription() {
+  local out rc login="$LAB/logins/work" sid3=8b3e4c9a-2d5f-4e7a-9cab-3d4e5f607182
+  local sid4=9c4f5dab-3e6a-4f8b-8dbc-4e5f60718293
+  mkdir -p "$login"
+  printf 'account=work\naccount_dir=%s\n' "$login" >> "$META"
+  printf '%s\n' "$sid3" > "$FAKE_CLAUDE_DIR/next-sid"
+  out=$(fm_env "$ROOT/bin/fm-control.sh" revive "$ID" --fresh 2>&1)
+  rc=$?
+  expect_code 0 "$rc" "a fresh revive on a named subscription"$'\n'"$out"
+  assert_contains "$out" "revived $ID via=fresh harness=claude model=default effort=default account=work " \
+    "the report should name the kept subscription"
+  [ "$(last_config_dir)" = "$login" ] || fail "a fresh revive must run under the recorded login folder, got '$(last_config_dir)'"
+  wait_for 10 record_names "$sid3" || fail "the revived worker's conversation was not recorded"
+  [ "$(sed -n 's/^account_dir=//p' "$META")" = "$login" ] || fail "the record must keep the subscription folder"
+
+  out=$(fm_env "$ROOT/bin/fm-control.sh" "$ID" exit 2>&1) || fail "stopping the worker failed: $out"
+  simulate_restart boot-i
+  out=$(fm_env "$ROOT/bin/fm-control.sh" revive "$ID" 2>&1)
+  rc=$?
+  expect_code 0 "$rc" "a resuming revive on a named subscription"$'\n'"$out"
+  assert_contains "$out" "revived $ID via=resume" "the worker should come back into its conversation"
+  assert_contains "$out" "account=work" "the resumed report should name the kept subscription"
+  tail -n 1 "$FAKE_CLAUDE_DIR/calls.log" | grep -F -- "--resume $sid3" >/dev/null \
+    || fail "the launch did not resume the recorded conversation: $(tail -n 1 "$FAKE_CLAUDE_DIR/calls.log")"
+  [ "$(last_config_dir)" = "$login" ] || fail "a resumed conversation must run under the login folder it lives in, got '$(last_config_dir)'"
+
+  out=$(fm_env "$ROOT/bin/fm-control.sh" "$ID" exit 2>&1) || fail "stopping the worker failed: $out"
+  rm -rf "$login"
+  printf '%s\n' "$sid4" > "$FAKE_CLAUDE_DIR/next-sid"
+  out=$(fm_env "$ROOT/bin/fm-control.sh" revive "$ID" --fresh 2>&1)
+  rc=$?
+  expect_code 1 "$rc" "a revive whose login folder is gone"
+  assert_contains "$out" "whose folder $login no longer exists" "the refusal should name the missing login folder"
+  pass "fm-control revive: a worker on a named Claude subscription comes back on it, resumed or fresh, and refuses once its folder is gone"
+}
+
 test_other_backends_cannot_reopen_an_endpoint() {
   local out rc
   out=$(fm_backend_recreate_task herdr "s:fm-x" "$WT_DIR" 2>&1)
@@ -779,6 +825,7 @@ test_a_swallowed_move_is_completed_by_a_later_revive
 test_relaunch_over_a_wedged_shell_still_launches
 test_a_worker_stopped_before_the_restart_stays_stopped
 test_exit_after_the_agent_ended_stays_stopped
+test_revive_keeps_the_claude_subscription
 test_other_backends_cannot_reopen_an_endpoint
 test_an_agent_free_herdr_pane_counts_as_stopped
 echo "# all fm-restart-recovery tests passed"

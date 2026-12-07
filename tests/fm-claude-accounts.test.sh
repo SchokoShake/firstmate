@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Behavior tests for bin/fm-claude-accounts.sh: the config/claude-accounts
+# format and validation, name resolution, the quota-axi profile list derived
+# from it, and the share helper. Every login folder here is an empty fake under
+# a private temporary root, HOME points at a fake too, and quota-axi is a stub,
+# so nothing reads or touches a real Claude login.
+set -u
+
+# shellcheck source=tests/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+ACCOUNTS="$ROOT/bin/fm-claude-accounts.sh"
+TMP_ROOT=$(fm_test_tmproot fm-claude-accounts)
+TMP_ROOT=$(cd "$TMP_ROOT" && pwd -P)
+
+# new_case <name>: a case root with a fake HOME (holding the default ~/.claude),
+# an empty config folder, and a stub quota-axi on its own PATH directory.
+new_case() {
+  local dir="$TMP_ROOT/$1"
+  mkdir -p "$dir/home/.claude" "$dir/config" "$dir/bin"
+  cat > "$dir/bin/quota-axi" <<'SH'
+#!/usr/bin/env bash
+printf 'QUOTA_AXI_CLAUDE_PROFILES=%s\n' "${QUOTA_AXI_CLAUDE_PROFILES-<unset>}"
+printf 'args=%s\n' "$*"
+SH
+  chmod +x "$dir/bin/quota-axi"
+  printf '%s\n' "$dir"
+}
+
+run_accounts() {  # <case-dir> <args...>
+  local dir=$1
+  shift
+  env -u CLAUDE_CONFIG_DIR -u QUOTA_AXI_CLAUDE_PROFILES HOME="$dir/home" \
+    FM_CONFIG_OVERRIDE="$dir/config" PATH="$dir/bin:$PATH" "$ACCOUNTS" "$@" 2>&1
+}
+
+write_registry() {  # <case-dir> <body>
+  printf '%s\n' "$2" > "$1/config/claude-accounts"
+}
+
+test_valid_registry_lists_and_checks() {
+  local dir out rc
+  dir=$(new_case valid)
+  mkdir -p "$dir/logins/work" "$dir/logins/spare"
+  write_registry "$dir" "# named subscriptions
+
+work $dir/logins/work
+  spare	$dir/logins/spare
+later $dir/logins/later"
+  out=$(run_accounts "$dir" list); rc=$?
+  expect_code 0 "$rc" "list should succeed on a well-formed file"
+  [ "$out" = "work	$dir/logins/work	ready
+spare	$dir/logins/spare	ready
+later	$dir/logins/later	missing" ] || fail "list output mismatch:"$'\n'"$out"
+  out=$(run_accounts "$dir" check); rc=$?
+  expect_code 1 "$rc" "check should refuse a folder missing on this host"
+  assert_contains "$out" "line 5: account 'later' folder does not exist: $dir/logins/later" "check should name the missing folder"
+  mkdir -p "$dir/logins/later"
+  out=$(run_accounts "$dir" check); rc=$?
+  expect_code 0 "$rc" "check should accept a valid file"
+  [ -z "$out" ] || fail "a valid file should check silently, got: $out"
+  rm -f "$dir/config/claude-accounts"
+  out=$(run_accounts "$dir" check); rc=$?
+  expect_code 0 "$rc" "check should accept an absent file"
+  [ -z "$out" ] || fail "an absent file should check silently, got: $out"
+  pass "a well-formed config/claude-accounts lists every account and checks silently once each folder exists"
+}
+
+test_malformed_registry_lines_are_named() {
+  local dir out rc body expect
+  dir=$(new_case malformed)
+  mkdir -p "$dir/logins/a" "$dir/logins/b" "$dir/home/.claude"
+  ln -s "$dir/logins/a" "$dir/logins/a-link"
+  while IFS='|' read -r body expect; do
+    [ -n "$body" ] || continue
+    body=${body//@L@/$dir/logins}
+    body=${body//@H@/$dir/home}
+    body=${body//\\n/$'\n'}
+    expect=${expect//@L@/$dir/logins}
+    expect=${expect//@H@/$dir/home}
+    write_registry "$dir" "$body"
+    out=$(run_accounts "$dir" check); rc=$?
+    expect_code 1 "$rc" "check should refuse: $body"
+    [ "$out" = "config/claude-accounts is invalid - $expect" ] \
+      || fail "malformed line reported wrongly"$'\n'"file:     $body"$'\n'"expected: $expect"$'\n'"actual:   $out"
+  done <<'ROWS'
+work|line 1: expected '<name> <folder>'
+work relative/folder|line 1: account 'work' folder must be an absolute path: relative/folder
+work ~/.claude-work|line 1: account 'work' folder must be an absolute path: ~/.claude-work
+work @L@/a:b|line 1: account 'work' folder must not contain ':': @L@/a:b
+work @L@/a/|line 1: account 'work' folder must be written without a trailing slash or an empty, '.' or '..' segment: @L@/a/
+work @L@/../logins/a|line 1: account 'work' folder must be written without a trailing slash or an empty, '.' or '..' segment: @L@/../logins/a
+default @L@/a|line 1: 'default' is reserved for firstmate's own login
+-work @L@/a|line 1: invalid account name '-work' (1-64 letters, digits, '.', '_' or '-', starting with a letter or digit)
+wo/rk @L@/a|line 1: invalid account name 'wo/rk' (1-64 letters, digits, '.', '_' or '-', starting with a letter or digit)
+work @L@/a\nwork @L@/b|line 2: account 'work' is listed twice
+work @L@/a\nspare @L@/a-link|line 2: accounts 'work' and 'spare' share one folder: @L@/a-link
+home @H@/.claude|line 1: account 'home' folder is the default login folder; omit the account, or name it 'default', to run on firstmate's own login: @H@/.claude
+ROWS
+  pass "every malformed config/claude-accounts line is refused with its line number and reason"
+}
+
+test_resolve_names_one_folder() {
+  local dir out rc
+  dir=$(new_case resolve)
+  mkdir -p "$dir/logins/work"
+  write_registry "$dir" "gone $dir/logins/gone
+work $dir/logins/work"
+  out=$(run_accounts "$dir" resolve work); rc=$?
+  expect_code 0 "$rc" "resolve should find a listed account even when another folder is missing"
+  [ "$out" = "$dir/logins/work" ] || fail "resolve printed the wrong folder: $out"
+  out=$(run_accounts "$dir" resolve default); rc=$?
+  expect_code 0 "$rc" "resolve default should succeed"
+  [ -z "$out" ] || fail "resolve default should print nothing, got: $out"
+  out=$(run_accounts "$dir" resolve gone); rc=$?
+  expect_code 1 "$rc" "resolve should refuse an account whose own folder is missing"
+  assert_contains "$out" "account 'gone' folder does not exist: $dir/logins/gone" "resolve should name the missing folder"
+  out=$(run_accounts "$dir" resolve nope); rc=$?
+  expect_code 1 "$rc" "resolve should refuse an unknown name"
+  assert_contains "$out" "unknown account 'nope' (not listed in config/claude-accounts)" "resolve should name the unknown account"
+  rm -f "$dir/config/claude-accounts"
+  out=$(run_accounts "$dir" resolve work); rc=$?
+  expect_code 1 "$rc" "resolve should refuse when no file exists"
+  assert_contains "$out" "config/claude-accounts is absent" "resolve should say the file is absent"
+  pass "resolve prints one account's folder, treats default as firstmate's own login, and refuses only on that account's own problem"
+}
+
+test_quota_profiles_follow_the_file() {
+  local dir out rc
+  dir=$(new_case quota)
+  mkdir -p "$dir/logins/work" "$dir/logins/spare"
+  out=$(run_accounts "$dir" quota-profiles); rc=$?
+  expect_code 0 "$rc" "quota-profiles should succeed without a file"
+  [ -z "$out" ] || fail "quota-profiles should print nothing without a file, got: $out"
+  out=$(run_accounts "$dir" quota --json); rc=$?
+  expect_code 0 "$rc" "quota should run quota-axi without a file"
+  [ "$out" = $'QUOTA_AXI_CLAUDE_PROFILES=<unset>\nargs=--json' ] \
+    || fail "quota without a file must leave the environment unchanged:"$'\n'"$out"
+  out=$(env QUOTA_AXI_CLAUDE_PROFILES=/captain/own HOME="$dir/home" FM_CONFIG_OVERRIDE="$dir/config" \
+    PATH="$dir/bin:$PATH" "$ACCOUNTS" quota --json 2>&1)
+  [ "$out" = $'QUOTA_AXI_CLAUDE_PROFILES=/captain/own\nargs=--json' ] \
+    || fail "quota without a file must pass a caller's own profile list through:"$'\n'"$out"
+
+  write_registry "$dir" "spare $dir/logins/spare
+work $dir/logins/work
+later $dir/logins/later"
+  out=$(run_accounts "$dir" quota-profiles); rc=$?
+  expect_code 0 "$rc" "quota-profiles should succeed"
+  [ "$out" = "$dir/logins/spare:$dir/logins/work:$dir/logins/later" ] \
+    || fail "quota-profiles must list every folder in file order: $out"
+  out=$(env QUOTA_AXI_CLAUDE_PROFILES=/stale HOME="$dir/home" FM_CONFIG_OVERRIDE="$dir/config" \
+    PATH="$dir/bin:$PATH" "$ACCOUNTS" quota --json --full 2>&1); rc=$?
+  expect_code 0 "$rc" "quota should run quota-axi with the derived list"
+  [ "$out" = "QUOTA_AXI_CLAUDE_PROFILES=$dir/logins/spare:$dir/logins/work:$dir/logins/later"$'\n'"args=--json --full" ] \
+    || fail "quota must derive QUOTA_AXI_CLAUDE_PROFILES from the file and pass its arguments through:"$'\n'"$out"
+
+  write_registry "$dir" "work relative"
+  out=$(run_accounts "$dir" quota --json); rc=$?
+  expect_code 2 "$rc" "quota should refuse a malformed file"
+  assert_contains "$out" "config/claude-accounts is invalid" "quota should name the malformed file"
+  assert_not_contains "$out" "args=" "quota must not read quota from a malformed file"
+  pass "the quota read derives QUOTA_AXI_CLAUDE_PROFILES from config/claude-accounts, so the two cannot drift"
+}
+
+test_share_links_only_shared_configuration() {
+  local dir out rc acct src entry
+  dir=$(new_case share)
+  src="$dir/home/.claude"
+  acct="$dir/logins/work"
+  mkdir -p "$src/commands" "$src/agents" "$src/plugins/synced" "$src/projects/p" "$src/sessions" \
+    "$src/skills/alpha" "$src/skills/beta" "$src/skills/synced/x" "$src/skills/.trash" "$src/skills/.hidden"
+  printf '{}\n' > "$src/settings.json"
+  # A dotfiles-managed file: the source entry is a link whose final file lives
+  # elsewhere, so the account must link that file, not firstmate's own link.
+  mkdir -p "$dir/dotfiles"
+  printf '# memory\n' > "$dir/dotfiles/CLAUDE.md"
+  ln -s ../../dotfiles/CLAUDE.md "$src/CLAUDE.md"
+  printf 'fake\n' > "$src/.credentials.json"
+  printf '{}\n' > "$src/.claude.json"
+  printf 'h\n' > "$src/history.jsonl"
+  # Unreadable, so any attempt to read or copy them would fail the share.
+  chmod 000 "$src/.credentials.json" "$src/.claude.json"
+  write_registry "$dir" "work $acct"
+
+  out=$(run_accounts "$dir" share work); rc=$?
+  chmod 600 "$src/.credentials.json" "$src/.claude.json"
+  expect_code 0 "$rc" "share should succeed:"$'\n'"$out"
+  assert_contains "$out" "created $acct" "share should create the missing folder"
+  [ "$(stat -c %a "$acct" 2>/dev/null || stat -f %Lp "$acct")" = 700 ] || fail "the new login folder must be private (0700)"
+  for entry in settings.json commands agents plugins; do
+    [ -L "$acct/$entry" ] && [ "$(readlink "$acct/$entry")" = "$src/$entry" ] \
+      || fail "$entry should link to the source folder's $entry"
+    assert_contains "$out" "linked $entry" "share should report linking $entry"
+  done
+  [ -L "$acct/CLAUDE.md" ] && [ "$(readlink "$acct/CLAUDE.md")" = "$dir/dotfiles/CLAUDE.md" ] \
+    || fail "a source file that is itself a link should be linked at its final file, got: $(readlink "$acct/CLAUDE.md" 2>&1)"
+  [ "$(readlink "$src/CLAUDE.md")" = ../../dotfiles/CLAUDE.md ] || fail "share must leave the source folder's own link untouched"
+  assert_contains "$out" "linked CLAUDE.md" "share should report linking CLAUDE.md"
+  for entry in alpha beta .hidden; do
+    [ -L "$acct/skills/$entry" ] && [ "$(readlink "$acct/skills/$entry")" = "$src/skills/$entry" ] \
+      || fail "skill $entry should be linked one entry at a time"
+  done
+  [ -d "$acct/skills" ] && [ ! -L "$acct/skills" ] || fail "skills must be a real folder so synced skills stay per login"
+  for entry in skills/synced skills/.trash .credentials.json .claude.json projects sessions history.jsonl keybindings.json; do
+    [ ! -e "$acct/$entry" ] && [ ! -L "$acct/$entry" ] || fail "$entry must never be shared into the login folder"
+  done
+
+  out=$(run_accounts "$dir" share work); rc=$?
+  expect_code 0 "$rc" "a second share should succeed"
+  assert_contains "$out" "unchanged settings.json" "a second share should leave correct links unchanged"
+  assert_contains "$out" "unchanged CLAUDE.md" "a second share should recognize a link made to a final file"
+  assert_contains "$out" "unchanged skills/alpha" "a second share should leave skill links unchanged"
+  assert_not_contains "$out" "linked " "a second share should link nothing new"
+
+  rm "$acct/CLAUDE.md"
+  printf '# this login only\n' > "$acct/CLAUDE.md"
+  mkdir -p "$src/skills/gamma"
+  out=$(run_accounts "$dir" share work); rc=$?
+  expect_code 0 "$rc" "share should succeed beside the login's own entries"
+  assert_contains "$out" "kept CLAUDE.md: the account folder has its own" "share must keep the login's own entry"
+  [ "$(cat "$acct/CLAUDE.md")" = "# this login only" ] || fail "share must never replace the login's own entry"
+  assert_contains "$out" "linked skills/gamma" "a re-run should pick up a newly added skill"
+  assert_contains "$out" "next, if this folder has no login yet: CLAUDE_CONFIG_DIR='$acct' claude" "share should print the one manual login step"
+  pass "share links only the captain's own configuration, never credentials, state, or per-login data, and is safe to re-run"
+}
+
+test_share_refusals() {
+  local dir out rc
+  dir=$(new_case share-refuse)
+  mkdir -p "$dir/logins/work"
+  write_registry "$dir" "work $dir/logins/work"
+  out=$(run_accounts "$dir" share default); rc=$?
+  expect_code 1 "$rc" "share default should refuse"
+  assert_contains "$out" "'default' is firstmate's own login" "share default should explain itself"
+  out=$(run_accounts "$dir" share nope); rc=$?
+  expect_code 1 "$rc" "share of an unknown name should refuse"
+  assert_contains "$out" "unknown account 'nope'" "share should name the unknown account"
+  out=$(run_accounts "$dir" share work --from relative/src); rc=$?
+  expect_code 1 "$rc" "share from a relative source should refuse"
+  assert_contains "$out" "the source folder must be an absolute path" "share should explain the relative source"
+  out=$(run_accounts "$dir" share work --from "$dir/logins/work"); rc=$?
+  expect_code 1 "$rc" "share into its own source should refuse"
+  assert_contains "$out" "is the source folder itself" "share should refuse a folder linking to itself"
+  pass "share refuses the default login, unknown names, a relative source, and a folder that is its own source"
+}
+
+test_valid_registry_lists_and_checks
+test_malformed_registry_lines_are_named
+test_resolve_names_one_folder
+test_quota_profiles_follow_the_file
+test_share_links_only_shared_configuration
+test_share_refusals
