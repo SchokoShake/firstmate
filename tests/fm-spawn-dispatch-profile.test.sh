@@ -927,7 +927,9 @@ test_claude_account_launches_under_its_folder() {
   assert_contains "$out" "spawned $id harness=claude" "spawn did not report claude"
   assert_contains "$out" " account=work" "spawn did not report the subscription"
   launch=$(cat "$LAUNCH_LOG")
-  expected="CLAUDE_CONFIG_DIR='$dir' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' \"\$('${ROOT}/bin/fm-operational-input.sh' encode launch-brief < '$HOME_DIR/data/$id/brief.md')\""
+  # Claude Code prefers these inherited login variables over the folder's stored
+  # login, so a named subscription's launch must clear them.
+  expected="CLAUDE_CONFIG_DIR='$dir' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' \"\$('${ROOT}/bin/fm-operational-input.sh' encode launch-brief < '$HOME_DIR/data/$id/brief.md')\""
   [ "$launch" = "$expected" ] || fail "named-subscription launch mismatch"$'\n'"expected: $expected"$'\n'"actual:   $launch"
   assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
   assert_grep "account=work" "$HOME_DIR/state/$id.meta" "meta missing account=work"
@@ -947,8 +949,8 @@ test_claude_account_default_keeps_firstmate_login() {
   status=$?
   expect_code 0 "$status" "--account default should succeed: $out"
   launch=$(cat "$LAUNCH_LOG")
-  assert_contains "$launch" "CLAUDE_CONFIG_DIR='/opt/test/firstmate-own' env -u CURSOR_AGENT" \
-    "--account default must keep firstmate's own forwarded login"
+  assert_contains "$launch" "CLAUDE_CONFIG_DIR='/opt/test/firstmate-own' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false" \
+    "--account default must keep firstmate's own forwarded login and its login variables"
   assert_not_contains "$out" "account=" "--account default must not report a subscription"
   assert_no_account_record "$HOME_DIR/state/$id.meta" "--account default must leave the record without account lines"
   pass "--account default is firstmate's own login, exactly as omitting the flag"

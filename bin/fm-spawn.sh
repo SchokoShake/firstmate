@@ -75,7 +75,11 @@
 #   subscription: claude launches with CLAUDE_CONFIG_DIR set to that account's
 #   folder from config/claude-accounts (bin/fm-claude-accounts.sh owns the file)
 #   instead of firstmate's own forwarded CLAUDE_CONFIG_DIR, and the record keeps
-#   account=<name> and account_dir=<folder>. `default` means firstmate's own
+#   account=<name> and account_dir=<folder>. That launch also unsets the login
+#   variables Claude Code prefers over a folder's stored login
+#   (CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, and
+#   macOS's CLAUDE_SECURESTORAGE_CONFIG_DIR), so the worker runs on that
+#   folder's login alone; no value is read. `default` means firstmate's own
 #   login, exactly as omitting the flag. Any other harness, a raw launch
 #   command, and a secondmate, fresh or relaunched, refuse it, and an unknown
 #   name or a missing folder refuses before anything is created. Without the
@@ -3308,9 +3312,12 @@ LAUNCH=${LAUNCH//__AGENTNAME__/"$(shell_quote "fm-$ID")"}
 # the contract.
 HERDR_ENV_UNSET=
 [ "$BACKEND" != herdr ] || [ "$KIND" = secondmate ] || [ "$HARNESS" != claude ] || HERDR_ENV_UNSET=' -u HERDR_ENV'
+ACCOUNT_AUTH_UNSET=
+[ -z "$ACCOUNT_DIR" ] \
+  || ACCOUNT_AUTH_UNSET=' -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTORAGE_CONFIG_DIR'
 case "$HARNESS" in
   claude|codex|opencode|pi|pi-signed|grok|kimi|muse)
-    LAUNCH="env -u CURSOR_AGENT -u CURSOR_INVOKED_AS$HERDR_ENV_UNSET $LAUNCH"
+    LAUNCH="env -u CURSOR_AGENT -u CURSOR_INVOKED_AS$HERDR_ENV_UNSET$ACCOUNT_AUTH_UNSET $LAUNCH"
     ;;
 esac
 # Crewmate panes are created by a long-lived tmux/herdr daemon that does not

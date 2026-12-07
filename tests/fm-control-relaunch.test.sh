@@ -1681,6 +1681,8 @@ test_relaunch_keeps_the_recorded_claude_subscription() {
   [ "$(meta_field "$dir" rl40 account)" = work ] || fail "the subscription name should survive the relaunch"
   [ "$(meta_field "$dir" rl40 account_dir)" = "$dir/logins/work" ] || fail "the subscription folder should survive the relaunch"
   assert_grep "CLAUDE_CONFIG_DIR='$dir/logins/work' " "$dir/fake/literal" "the replacement should run under the recorded login folder"
+  assert_grep " -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTORAGE_CONFIG_DIR " "$dir/fake/literal" \
+    "the replacement should clear the login variables that would outrank the folder's login"
   [ "$(journal_field "$dir" rl40 to_account)" = work ] || fail "the journal should record the kept subscription"
   pass "fm-control relaunch: a worker on a named Claude subscription keeps it, because its conversations live there"
 }
@@ -1705,6 +1707,7 @@ test_relaunch_moves_the_claude_subscription_only_when_asked() {
     fail "--account default should leave no subscription in the record"$'\n'"$(cat "$dir/home/state/rl41.meta")"
   fi
   assert_not_contains "$(cat "$dir/fake/literal")" "logins/" "the replacement should no longer run under a subscription folder"
+  assert_not_contains "$(cat "$dir/fake/literal")" "CLAUDE_CODE_OAUTH_TOKEN" "firstmate's own login must keep its inherited login variables"
   pass "fm-control relaunch: --account moves a worker to another subscription and --account default back to firstmate's own"
 }
 

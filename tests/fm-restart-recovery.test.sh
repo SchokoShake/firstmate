@@ -139,6 +139,11 @@ D=$FAKE_CLAUDE_DIR
 printf '%s\n' "$(printf '%s ' "$@" | tr '\n' ' ')" >> "$D/calls.log"
 # And the login folder each launch ran under, empty for the default one.
 printf '%s\n' "${CLAUDE_CONFIG_DIR-}" >> "$D/config-dirs.log"
+# And which login variables reached it, by name only: never a value.
+for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_SECURESTORAGE_CONFIG_DIR; do
+  if [ -n "${!v+x}" ]; then printf '%s=set ' "$v"; else printf '%s=unset ' "$v"; fi
+done >> "$D/auth-env.log"
+printf '\n' >> "$D/auth-env.log"
 resume= prompt=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -709,9 +714,15 @@ test_revive_keeps_the_claude_subscription() {
 
   out=$(fm_env "$ROOT/bin/fm-control.sh" "$ID" exit 2>&1) || fail "stopping the worker failed: $out"
   simulate_restart boot-i
-  out=$(fm_env "$ROOT/bin/fm-control.sh" revive "$ID" 2>&1)
+  # The revive starts the new tmux server, so these fake login variables reach
+  # the worker's pane unless its launch clears them.
+  out=$(fm_env env CLAUDE_CODE_OAUTH_TOKEN=fake-not-a-token ANTHROPIC_API_KEY=fake-not-a-key \
+    ANTHROPIC_AUTH_TOKEN=fake-not-a-token CLAUDE_SECURESTORAGE_CONFIG_DIR="$LAB/fake-secure-storage" \
+    "$ROOT/bin/fm-control.sh" revive "$ID" 2>&1)
   rc=$?
   expect_code 0 "$rc" "a resuming revive on a named subscription"$'\n'"$out"
+  [ "$(tail -n 1 "$FAKE_CLAUDE_DIR/auth-env.log")" = "CLAUDE_CODE_OAUTH_TOKEN=unset ANTHROPIC_API_KEY=unset ANTHROPIC_AUTH_TOKEN=unset CLAUDE_SECURESTORAGE_CONFIG_DIR=unset " ] \
+    || fail "a revived worker on a named subscription must not inherit login variables that outrank its folder's login: $(tail -n 1 "$FAKE_CLAUDE_DIR/auth-env.log")"
   assert_contains "$out" "revived $ID via=resume" "the worker should come back into its conversation"
   assert_contains "$out" "account=work" "the resumed report should name the kept subscription"
   tail -n 1 "$FAKE_CLAUDE_DIR/calls.log" | grep -F -- "--resume $sid3" >/dev/null \

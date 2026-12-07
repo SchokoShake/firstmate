@@ -464,6 +464,8 @@ It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`,
 4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
 5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
 
+A named subscription's worker runs on that folder's login alone: its launch, relaunch, and revive clear the inherited login variables Claude Code would otherwise prefer (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and macOS's `CLAUDE_SECURESTORAGE_CONFIG_DIR`), while a worker on firstmate's own login keeps them.
+
 `bin/fm-claude-accounts.sh list` shows each subscription and whether its folder exists, and `check` validates the file the way bootstrap does.
 
 ## Toolchain
