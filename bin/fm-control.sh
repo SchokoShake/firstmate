@@ -5,7 +5,7 @@
 # Usage: fm-control.sh <task-id> interrupt
 #        fm-control.sh <task-id> exit
 #        fm-control.sh <task-id> relaunch [--harness <name>] [--model <name>]
-#                                         [--effort <level>]
+#                                         [--effort <level>] [--account <name>]
 #                                         (--note <text> | --note-file <path>)
 #        fm-control.sh revive <task-id>... [--fresh]
 #        fm-control.sh revive --stopped-by-restart [--fresh]
@@ -38,13 +38,21 @@
 #              tells a deliberate stop apart (bin/fm-restart-lib.sh).
 #   relaunch   Transactionally replace the running agent with a new one, in the
 #              SAME endpoint and SAME worktree, on the same or a newly chosen
-#              harness/model/effort - so switching harness is one ordinary use
-#              of this verb. With no explicit axis, a secondmate re-resolves its
+#              harness/model/effort/Claude subscription - so switching harness
+#              is one ordinary use of this verb. With no explicit axis, a
+#              secondmate re-resolves its
 #              durable config/secondmate-harness pin (harness plus its optional
 #              model and effort tokens) exactly as any other respawn does, while
 #              a ship or scout keeps the exact adapter already recorded for it.
 #              A prefixed raw-command basename cannot reconstruct its launch
 #              command, so relaunch requires an explicit --harness for it.
+#              A worker on a named Claude subscription (bin/fm-spawn.sh
+#              --account) keeps it, because its conversations live in that
+#              login's folder; --account <name> moves it to another one and
+#              --account default to firstmate's own, a move to another harness
+#              leaves it behind, and a recorded folder that is gone or an
+#              --account that does not resolve refuses before the agent is
+#              touched.
 #              --note is required for a ship or scout, whose replacement
 #              inherits the local copy but none of the conversation; a
 #              secondmate reconciles its own home's records at startup, so its
@@ -69,7 +77,8 @@
 #   revive     Bring back a ship or scout whose agent stopped - its endpoint
 #              gone because the machine or its tmux server restarted, or its
 #              window still there with no agent in it - into the SAME worktree
-#              on the same recorded harness, model, and effort. Every proof
+#              on the same recorded harness, model, effort, and Claude
+#              subscription. Every proof
 #              relaunch makes comes first and changes nothing: the recorded
 #              worktree is a readable worktree root and, on a treehouse-backed
 #              backend, the pool's durable lease proves the record still owns
@@ -115,7 +124,7 @@
 # session that is shown is stopped and resumed, a stopped one is resumed, and
 # only a session that no longer exists starts afresh from the instructions,
 # which is the one pilot case that takes --note. A pilot relaunches only as
-# itself, so --harness, --model, and --effort are refused for it.
+# itself, so --harness, --model, --effort, and --account are refused for it.
 #
 # Teardown and discard are NOT verbs here and never will be. `exit` stops an
 # agent and preserves everything else; removing a worktree, killing an
@@ -218,6 +227,8 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 . "$SCRIPT_DIR/fm-restart-lib.sh"
 # shellcheck source=bin/fm-harness-session.sh
 . "$SCRIPT_DIR/fm-harness-session.sh"
+# shellcheck source=bin/fm-claude-accounts.sh
+. "$SCRIPT_DIR/fm-claude-accounts.sh"
 
 POLL=${FM_CONTROL_POLL:-0.5}
 SETTLE_WAIT=${FM_CONTROL_SETTLE_WAIT:-5}
@@ -317,9 +328,11 @@ fi
 NEW_HARNESS=
 NEW_MODEL=
 NEW_EFFORT=
+NEW_ACCOUNT=
 HARNESS_SET=0
 MODEL_SET=0
 EFFORT_SET=0
+ACCOUNT_SET=0
 NOTE=
 NOTE_SET=0
 FRESH=0
@@ -333,6 +346,7 @@ for a in "$@"; do
       harness) NEW_HARNESS=$a; HARNESS_SET=1 ;;
       model) NEW_MODEL=$a; MODEL_SET=1 ;;
       effort) NEW_EFFORT=$a; EFFORT_SET=1 ;;
+      account) NEW_ACCOUNT=$a; ACCOUNT_SET=1 ;;
       note) NOTE=$a; NOTE_SET=1 ;;
       note-file)
         [ -f "$a" ] || die "--note-file '$a' is not a readable file"
@@ -350,6 +364,8 @@ for a in "$@"; do
     --model=*) NEW_MODEL=${a#--model=}; MODEL_SET=1 ;;
     --effort) want_value=effort ;;
     --effort=*) NEW_EFFORT=${a#--effort=}; EFFORT_SET=1 ;;
+    --account) want_value=account ;;
+    --account=*) NEW_ACCOUNT=${a#--account=}; ACCOUNT_SET=1 ;;
     --note) want_value=note ;;
     --note=*) NOTE=${a#--note=}; NOTE_SET=1 ;;
     --note-file) want_value=note-file ;;
@@ -365,13 +381,14 @@ done
 [ -z "$want_value" ] || die "--$want_value requires a value"
 
 if [ "$VERB" != relaunch ]; then
-  [ "$HARNESS_SET" = 0 ] && [ "$MODEL_SET" = 0 ] && [ "$EFFORT_SET" = 0 ] && [ "$NOTE_SET" = 0 ] \
-    || die "--harness, --model, --effort, and --note apply to 'relaunch' only"
+  [ "$HARNESS_SET" = 0 ] && [ "$MODEL_SET" = 0 ] && [ "$EFFORT_SET" = 0 ] && [ "$ACCOUNT_SET" = 0 ] && [ "$NOTE_SET" = 0 ] \
+    || die "--harness, --model, --effort, --account, and --note apply to 'relaunch' only"
 fi
 [ "$FRESH" = 0 ] || [ "$VERB" = revive ] || die "--fresh applies to 'revive' only"
 [ "$HARNESS_SET" = 0 ] || [ -n "$NEW_HARNESS" ] || die "--harness requires a non-empty value"
 [ "$MODEL_SET" = 0 ] || [ -n "$NEW_MODEL" ] || die "--model requires a non-empty value"
 [ "$EFFORT_SET" = 0 ] || [ -n "$NEW_EFFORT" ] || die "--effort requires a non-empty value"
+[ "$ACCOUNT_SET" = 0 ] || [ -n "$NEW_ACCOUNT" ] || die "--account requires a non-empty value"
 case "$NEW_EFFORT" in
   ''|low|medium|high|xhigh|max) ;;
   *) die "--effort must be one of low, medium, high, xhigh, max" ;;
@@ -706,6 +723,9 @@ PRIOR_EFFORT=
 TARGET_HARNESS=$HARNESS
 TARGET_MODEL=
 TARGET_EFFORT=
+PRIOR_ACCOUNT=default
+TARGET_ACCOUNT=default
+ACCOUNT_REPORT=
 
 journal_write() {  # <phase> [extra-line]...
   local phase=$1
@@ -726,6 +746,8 @@ journal_write() {  # <phase> [extra-line]...
     echo "to_harness=$TARGET_HARNESS"
     echo "to_model=$TARGET_MODEL"
     echo "to_effort=$TARGET_EFFORT"
+    echo "from_account=$PRIOR_ACCOUNT"
+    echo "to_account=$TARGET_ACCOUNT"
     local line
     for line in "$@"; do
       echo "$line"
@@ -918,6 +940,35 @@ resolve_relaunch_profile() {
   else
     TARGET_EFFORT=default
   fi
+  # A named Claude subscription stays with the worker, because its
+  # conversations live in that login's folder (bin/fm-spawn.sh --account owns
+  # the launch and the same rule). Every refusal lands here, before anything is
+  # stopped, rather than in the launch owner after the old agent is gone.
+  local prior_dir remedy
+  PRIOR_ACCOUNT=$(fm_meta_get "$META" account)
+  prior_dir=$(fm_meta_get "$META" account_dir)
+  [ -n "$prior_dir" ] || PRIOR_ACCOUNT=default
+  [ -n "$PRIOR_ACCOUNT" ] || PRIOR_ACCOUNT=unnamed
+  [ "$ACCOUNT_SET" = 0 ] || [ "$KIND" != secondmate ] \
+    || die "--account applies only to crewmates and scouts; secondmate $ID runs on firstmate's own login"
+  if [ "$ACCOUNT_SET" = 1 ] && [ "$NEW_ACCOUNT" != default ]; then
+    [ "$TARGET_HARNESS" = claude ] \
+      || die "--account names a Claude subscription, so it cannot apply to harness '$TARGET_HARNESS'"
+    fm_claude_account_resolve "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" "$NEW_ACCOUNT" \
+      || die "--account: $FM_CLAUDE_ACCOUNTS_ERROR"
+    TARGET_ACCOUNT=$NEW_ACCOUNT
+  elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ] && [ "$KIND" != secondmate ]; then
+    remedy="pass --account <name> to move it to another login, or --account default for firstmate's own"
+    [ "$VERB" != revive ] \
+      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch"
+    [ -d "$prior_dir" ] \
+      || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; $remedy"
+    TARGET_ACCOUNT=$PRIOR_ACCOUNT
+  else
+    TARGET_ACCOUNT=default
+  fi
+  ACCOUNT_REPORT=
+  [ "$TARGET_ACCOUNT" = default ] || ACCOUNT_REPORT=" account=$TARGET_ACCOUNT"
 }
 
 # safe_checkpoint: prove, before anything is stopped, that the work a relaunch
@@ -1057,8 +1108,8 @@ record_note() {
 AGENT_VIEW_PLAN=
 agent_view_relaunch_plan() {
   local state viewer
-  [ "$HARNESS_SET" = 0 ] && [ "$MODEL_SET" = 0 ] && [ "$EFFORT_SET" = 0 ] \
-    || die "task $ID is an agent-view pilot worker, which relaunches only as itself; --harness, --model, and --effort do not apply to it"
+  [ "$HARNESS_SET" = 0 ] && [ "$MODEL_SET" = 0 ] && [ "$EFFORT_SET" = 0 ] && [ "$ACCOUNT_SET" = 0 ] \
+    || die "task $ID is an agent-view pilot worker, which relaunches only as itself; --harness, --model, --effort, and --account do not apply to it"
   state=$(agent_state)
   case "$state" in
     alive)
@@ -1163,6 +1214,9 @@ do_relaunch() {
   spawn_args=("$ID" --relaunch --harness "$TARGET_HARNESS")
   [ "$TARGET_MODEL" = default ] || spawn_args+=(--model "$TARGET_MODEL")
   [ "$TARGET_EFFORT" = default ] || spawn_args+=(--effort "$TARGET_EFFORT")
+  # Only an explicit change is passed: without one the launch owner keeps the
+  # exact recorded folder, even if config/claude-accounts has since moved the name.
+  [ "$ACCOUNT_SET" = 0 ] || spawn_args+=(--account "$NEW_ACCOUNT")
   if FM_CONTROL_RELAUNCH_TX="$RELAUNCH_TX" \
       "$SCRIPT_DIR/fm-spawn.sh" "${spawn_args[@]}" >/dev/null; then
     RELAUNCH_META_PUBLISHED=1
@@ -1181,7 +1235,7 @@ do_relaunch() {
   RELAUNCH_ACTIVE=0
   [ -z "$AGENT_VIEW_PLAN" ] \
     || agent_view_report=" agent_view=$(fm_meta_get "$META" agent_view_id) via=$AGENT_VIEW_PLAN"
-  echo "relaunched $ID harness=$TARGET_HARNESS from=$PRIOR_RECORDED_HARNESS model=$TARGET_MODEL effort=$TARGET_EFFORT backend=$BACKEND endpoint=$T worktree=$WT$agent_view_report"
+  echo "relaunched $ID harness=$TARGET_HARNESS from=$PRIOR_RECORDED_HARNESS model=$TARGET_MODEL effort=$TARGET_EFFORT$ACCOUNT_REPORT backend=$BACKEND endpoint=$T worktree=$WT$agent_view_report"
 }
 
 # --- revive -----------------------------------------------------------------
@@ -1428,7 +1482,7 @@ revive_transaction() {  # <note-into-instructions: 1|0>
 
   journal_write complete "${CHECKPOINT_LINES[@]}" "$note_line" "via=$REVIVE_VIA" ${why_line:+"$why_line"}
   RELAUNCH_ACTIVE=0
-  report="revived $ID via=$REVIVE_VIA harness=$TARGET_HARNESS model=$TARGET_MODEL effort=$TARGET_EFFORT backend=$BACKEND endpoint=$T worktree=$WT"
+  report="revived $ID via=$REVIVE_VIA harness=$TARGET_HARNESS model=$TARGET_MODEL effort=$TARGET_EFFORT$ACCOUNT_REPORT backend=$BACKEND endpoint=$T worktree=$WT"
   [ "$REVIVE_VIA" != resume ] || [ -n "$AGENT_VIEW_ID" ] || report="$report session=$REVIVE_SESSION"
   [ -z "$AGENT_VIEW_ID" ] || report="$report agent_view=$(fm_meta_get "$META" agent_view_id)"
   [ "$WINDOW_STATE" != missing ] || report="$report reopened=yes"

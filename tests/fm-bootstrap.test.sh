@@ -1148,6 +1148,98 @@ ROWS
   pass "bootstrap validates crew-dispatch.json and reports malformed or unverified configs"
 }
 
+# Runs bootstrap over one Claude-subscription case. <dispatch> is the
+# crew-dispatch.json body ('' for none); <registry> is the config/claude-accounts
+# body ('-' for none), where @ACCT@ stands for a folder holding the fake login
+# folders `work` and `spare`. HOME is a fake too, so nothing reads a real login.
+# The fake quota-axi reports 0.1.61, the first release with a lane per
+# subscription, unless an env assignment names another version.
+run_claude_accounts_bootstrap() {  # <name> <dispatch> <registry> [env assignments...]
+  local name=$1 body=$2 registry=$3 case_dir fakebin
+  shift 3
+  case_dir="$TMP_ROOT/accounts-$name"
+  mkdir -p "$case_dir/home/config" "$case_dir/fakehome/.claude" "$case_dir/acct/work" "$case_dir/acct/spare"
+  printf '%s\n' manual > "$case_dir/home/config/backlog-backend"
+  [ -z "$body" ] || printf '%s\n' "$body" > "$case_dir/home/config/crew-dispatch.json"
+  [ "$registry" = - ] || printf '%s\n' "${registry//@ACCT@/$case_dir/acct}" > "$case_dir/home/config/claude-accounts"
+  fakebin=$(make_fake_toolchain "$case_dir")
+  add_real_jq "$fakebin"
+  env PATH="$fakebin:$BASE_PATH" HOME="$case_dir/fakehome" FM_HOME="$case_dir/home" \
+    FM_ROOT_OVERRIDE="$case_dir/home" FM_FAKE_TREEHOUSE_LEASE_HELP=1 FM_FAKE_QUOTA_AXI_VERSION=0.1.61 \
+    "$@" "$ROOT/bin/fm-bootstrap.sh"
+}
+
+test_crew_dispatch_claude_accounts() {
+  local out acct
+  out=$(run_claude_accounts_bootstrap valid \
+    '{"rules":[{"when":"big feature","use":[{"harness":"claude","model":"claude-opus-5","effort":"high","account":"work"},{"harness":"claude","model":"claude-opus-5","effort":"high"}]}],"default":{"harness":"claude","account":"default"}}' \
+    $'# subscriptions\nwork @ACCT@/work\nspare\t@ACCT@/spare')
+  [ -z "$out" ] || fail "valid named subscriptions should keep bootstrap silent, got: $out"
+
+  out=$(run_claude_accounts_bootstrap verbose \
+    '{"rules":[{"when":"big feature","use":[{"harness":"claude","model":"claude-opus-5","effort":"high","account":"work"},{"harness":"codex"}]}]}' \
+    'work @ACCT@/work' FM_BOOTSTRAP_VERBOSE_FACTS=1)
+  printf '%s\n' "$out" | grep -Fx 'BOOTSTRAP_INFO: crew dispatch rule: big feature -> quota-balanced[claude/claude-opus-5/high@work, codex]' >/dev/null \
+    || fail "verbose dispatch facts should name the subscription, got: $out"
+
+  out=$(run_claude_accounts_bootstrap unknown \
+    '{"rules":[{"when":"x","use":{"harness":"claude","account":"nope"}}],"default":{"harness":"claude","account":"work"}}' \
+    'work @ACCT@/work')
+  [ "$out" = "CREW_DISPATCH: invalid config/crew-dispatch.json - unknown account: nope (not listed in config/claude-accounts)" ] \
+    || fail "an unknown subscription name should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap no-registry \
+    '{"default":[{"harness":"claude","account":"work"},{"harness":"claude","account":"spare"}]}' -)
+  [ "$out" = "CREW_DISPATCH: invalid config/crew-dispatch.json - account spare, work named but config/claude-accounts is absent" ] \
+    || fail "a subscription named without the registry should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap malformed \
+    '{"rules":[{"when":"x","use":{"harness":"claude","account":5}}]}' 'work @ACCT@/work')
+  [ "$out" = "CREW_DISPATCH: invalid config/crew-dispatch.json - use profile account must be a non-empty string when present" ] \
+    || fail "a non-string account should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap empty-default \
+    '{"default":[{"harness":"claude","account":""}]}' 'work @ACCT@/work')
+  [ "$out" = "CREW_DISPATCH: invalid config/crew-dispatch.json - default profile account must be a non-empty string when present" ] \
+    || fail "an empty default-profile account should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap non-claude \
+    '{"rules":[{"when":"x","use":[{"harness":"claude","account":"work"},{"harness":"codex","account":"work"}]}],"default":{"harness":"grok","account":"default"}}' \
+    'work @ACCT@/work')
+  [ "$out" = "CREW_DISPATCH: invalid config/crew-dispatch.json - account applies only to claude profiles: codex:work, grok:default" ] \
+    || fail "an account on a non-claude profile should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap default-sentinel \
+    '{"default":{"harness":"claude","account":"default"}}' -)
+  [ -z "$out" ] || fail "the default sentinel needs no registry, got: $out"
+
+  out=$(run_claude_accounts_bootstrap bad-registry '' 'work relative/folder')
+  [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - line 1: account 'work' folder must be an absolute path: relative/folder" ] \
+    || fail "a malformed registry should be reported without dispatch rules, got: $out"
+
+  out=$(run_claude_accounts_bootstrap bad-registry-once \
+    '{"default":{"harness":"claude","account":"work"}}' 'work relative/folder')
+  [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - line 1: account 'work' folder must be an absolute path: relative/folder" ] \
+    || fail "a malformed registry should be reported once, not again per profile, got: $out"
+
+  out=$(run_claude_accounts_bootstrap missing-folder \
+    '{"default":{"harness":"claude","account":"gone"}}' $'work @ACCT@/work\ngone @ACCT@/gone')
+  acct="$TMP_ROOT/accounts-missing-folder/acct"
+  [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - line 2: account 'gone' folder does not exist: $acct/gone" ] \
+    || fail "an inherited subscription folder absent on this host should be reported, got: $out"
+
+  out=$(run_claude_accounts_bootstrap old-quota-axi \
+    '{"default":[{"harness":"claude","account":"work"},{"harness":"claude","account":"spare"}]}' \
+    $'work @ACCT@/work\nspare @ACCT@/spare' FM_FAKE_QUOTA_AXI_VERSION=0.1.60)
+  [ "$out" = "CREW_DISPATCH: invalid config/claude-accounts - quota-axi is too old to report a lane per subscription, so the lanes of work, spare are unavailable; upgrade quota-axi to 0.1.61 or later (install: npm install -g quota-axi)" ] \
+    || fail "a quota-axi too old for per-subscription lanes should be reported once with the upgrade, got: $out"
+
+  out=$(run_claude_accounts_bootstrap old-quota-axi-no-registry \
+    '{"default":{"harness":"claude"}}' - FM_FAKE_QUOTA_AXI_VERSION=0.1.60)
+  [ -z "$out" ] || fail "a home listing no subscription needs no per-subscription quota-axi, got: $out"
+  pass "bootstrap validates named Claude subscriptions in crew dispatch and config/claude-accounts"
+}
+
 test_bootstrap_reporting
 test_gh_min_version
 test_no_mistakes_min_version
@@ -1176,3 +1268,4 @@ test_network_phases_record_per_step_elapsed_times
 test_tasks_axi_verdict_handoff_is_consumed_once
 test_crew_dispatch_active_rules_are_verbose_bootstrap_info
 test_crew_dispatch_validation
+test_crew_dispatch_claude_accounts

@@ -32,8 +32,8 @@ A recorded `harness=` is not always an exact adapter name: a task launched from 
 | --- | --- | --- |
 | `interrupt` | Deliver the harness's verified interrupt sequence while leaving the agent running. | Delivery succeeds while the endpoint still exists and the agent is still alive where the backend can classify that; cancellation is confirmed only from an adapter-owned acknowledgement and otherwise reports `cancel=unconfirmed`. |
 | `exit` | Stop the agent, preserving the endpoint, the worktree, and every uncommitted change. | The backend's recovery-grade classifier reports the agent gone. Already-stopped is idempotent success. Either way the task's busy generation is retired, so a later machine restart lists it as already stopped before the restart. |
-| `relaunch` | Replace the running agent with a new one in the same endpoint and worktree, on the exact recorded adapter or an explicitly chosen harness, model, and effort. | The new agent is alive on the recorded endpoint, and the durable record names the harness that is actually running. |
-| `revive` | Bring back a ship or scout whose agent stopped - the machine or its terminal server restarted, or the agent exited - in its recorded endpoint and worktree, on its recorded harness, model, and effort. | The worker is alive on the recorded endpoint, and a resumed one is proven to run its recorded conversation. An agent already running is reported and left alone. |
+| `relaunch` | Replace the running agent with a new one in the same endpoint and worktree, on the exact recorded adapter or an explicitly chosen harness, model, effort, and Claude subscription. | The new agent is alive on the recorded endpoint, and the durable record names the harness that is actually running. |
+| `revive` | Bring back a ship or scout whose agent stopped - the machine or its terminal server restarted, or the agent exited - in its recorded endpoint and worktree, on its recorded harness, model, effort, and Claude subscription. | The worker is alive on the recorded endpoint, and a resumed one is proven to run its recorded conversation. An agent already running is reported and left alone. |
 
 An exit that delivers lifecycle input but cannot prove the agent stopped fails with `exit=unconfirmed`, reports the observed agent state and any interrupt cancellation claim, and never claims that nothing changed.
 Interrupt never rewrites busy state as proof of its own success.
@@ -67,7 +67,7 @@ Every verb therefore acts on the session by its recorded id and reads the sessio
   - a stopped session is resumed by `claude attach <id>`, which restarts it with its own conversation and settings;
   - only a session that no longer exists is replaced by a fresh background session from the instructions on disk.
 - Only that last plan takes `--note`, and the others refuse one, because they keep the whole conversation; steer a resumed worker with `bin/fm-send.sh` instead.
-- `--harness`, `--model`, and `--effort` are refused, because a pilot record relaunches only as itself, on the profile its session was started with.
+- `--harness`, `--model`, `--effort`, and `--account` are refused, because a pilot record relaunches only as itself, on the profile its session was started with.
 
 Every plan but re-attach runs the transaction below unchanged, including its lease proof and merge-poll re-arm.
 
@@ -81,6 +81,8 @@ Every plan but re-attach runs the transaction below unchanged, including its lea
    A ship or scout keeps the harness already recorded for it, because that harness comes from firstmate's dispatch-profile judgment at intake and must not be silently re-read from configuration.
    A recorded raw-command basename that differs from its resolved adapter cannot reproduce the command actually running, so relaunch refuses before the checkpoint unless the caller passes an explicit `--harness` to choose the replacement runtime deliberately.
    A harness change resets model and effort unless they are named too, because a model chosen for one adapter does not transfer to another.
+   A worker on a named Claude subscription (`account=` and `account_dir=` in its record; [configuration](configuration.md#claude-subscriptions-configclaude-accounts) owns the file) keeps that login folder through every relaunch and revive, because its conversations live there; `--account <name>` moves a relaunch to another subscription, `--account default` returns it to firstmate's own login, and a move to another harness leaves it behind.
+   A recorded folder that is gone, or an `--account` that does not resolve or targets a non-claude harness, refuses here, before the agent is stopped, and a resumed conversation never changes subscription.
 2. **Safe checkpoint.**
    The recorded worktree must exist and be a worktree root; its head and dirty state are recorded.
    For a ship or scout on a treehouse-backed backend, the pool's durable lease must prove the record still owns that worktree (`bin/fm-slot-lib.sh` owns that verdict), and a released or unproven record is refused here, before the note is written or the agent is stopped, so its live agent keeps running.
