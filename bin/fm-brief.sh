@@ -226,7 +226,7 @@ At PR time, write them in exactly this shape:
 ```markdown
 ## Decisions
 
-- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
   - Chose: <what this PR does, one sentence>
   - Instead of: <the real alternative a competent engineer could have taken>
   - Because: <the reason>
@@ -236,6 +236,7 @@ At PR time, write them in exactly this shape:
 - A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
 - These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
 - Plain words a product person understands; titles under about 70 characters.
+- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
 - A PR with no real decision says so in one line under the heading rather than inventing some.
 EOF
 case "$MODE:$STACK" in

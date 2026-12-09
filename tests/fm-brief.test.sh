@@ -437,7 +437,7 @@ test_pr_based_ships_carry_the_decisions_section() {
 ```markdown
 ## Decisions
 
-- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
+- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
   - Chose: <what this PR does, one sentence>
   - Instead of: <the real alternative a competent engineer could have taken>
   - Because: <the reason>
@@ -467,6 +467,8 @@ EOF
     assert_grep "These are NOT decisions: a mechanical consequence of another decision" "$section" \
       "$variant brief does not rule out non-decisions"
     assert_grep "titles under about 70 characters" "$section" "$variant brief lost the plain-words title rule"
+    assert_grep "Name the part of the app or program each decision affects" "$section" "$variant brief does not ask each decision to name the part it affects"
+    assert_grep "Plain words are no reason to be vague about where." "$section" "$variant brief lets plain words excuse vagueness about where"
     assert_grep "A PR with no real decision says so in one line under the heading rather than inventing some." "$section" \
       "$variant brief would make a worker invent decisions"
     case "$variant" in
