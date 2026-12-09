@@ -1,0 +1,38 @@
+== S4: local-only and scout briefs open no PR, so they carry no Decisions section ==
+scaffold local-only: exit 0
+scaffold scout: exit 0
+  val-local: 'Decisions' lines=0, 'Name the part of the app' lines=0
+  val-scout: 'Decisions' lines=0, 'Name the part of the app' lines=0
+
+== S4: --pr-decisions refuses non-PR or extra arguments and writes nothing ==
+$ bin/fm-brief.sh --pr-decisions --mode local-only
+error: --pr-decisions needs a PR-based mode: local-only opens no PR
+[exit 1]
+$ bin/fm-brief.sh --pr-decisions --mode no-mistakes extra-id
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+[exit 1]
+$ bin/fm-brief.sh --pr-decisions --scout
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+[exit 1]
+$ bin/fm-brief.sh --pr-decisions --mode direct-PR --herdr-lab
+error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+[exit 1]
+data dir entries before=12 after=12
+
+== S5: a no-mistakes scout promotion points at --pr-decisions, and that command prints the new rule ==
+fm-promote exit: 0
+promoted val-promote to ship mode=no-mistakes yolo=off (teardown protection restored)
+next: FM_HOME=/tmp/fmbrief-val.IFXyJh/home bin/fm-send.sh fm-val-promote '<ship instructions for mode=no-mistakes: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/val-promote; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes prints; report done>'
+command named by the hint: {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes
+that command exit: 0
+- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
+promote hint itself copies the rule? 0 (0 = points only)
+
+== Owner check: the new wording appears in exactly one bin/ file ==
+bin/fm-brief.sh
+bin/fm-brief.sh
+
+== S7: commit trailers of d657157 ==
+  
+  Co-Authored-By trailers: 0

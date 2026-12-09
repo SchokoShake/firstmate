@@ -1,0 +1,76 @@
+== S2: generated ship briefs carry the rule once and match --pr-decisions byte-for-byte ==
+scaffold val-no-mistakes (--mode no-mistakes): exit 0
+  '# Decisions in your PR' headings: 1
+  'Name the part of the app or program' lines: 1
+  brief section == --pr-decisions output: IDENTICAL
+scaffold val-direct-PR (--mode direct-PR): exit 0
+  '# Decisions in your PR' headings: 1
+  'Name the part of the app or program' lines: 1
+  brief section == --pr-decisions output: IDENTICAL
+scaffold val-stack (--mode direct-PR --stack): exit 0
+  '# Decisions in your PR' headings: 1
+  'Name the part of the app or program' lines: 1
+  brief section == --pr-decisions output: IDENTICAL
+
+== S3: base (842eb86) vs head --pr-decisions output, every mode ==
+--- mode --mode no-mistakes: diff base -> head
+@@ -6,7 +6,7 @@
+ ```markdown
+ ## Decisions
+ 
+-- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+   - Chose: <what this PR does, one sentence>
+   - Instead of: <the real alternative a competent engineer could have taken>
+   - Because: <the reason>
+@@ -16,6 +16,7 @@
+ - A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
+ - These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
+ - Plain words a product person understands; titles under about 70 characters.
++- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
+ - A PR with no real decision says so in one line under the heading rather than inventing some.
+ 
+ The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
+  changed line count: 3
+--- mode --mode direct-PR: diff base -> head
+@@ -6,7 +6,7 @@
+ ```markdown
+ ## Decisions
+ 
+-- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+   - Chose: <what this PR does, one sentence>
+   - Instead of: <the real alternative a competent engineer could have taken>
+   - Because: <the reason>
+@@ -16,6 +16,7 @@
+ - A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
+ - These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
+ - Plain words a product person understands; titles under about 70 characters.
++- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
+ - A PR with no real decision says so in one line under the heading rather than inventing some.
+ 
+ Put the section in the body you open the PR with.
+  changed line count: 3
+--- mode --mode direct-PR --stack: diff base -> head
+@@ -6,7 +6,7 @@
+ ```markdown
+ ## Decisions
+ 
+-- **<the decision as a plain statement, e.g. "A quiz answered offline is not sent later">**
++- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+   - Chose: <what this PR does, one sentence>
+   - Instead of: <the real alternative a competent engineer could have taken>
+   - Because: <the reason>
+@@ -16,6 +16,7 @@
+ - A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
+ - These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
+ - Plain words a product person understands; titles under about 70 characters.
++- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
+ - A PR with no real decision says so in one line under the heading rather than inventing some.
+ 
+ Every layer's PR body carries its own section, for that layer's decisions.
+  changed line count: 3
+
+== S3: fenced block structure (line prefixes) base vs head ==
+fenced block identical apart from the example title text
+head example title: "On the quiz screen, an answer given offline is not sent later" (61 chars; limit about 70)

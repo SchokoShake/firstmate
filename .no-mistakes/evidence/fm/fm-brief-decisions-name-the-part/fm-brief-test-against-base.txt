@@ -1,0 +1,30 @@
+# head tests/fm-brief.test.sh run against base 842eb86 bin/fm-brief.sh (expected to FAIL: old output lacks the affected-part rule)
+ok - fm-brief.sh: bash -n succeeds
+/tmp/fm-brief.YNkyQk/heredoc-in-substitution.sh:2
+ok - fm-brief.sh: no heredoc is nested inside a command substitution (Bash 3.2 parse-safe)
+ok - fm-brief.sh: --help renders the complete header
+ok - fm-brief.sh: no-mistakes/direct-PR/local-only briefs generate cleanly
+ok - fm-brief.sh: ship --mode is required and closed-set validated
+ok - fm-brief.sh: the explicit ship mode wins over the registered posture
+ok - fm-brief.sh: --yolo, scout/secondmate --mode, and --stack outside direct-PR ship briefs are refused
+ok - fm-brief.sh: faster paths use configured authority without stacked review
+ok - fm-brief.sh: PR-based ships post worker screenshots as one attachment comment
+ok - fm-brief.sh: the --stack variant gates done on a proven native GitHub stack
+ok - fm-brief.sh: every ship variant checks colleagues' open PRs and branches before and during
+not ok - no-mistakes brief's Decisions block drifted from the shape PR review tooling parses
+[exit 1]
+# mutant: base fm-brief.sh with only the new example title (no affected-part rule), run with head tests/fm-brief.test.sh — expected FAIL on the new assertion
+ok - fm-brief.sh: bash -n succeeds
+/tmp/fm-brief.jzSDFe/heredoc-in-substitution.sh:2
+ok - fm-brief.sh: no heredoc is nested inside a command substitution (Bash 3.2 parse-safe)
+ok - fm-brief.sh: --help renders the complete header
+ok - fm-brief.sh: no-mistakes/direct-PR/local-only briefs generate cleanly
+ok - fm-brief.sh: ship --mode is required and closed-set validated
+ok - fm-brief.sh: the explicit ship mode wins over the registered posture
+ok - fm-brief.sh: --yolo, scout/secondmate --mode, and --stack outside direct-PR ship briefs are refused
+ok - fm-brief.sh: faster paths use configured authority without stacked review
+ok - fm-brief.sh: PR-based ships post worker screenshots as one attachment comment
+ok - fm-brief.sh: the --stack variant gates done on a proven native GitHub stack
+ok - fm-brief.sh: every ship variant checks colleagues' open PRs and branches before and during
+not ok - no-mistakes brief does not ask each decision to name the part it affects
+[exit 1]
