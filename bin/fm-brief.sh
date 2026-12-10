@@ -61,11 +61,11 @@
 # instead of opening a competing PR.
 # Every PR-based ship variant (not local-only, which opens no PR) carries one
 # "Decisions in your PR" section: a pointer to Lookout's record-decisions skill,
-# which owns the PR body's `## Decisions` rules, plus how that body gets it in this mode. In no-mistakes
-# mode the pipeline writes the body, so the worker inserts the section into the
-# live PR after CI is green and restores it after any later run that regenerates
-# the body; it stays out of --intent, which is review criteria, not the worker's
-# own choices.
+# which owns the PR body's `## Decisions` rules, plus how that body gets the
+# section in this mode. In no-mistakes mode the pipeline writes the body, so the
+# worker inserts the section into the live PR after CI is green and restores it
+# after any later run that regenerates the body; it stays out of --intent, which
+# is review criteria, not the worker's own choices.
 # Both crewmate scaffolds carry two standing commit-hygiene rules that survive the per-repo
 # rewriting the Setup/branch step invites: the never-add-an-agent-co-author ban (AGENTS.md
 # section 1) as rule 2, and the never-override-the-git-identity ban as rule 3.
