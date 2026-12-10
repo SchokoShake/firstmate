@@ -1,0 +1,68 @@
+== A) 'neither works': gh with an empty config dir and no token env (an unauthenticated worker) runs the brief's command ==
+$ env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN GH_CONFIG_DIR=<empty tmp> gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+gh exit: 4 ; skill bytes received on stdout: 0 record-decisions frontmatter lines
+=> the worker cannot read the skill, so the brief's fallback applies. The brief still hands it the bare shape:
+Only if neither works, use this bare shape, one bullet per decision:
+
+```markdown
+## Decisions
+
+- **<the decision as a plain statement>**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+
+Put the section in the body you open the PR with.
+
+== B) Lookout's own review-tooling parser (installed ~/.claude/skills/lookout/bin/lookout-choices.mjs section) on a synthetic PR body written to the brief's fallback shape ==
+--- PR body (fallback block from the generated brief, placeholders filled; 2nd decision omits Instead of) ---
+## What Changed
+
+Synthetic PR body.
+
+## Decisions
+
+- **A failed upload is tried again on the next launch**
+  - Chose: keep the failed upload and resend it on next start.
+  - Instead of: a background retry queue.
+  - Because: no queue exists yet.
+- **The server cleanup comes in a follow-up**
+  - Chose: only the app changes here.
+  - Because: it needs its own migration review.
+
+## Tests
+
+none
+--- $ node lookout-choices.mjs section pr-filled.json ---
+[
+  {
+    "title": "A failed upload is tried again on the next launch",
+    "chose": "keep the failed upload and resend it on next start.",
+    "instead": "a background retry queue.",
+    "because": "no queue exists yet.",
+    "text": "- **A failed upload is tried again on the next launch**\n  - Chose: keep the failed upload and resend it on next start.\n  - Instead of: a background retry queue.\n  - Because: no queue exists yet."
+  },
+  {
+    "title": "The server cleanup comes in a follow-up",
+    "chose": "only the app changes here.",
+    "instead": "",
+    "because": "it needs its own migration review.",
+    "text": "- **The server cleanup comes in a follow-up**\n  - Chose: only the app changes here.\n  - Because: it needs its own migration review."
+  }
+]
+exit: 0
+
+--- $ node lookout-choices.mjs section pr-literal-placeholder.json   (fallback block pasted unfilled) ---
+[
+  {
+    "title": "<the decision as a plain statement>",
+    "chose": "<what this PR does, one sentence>",
+    "instead": "<the real alternative a competent engineer could have taken>",
+    "because": "<the reason>",
+    "text": "- **<the decision as a plain statement>**\n  - Chose: <what this PR does, one sentence>\n  - Instead of: <the real alternative a competent engineer could have taken>\n  - Because: <the reason>"
+  }
+]
+exit: 0

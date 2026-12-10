@@ -1,0 +1,13 @@
+$ claude plugin list   (lookout entry)
+  ❯ lookout@skills-dir
+    Version: 0.1.0
+    Scope: user
+    Path: ~/.claude/skills/lookout
+    Status: ✔ loaded
+
+plugin manifest name (~/.claude/skills/lookout/.claude-plugin/plugin.json): lookout
+skill frontmatter name (~/.claude/skills/lookout/skills/record-decisions/SKILL.md): record-decisions
+=> Claude Code namespaced skill id: lookout:record-decisions (this validation session's own skill registry also lists 'lookout:record-decisions')
+
+$ diff installed-plugin SKILL.md vs gh-api-fetched SKILL.md
+(identical: both routes the brief names deliver the same skill text)

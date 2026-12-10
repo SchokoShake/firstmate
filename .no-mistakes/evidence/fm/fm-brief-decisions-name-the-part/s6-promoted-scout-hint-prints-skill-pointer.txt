@@ -1,0 +1,32 @@
+===== $ FM_HOME=<tmp> bin/fm-promote.sh demo-scout --mode no-mistakes --yolo off
+exit: 0
+promoted demo-scout to ship mode=no-mistakes yolo=off (teardown protection restored)
+next: FM_HOME=/tmp/fmbrief-KUAe/promote-home bin/fm-send.sh fm-demo-scout '<ship instructions for mode=no-mistakes: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/demo-scout; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes prints; report done>'
+--- worker runs the hint's command: $ {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes
+exit: 0
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
+  ... (lookout:record-decisions named: 1; gh api route named: 1; old copied rules present: 0)
+
+===== $ FM_HOME=<tmp> bin/fm-promote.sh demo-scout --mode direct-PR --yolo off
+exit: 0
+promoted demo-scout to ship mode=direct-PR yolo=off (teardown protection restored)
+next: FM_HOME=/tmp/fmbrief-KUAe/promote-home bin/fm-send.sh fm-demo-scout '<ship instructions for mode=direct-PR: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/demo-scout; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode direct-PR prints; report done>'
+--- worker runs the hint's command: $ {run-worktree}/bin/fm-brief.sh --pr-decisions --mode direct-PR
+exit: 0
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
+  ... (lookout:record-decisions named: 1; gh api route named: 1; old copied rules present: 0)
+
+===== $ FM_HOME=<tmp> bin/fm-promote.sh demo-scout --mode local-only --yolo off
+exit: 0
+promoted demo-scout to ship mode=local-only yolo=off (teardown protection restored)
+next: FM_HOME=/tmp/fmbrief-KUAe/promote-home bin/fm-send.sh fm-demo-scout '<ship instructions for mode=local-only: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/demo-scout; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; report done>'
+--- no Decisions step in the hint (local-only opens no PR)
+

@@ -1,0 +1,71 @@
+===== $ FM_HOME=<tmp> bin/fm-brief.sh demo-no-mistakes direct-proj --mode no-mistakes  (exit: 0)
+--- '# Decisions in your PR' heading count: 1
+--- section as rendered in data/demo-no-mistakes/brief.md:
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
+
+```markdown
+## Decisions
+
+- **<the decision as a plain statement>**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+
+The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
+When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+Change nothing else in the body: checks and later runs read the no-mistakes signature and the hidden attestation comment in it.
+A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
+
+
+===== $ FM_HOME=<tmp> bin/fm-brief.sh demo-direct-pr direct-proj --mode direct-PR  (exit: 0)
+--- '# Decisions in your PR' heading count: 1
+--- section as rendered in data/demo-direct-pr/brief.md:
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
+
+```markdown
+## Decisions
+
+- **<the decision as a plain statement>**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+
+Put the section in the body you open the PR with.
+
+
+===== $ FM_HOME=<tmp> bin/fm-brief.sh demo-stack direct-proj --mode direct-PR --stack  (exit: 0)
+--- '# Decisions in your PR' heading count: 1
+--- section as rendered in data/demo-stack/brief.md:
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
+
+```markdown
+## Decisions
+
+- **<the decision as a plain statement>**
+  - Chose: <what this PR does, one sentence>
+  - Instead of: <the real alternative a competent engineer could have taken>
+  - Because: <the reason>
+```
+
+Every layer's PR body carries its own section, for that layer's decisions.
+
+
+===== $ FM_HOME=<tmp> bin/fm-brief.sh demo-local-only direct-proj --mode local-only  (exit: 0)
+--- '# Decisions in your PR' heading count: 0
+--- section as rendered in data/demo-local-only/brief.md:
+
+===== scout brief: grep -c Decisions = 0

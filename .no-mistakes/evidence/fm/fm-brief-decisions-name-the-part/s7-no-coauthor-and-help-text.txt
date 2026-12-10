@@ -1,0 +1,20 @@
+$ git log --format='%h %an | trailers: %(trailers:key=Co-Authored-By,valueonly,separator=%x2C)' 842eb86..a3047fe
+a3047fe SchokoShake | trailers: []
+d657157 SchokoShake | trailers: []
+
+$ bin/fm-brief.sh --help  (Decisions paragraph)
+  --pr-decisions prints the "Decisions in your PR" section a ship brief of that
+  mode carries and writes nothing; it is how a promoted scout, which has no ship
+  brief, gets the same instruction (bin/fm-promote.sh points at it).
+  --scout writes the scout contract instead: the deliverable is a report at
+  data/<task-id>/report.md (no branch, no push, no PR) and the worktree is scratch.
+  --secondmate writes a persistent secondmate charter. The project list
+  is cloned into the secondmate home, while the natural-language scope
+--
+"Decisions in your PR" section: a pointer to Lookout's record-decisions skill,
+which owns the PR body's `## Decisions` rules, plus how that body gets it in this mode. In no-mistakes
+mode the pipeline writes the body, so the worker inserts the section into the
+live PR after CI is green and restores it after any later run that regenerates
+the body; it stays out of --intent, which is review criteria, not the worker's
+own choices.
+Both crewmate scaffolds carry two standing commit-hygiene rules that survive the per-repo
