@@ -1,0 +1,11 @@
+# --pr-decisions live check against throwaway FM_HOME (commit d0079ee)
+$ bin/fm-brief.sh --pr-decisions --mode no-mistakes -> exit=0; output vs live-nm brief section: IDENTICAL
+$ bin/fm-brief.sh --pr-decisions --mode direct-PR -> exit=0; output vs live-dpr brief section: IDENTICAL
+$ bin/fm-brief.sh --pr-decisions --mode direct-PR --stack -> exit=0; output vs live-stack brief section: IDENTICAL
+files under FM_HOME before=13 after=13 (--pr-decisions must write nothing)
+
+## Adversarial: --pr-decisions with a mode that opens no PR, or with scaffold args
+$ bin/fm-brief.sh --pr-decisions --mode local-only -> exit=1: error: --pr-decisions needs a PR-based mode: local-only opens no PR
+$ bin/fm-brief.sh --pr-decisions --scout -> exit=1: error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ bin/fm-brief.sh --pr-decisions --mode no-mistakes extra-id -> exit=1: error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing
+$ bin/fm-brief.sh --pr-decisions --mode direct-PR --herdr-lab -> exit=1: error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing

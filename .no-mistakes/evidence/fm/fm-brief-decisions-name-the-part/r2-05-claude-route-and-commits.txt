@@ -1,0 +1,15 @@
+# Round 2: Claude worker route and commit hygiene (commit 0127372)
+Claude Code (this validation session, model claude-opus-5-5) invoked Skill("lookout:record-decisions") -> 'Launching skill: lookout:record-decisions'
+Resolved base directory: ~/.claude/skills/lookout/skills/record-decisions
+Installed copy: name: record-decisions
+Installed skill file vs file fetched by the brief's gh api route: byte-identical (cmp, 3068 bytes each)
+
+# Commits on the branch carry no agent co-author (intent: 'No agent co-author')
+$ git log --format='%h %s%n%b' 842eb86..HEAD | grep -ci 'co-authored-by'
+matches: 0
+  0127372 SchokoShake: no-mistakes(test): Drop false gh-axi api claim from skill-read route
+  d0079ee SchokoShake: no-mistakes(review): Say the skill read uses plain gh, not gh-axi
+  166f17a SchokoShake: fix(bin): offer the skill's gh read route to every worker, and test the full command
+  70cf3dc SchokoShake: no-mistakes(document): Rewrap fm-brief Decisions header comment
+  a3047fe SchokoShake: feat(bin): point PR Decisions at Lookout's record-decisions skill
+  d657157 SchokoShake: feat(bin): ask each PR decision to name the part of the app it affects

@@ -1,0 +1,63 @@
+# Content check of generated brief output (required present / forbidden absent)
+== brief-nm.md ==
+  required [1] Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one
+  required [1] Claude workers invoke it as `lookout:record-decisions`
+  required [1] any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`
+  required [1] (plain gh, because gh-axi has no api command)
+  required [1] Only if neither works, use this bare shape
+  required [1] - **<the decision as a plain statement>**
+  required [1] Your PR body carries a `## Decisions` section
+  forbidden [0] e.g. "A quiz answered offline is not sent later"
+  forbidden [0] name the part
+  forbidden [0] part of the app
+  forbidden [0] titles under about 70 characters
+  forbidden [0] keep a short note of each real decision
+  forbidden [0] These are NOT decisions
+  forbidden [0] A deliberate omission
+  forbidden [0] omit the `Instead of` line
+  forbidden [0] A PR with no real decision says so
+  forbidden [0] Co-Authored-By: Claude
+== brief-dpr.md ==
+  required [1] Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one
+  required [1] Claude workers invoke it as `lookout:record-decisions`
+  required [1] any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`
+  required [1] (plain gh, because gh-axi has no api command)
+  required [1] Only if neither works, use this bare shape
+  required [1] - **<the decision as a plain statement>**
+  required [1] Your PR body carries a `## Decisions` section
+  forbidden [0] e.g. "A quiz answered offline is not sent later"
+  forbidden [0] name the part
+  forbidden [0] part of the app
+  forbidden [0] titles under about 70 characters
+  forbidden [0] keep a short note of each real decision
+  forbidden [0] These are NOT decisions
+  forbidden [0] A deliberate omission
+  forbidden [0] omit the `Instead of` line
+  forbidden [0] A PR with no real decision says so
+  forbidden [0] Co-Authored-By: Claude
+== brief-stack.md ==
+  required [1] Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one
+  required [1] Claude workers invoke it as `lookout:record-decisions`
+  required [1] any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`
+  required [1] (plain gh, because gh-axi has no api command)
+  required [1] Only if neither works, use this bare shape
+  required [1] - **<the decision as a plain statement>**
+  required [1] Your PR body carries a `## Decisions` section
+  forbidden [0] e.g. "A quiz answered offline is not sent later"
+  forbidden [0] name the part
+  forbidden [0] part of the app
+  forbidden [0] titles under about 70 characters
+  forbidden [0] keep a short note of each real decision
+  forbidden [0] These are NOT decisions
+  forbidden [0] A deliberate omission
+  forbidden [0] omit the `Instead of` line
+  forbidden [0] A PR with no real decision says so
+  forbidden [0] Co-Authored-By: Claude
+== brief-local.md (opens no PR) ==
+  must be 0 [0] Decisions
+  must be 0 [0] lookout:record-decisions
+  must be 0 [0] record-decisions/SKILL.md
+== brief-scout.md (opens no PR) ==
+  must be 0 [0] Decisions
+  must be 0 [0] lookout:record-decisions
+  must be 0 [0] record-decisions/SKILL.md

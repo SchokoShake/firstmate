@@ -1,0 +1,26 @@
+# Round 2 live transcript: bin/fm-brief.sh at 0127372 against throwaway FM_HOME=<tmp>
+
+$ FM_HOME=<tmp> bin/fm-brief.sh r2-nm demo-proj --mode no-mistakes
+scaffolded: <tmp>~/r2-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh r2-dpr demo-proj --mode direct-PR
+scaffolded: <tmp>~/r2-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh r2-stack demo-proj --mode direct-PR --stack
+scaffolded: <tmp>~/r2-stack/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh r2-local demo-proj --mode local-only
+scaffolded: <tmp>~/r2-local/brief.md (ship, mode=local-only; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 0
+
+$ FM_HOME=<tmp> bin/fm-brief.sh r2-scout demo-proj --scout
+scaffolded: <tmp>~/r2-scout/brief.md (scout; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 0

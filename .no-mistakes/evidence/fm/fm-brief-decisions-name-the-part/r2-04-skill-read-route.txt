@@ -1,0 +1,38 @@
+# Round 2 live run of the skill-read route printed by bin/fm-brief.sh --pr-decisions (commit 0127372)
+# Lookout is a private repo and this evidence is published, so only metadata of the fetched file is recorded, not its text.
+
+Command extracted verbatim from the generated section:
+  gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'
+exit=0 bytes=3068 sha256=a6d70028e73f52eb…
+first line: ---   name field: name: record-decisions
+is raw Markdown (not JSON): yes
+  skill contains [## Decisions]: 3 line(s)
+  skill contains [- **]: 3 line(s)
+  skill contains [  - Chose:]: 2 line(s)
+  skill contains [  - Instead of:]: 1 line(s)
+  skill contains [  - Because:]: 2 line(s)
+
+Fallback shape in the generated section (line prefixes of its fenced block) vs the skill's shape:
+  brief fallback: ## Decisions
+  brief fallback: 
+  brief fallback: - **
+  brief fallback:   - Chose:
+  brief fallback:   - Instead of:
+  brief fallback:   - Because:
+  prefix [## Decisions]   in skill: 3
+  prefix [- **]           in skill: 3
+  prefix [  - Chose:]     in skill: 2
+  prefix [  - Instead of:] in skill: 1
+  prefix [  - Because:]   in skill: 2
+
+## Adversarial 1: the same read without the raw Accept header (what a worker would get if the header were dropped)
+exit=0
+  returns JSON object with keys: ['_links', 'content', 'download_url', 'encoding', 'git_url'] encoding= base64 -> skill text is base64, not readable Markdown
+
+## Adversarial 2: a worker that ignores '(plain gh, not gh-axi)' and runs the identical command through gh-axi
+$ gh-axi api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'
+exit=2
+  error: "unknown flag -H for gh-axi api. Supported flags: -X, --field, --raw-field, --header, --jq, --template, --input, --paginate, --allow-escape-sequences, --full"
+  code: VALIDATION_ERROR
+  output contains the skill's frontmatter name line: 0
+-> the brief's 'plain gh, not gh-axi' steers the worker away from a command shape that fails; the old (false) reason 'gh-axi has no api command' is gone from the output (see r2-03).

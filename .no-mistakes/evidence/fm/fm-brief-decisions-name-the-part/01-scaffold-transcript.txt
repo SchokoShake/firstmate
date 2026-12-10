@@ -1,0 +1,26 @@
+# Live transcript: bin/fm-brief.sh at d0079ee against throwaway FM_HOME
+
+$ FM_HOME=<tmp> bin/fm-brief.sh live-nm demo-proj --mode no-mistakes
+scaffolded: /tmp/fm-brief-live.9jsQeL/data/live-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh live-dpr demo-proj --mode direct-PR
+scaffolded: /tmp/fm-brief-live.9jsQeL/data/live-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh live-stack demo-proj --mode direct-PR --stack
+scaffolded: /tmp/fm-brief-live.9jsQeL/data/live-stack/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 1
+
+$ FM_HOME=<tmp> bin/fm-brief.sh live-local demo-proj --mode local-only
+scaffolded: /tmp/fm-brief-live.9jsQeL/data/live-local/brief.md (ship, mode=local-only; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 0
+
+$ FM_HOME=<tmp> bin/fm-brief.sh live-scout demo-proj --scout
+scaffolded: /tmp/fm-brief-live.9jsQeL/data/live-scout/brief.md (scout; replace {TASK})
+exit=0
+count of '# Decisions in your PR' headings: 0

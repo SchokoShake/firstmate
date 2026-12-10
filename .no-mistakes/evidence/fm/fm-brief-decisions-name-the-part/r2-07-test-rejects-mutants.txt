@@ -1,0 +1,17 @@
+# Round 2 adversarial: does tests/fm-brief.test.sh reject a brief whose skill-read route loses the raw Accept header, or that still copies rules?
+# Each mutant is a throwaway 'git archive HEAD' copy under /tmp with one edit to bin/fm-brief.sh; the worktree is untouched.
+
+== mutant: drop-raw-header ==
+  generated --pr-decisions line now: Claude workers invoke it as `lookout:record-decisions`; any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md` (plain gh, not gh-axi).
+  bash tests/fm-brief.test.sh -> exit=1
+    not ok - no-mistakes brief gives other runtimes no way to read the skill
+
+== mutant: re-add-copied-rule ==
+  generated --pr-decisions line now: - Plain words a product person understands; titles under about 70 characters.
+  bash tests/fm-brief.test.sh -> exit=0
+    ok - fm-brief.sh: every PR-based ship variant carries the PR Decisions section once, and --pr-decisions prints it
+
+== mutant: drop-claude-name ==
+  generated --pr-decisions line now: Any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'` (plain gh, not gh-axi).
+  bash tests/fm-brief.test.sh -> exit=1
+    not ok - no-mistakes brief does not name the skill for Claude workers

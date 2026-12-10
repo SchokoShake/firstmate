@@ -1,0 +1,46 @@
+# Live run of the skill-read route printed by bin/fm-brief.sh --pr-decisions (commit d0079ee)
+# Lookout is a private repo and this evidence is published to a public repo, so only metadata of the fetched file is recorded, not its text.
+
+Command copied verbatim from the generated section:
+  gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'
+exit=0 bytes=3068 sha256=a6d70028e73f52eb…
+first line: ---   name field: name: record-decisions
+is raw Markdown (not JSON): yes
+  skill contains [## Decisions]: 3 line(s)
+  skill contains [- **]: 3 line(s)
+  skill contains [  - Chose:]: 2 line(s)
+  skill contains [  - Instead of:]: 1 line(s)
+  skill contains [  - Because:]: 2 line(s)
+
+Fallback shape in the brief vs the skill's shape (line prefixes of the fenced block):
+  brief fallback: ## Decisions
+  brief fallback: 
+  brief fallback: - **
+  brief fallback:   - Chose:
+  brief fallback:   - Instead of:
+  brief fallback:   - Because:
+  skill shape (unique prefixes): 
+  skill shape (unique prefixes): - **
+  skill shape (unique prefixes):   - Because:
+  skill shape (unique prefixes):   - Chose:
+  skill shape (unique prefixes): ## Decisions
+  skill shape (unique prefixes):   - Instead of:
+
+## Adversarial 1: the same read without the raw Accept header (what a worker gets if the header were dropped)
+exit=0
+  returns JSON object with keys: ['content', 'encoding', 'name', 'path', 'sha'] encoding= base64 -> skill text is base64, not readable Markdown
+
+## Adversarial 2: a worker that applies 'use gh-axi for GitHub operations' literally
+$ gh-axi api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'
+exit=2
+  error: "unknown flag -H for gh-axi api. Supported flags: -X, --field, --raw-field, --header, --jq, --template, --input, --paginate, --allow-escape-sequences, --full"
+  code: VALIDATION_ERROR
+  output contains the skill's frontmatter: 0
+
+## Note: gh-axi on this machine does have an api command (contradicts the brief's stated reason)
+$ gh-axi --version -> 0.1.51
+$ gh-axi --help (commands line):
+  commands[17]:
+    (none)=dashboard, issue, pr, discussion, stack, run, workflow, release, repo, label, gist, project, secret, variable, search, api, setup
+$ gh-axi api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md --header 'Accept: application/vnd.github.raw' --full
+  exit=0; output contains the skill's frontmatter name line: 1; bytes=3176
