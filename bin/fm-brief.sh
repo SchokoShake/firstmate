@@ -223,7 +223,7 @@ IFS= read -r -d '' DECISIONS_SECTION <<'EOF' || true
 # Decisions in your PR
 Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
 Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
-Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Claude workers invoke it as `lookout:record-decisions`; any worker can read it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
 Only if neither works, use this bare shape, one bullet per decision:
 
 ```markdown
