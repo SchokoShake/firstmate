@@ -462,7 +462,7 @@ EOF
     assert_grep "Lookout's decision skill owns what counts as a decision, the exact \`## Decisions\` shape, and how to word each one" "$section" \
       "$variant brief does not defer the decision rules to Lookout's skill"
     assert_grep "Claude workers invoke it as \`lookout:record-decisions\`" "$section" "$variant brief does not name the skill for Claude workers"
-    assert_grep "any worker can read it with \`gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'\`" "$section" \
+    assert_grep "any worker can read it with \`gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'\` (plain gh, because gh-axi has no api command)" "$section" \
       "$variant brief gives other runtimes no way to read the skill"
     assert_grep "Only if neither works, use this bare shape" "$section" "$variant brief lost the fallback shape"
     case "$variant" in
