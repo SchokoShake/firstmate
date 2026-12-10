@@ -437,7 +437,7 @@ test_pr_based_ships_carry_the_decisions_section() {
 ```markdown
 ## Decisions
 
-- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+- **<the decision as a plain statement>**
   - Chose: <what this PR does, one sentence>
   - Instead of: <the real alternative a competent engineer could have taken>
   - Because: <the reason>
@@ -458,19 +458,13 @@ EOF
     section="$TMP_ROOT/decisions-$variant-section.md"
     awk '/^# Decisions in your PR$/ {f=1} /^# Definition of done$/ {f=0} f' "$brief" > "$section"
     awk '/^```markdown$/ {f=1} f {print} f && /^```$/ {exit}' "$section" | diff -u "$expected" - >/dev/null \
-      || fail "$variant brief's Decisions block drifted from the shape PR review tooling parses"
-    assert_grep "keep a short note of each real decision" "$section" "$variant brief does not ask for notes while working"
-    assert_grep "omit the \`Instead of\` line when there was no real alternative, and omit \`Because\` only when there genuinely is no reason, never as a shortcut." "$section" \
-      "$variant brief lost the omission rules"
-    assert_grep "A deliberate omission (\"left to a follow-up\", \"part of #N\") is a decision too." "$section" \
-      "$variant brief does not count deliberate omissions as decisions"
-    assert_grep "These are NOT decisions: a mechanical consequence of another decision" "$section" \
-      "$variant brief does not rule out non-decisions"
-    assert_grep "titles under about 70 characters" "$section" "$variant brief lost the plain-words title rule"
-    assert_grep "Name the part of the app or program each decision affects" "$section" "$variant brief does not ask each decision to name the part it affects"
-    assert_grep "Plain words are no reason to be vague about where." "$section" "$variant brief lets plain words excuse vagueness about where"
-    assert_grep "A PR with no real decision says so in one line under the heading rather than inventing some." "$section" \
-      "$variant brief would make a worker invent decisions"
+      || fail "$variant brief's fallback Decisions block drifted from the shape PR review tooling parses"
+    assert_grep "Lookout's decision skill owns what counts as a decision, the exact \`## Decisions\` shape, and how to word each one" "$section" \
+      "$variant brief does not defer the decision rules to Lookout's skill"
+    assert_grep "Claude workers invoke it as \`lookout:record-decisions\`" "$section" "$variant brief does not name the skill for Claude workers"
+    assert_grep "gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md" "$section" \
+      "$variant brief gives other runtimes no way to read the skill"
+    assert_grep "Only if neither works, use this bare shape" "$section" "$variant brief lost the fallback shape"
     case "$variant" in
       no-mistakes) where="When /no-mistakes reports CI green, and before your \`done:\` line, read the body with \`gh pr view <PR url> --json body --template '{{.body}}' > <file>\`" ;;
       direct-PR) where="Put the section in the body you open the PR with." ;;

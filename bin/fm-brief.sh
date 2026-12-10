@@ -60,8 +60,8 @@
 # PR (local-only: before reporting ready), and raise needs-decision on a real overlap
 # instead of opening a competing PR.
 # Every PR-based ship variant (not local-only, which opens no PR) carries one
-# "Decisions in your PR" section: the PR body's `## Decisions` format, which PR
-# review tooling reads, plus how that body gets it in this mode. In no-mistakes
+# "Decisions in your PR" section: a pointer to Lookout's record-decisions skill,
+# which owns the PR body's `## Decisions` rules, plus how that body gets it in this mode. In no-mistakes
 # mode the pipeline writes the body, so the worker inserts the section into the
 # live PR after CI is green and restores it after any later run that regenerates
 # the body; it stays out of --intent, which is review criteria, not the worker's
@@ -212,32 +212,28 @@ if [ "$PR_DECISIONS" -eq 1 ]; then
 fi
 
 # The PR body's Decisions section, defined once for every PR-based ship variant
-# and for --pr-decisions. PR review tooling parses this exact Markdown shape, so
-# the fenced block must not drift. Only the closing lines differ by mode, because
-# only how the section reaches the PR body differs.
+# and for --pr-decisions. Lookout's record-decisions skill owns the decision
+# rules and shape, so this points to it; the fenced block is only a fallback for a
+# worker that cannot read the skill, and review tooling parses that shape. Only
+# the closing lines differ by mode, because only how the section reaches the PR
+# body differs.
 DECISIONS_SECTION=
 if [ "$KIND" = ship ] && [ "$MODE" != local-only ]; then
 IFS= read -r -d '' DECISIONS_SECTION <<'EOF' || true
 # Decisions in your PR
 Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
-While you work, keep a short note of each real decision: what you chose, the alternative you passed over, and why.
-At PR time, write them in exactly this shape:
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+Claude workers invoke it as `lookout:record-decisions`; any other worker reads it with `gh api repos/SchokoShake/lookout/contents/skills/record-decisions/SKILL.md -H 'Accept: application/vnd.github.raw'`.
+Only if neither works, use this bare shape, one bullet per decision:
 
 ```markdown
 ## Decisions
 
-- **<the decision as a plain statement, e.g. "On the quiz screen, an answer given offline is not sent later">**
+- **<the decision as a plain statement>**
   - Chose: <what this PR does, one sentence>
   - Instead of: <the real alternative a competent engineer could have taken>
   - Because: <the reason>
 ```
-
-- One bullet per decision; omit the `Instead of` line when there was no real alternative, and omit `Because` only when there genuinely is no reason, never as a shortcut.
-- A deliberate omission ("left to a follow-up", "part of #N") is a decision too.
-- These are NOT decisions: a mechanical consequence of another decision (call sites following a rename), a style tweak, or a restatement of what a hunk does.
-- Plain words a product person understands; titles under about 70 characters.
-- Name the part of the app or program each decision affects (the screen, page or view, feature, command, background job, API or service, or data it changes) in the title when it fits, otherwise in `Chose:`; say so when it spans the whole product. Plain words are no reason to be vague about where.
-- A PR with no real decision says so in one line under the heading rather than inventing some.
 EOF
 case "$MODE:$STACK" in
   direct-PR:1) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
