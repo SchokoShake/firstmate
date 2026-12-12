@@ -118,7 +118,8 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-inbox-post.sh`       | Publish this session's cross-session inbox, and post one notification-only nudge so a board answer is drained at once instead of at the next poll |
 | `fm-board-session-lib.sh` | Register this session's own identity for a board wake-up, from the session's own environment or, failing that, the lock's harness pid looked up in the Claude session registry |
 | `fm-pr-lib.sh`           | Own canonical task and PR validation plus private atomic PR-poll publication and identity-bound retirement |
-| `fm-pr-poll.sh`          | Provide the byte-static watcher program for validated PR/MR-poll sidecars           |
+| `fm-pr-poll.sh`          | Provide the byte-static watcher program for validated PR/MR-poll sidecars: a merge, a close without merging, or a published Lookout fastlane review |
+| `fm-fastlane-rework.sh`  | Write a worker's rework instructions from the published Lookout fastlane review of its PR, so every word of the review reaches the worker; `fm-fastlane-rework.mjs` reads the review and renders them |
 | `fm-pr-check-migrate.sh` | Quarantine older task polls without execution and rebuild only canonical polls       |
 | `fm-pr-check.sh`         | Record validated `pr=`, `pr_head=`, and `pr_base=` values, record the same URL on the backlog item, then atomically arm a static merge poll; a stack is recorded on its top PR only after `fm-stack-check.sh` proves it |
 | `fm-stack-check.sh`      | Prove that PRs, given bottom to top, are one native GitHub stack in that order with chained bases |

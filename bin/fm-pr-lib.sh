@@ -16,6 +16,12 @@
 # through a private receipt only after its durable wake is appended.
 # The receipt binds the terminal observation to the canonical registration and
 # lets a restart finish fixed-path removal without executing state-file bytes.
+#
+# A published fastlane review is the poll's one non-terminal result and leaves
+# the poll armed. fm_pr_review_surfaced owns its once-only rule: the watcher
+# records the exact poll line in state/<id>.pr-review-surfaced right after
+# queueing its wake, and an identical later line stays silent, so each review
+# wakes firstmate once and a newer review wakes it again.
 
 FM_PR_PROVIDER=
 FM_PR_URL=
@@ -311,6 +317,40 @@ fm_pr_regular_destination_on_device_or_absent() {
   local path=$1 device=$2
   fm_pr_regular_destination_or_absent "$path" || return 1
   [ ! -e "$path" ] || [ "$(fm_pr_file_device "$path")" = "$device" ]
+}
+
+# fm_pr_review_surfaced <state> <task-id> <poll-line>
+# True when this exact fastlane-review poll line was already queued for the
+# task, so the watcher stays silent. An absent, unreadable, or non-regular
+# record reads as not yet surfaced: a doubtful record costs one repeated wake,
+# never a missed review.
+fm_pr_review_surfaced() {
+  local state=$1 id=$2 line=$3 file recorded
+  fm_pr_task_id_valid "$id" || return 1
+  file="$state/$id.pr-review-surfaced"
+  [ -f "$file" ] && [ ! -L "$file" ] || return 1
+  { IFS= read -r recorded < "$file"; } 2>/dev/null || return 1
+  [ -n "$line" ] && [ "$recorded" = "$line" ]
+}
+
+# fm_pr_review_record_surfaced <state> <task-id> <poll-line>
+# Record the line just queued, replacing any older review's line, as a private
+# single-link file written atomically. Teardown removes it with the task.
+fm_pr_review_record_surfaced() {
+  local state=$1 id=$2 line=$3 file tmp
+  fm_pr_task_id_valid "$id" || return 1
+  case "$line" in
+    ''|*$'\n'*) return 1 ;;
+  esac
+  [ -d "$state" ] && [ ! -L "$state" ] || return 1
+  file="$state/$id.pr-review-surfaced"
+  fm_pr_regular_destination_or_absent "$file" || return 1
+  tmp=$(umask 077 && mktemp "$state/.fm-pr-review-surfaced.XXXXXX") || return 1
+  if printf '%s\n' "$line" > "$tmp" && chmod 0600 "$tmp" && mv -f -- "$tmp" "$file"; then
+    return 0
+  fi
+  rm -f -- "$tmp"
+  return 1
 }
 
 fm_pr_metadata_identity_parse() {
