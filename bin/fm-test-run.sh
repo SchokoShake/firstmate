@@ -214,7 +214,7 @@ family_for_basename() {
       printf '%s\n' backend-dispatch
       ;;
     fm-pr-check-security.test.sh|fm-pr-merge.test.sh|fm-pr-slug-contract.test.sh|\
-    fm-review-diff.test.sh|fm-stack-check.test.sh|\
+    fm-review-diff.test.sh|fm-stack-check.test.sh|fm-fastlane-rework.test.sh|\
     fm-teardown.test.sh|fm-teardown-retire-record.test.sh|fm-x-mode.test.sh)
       printf '%s\n' pr-forge
       ;;

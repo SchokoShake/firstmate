@@ -361,7 +361,7 @@ Handle actionable wakes as follows:
 
 1. For `signal:`, read the listed event lines first, then reconcile current state only where action depends on it.
 2. For `stale:`, inspect the recorded endpoint and load `stuck-crewmate-recovery` for a stopped, looping, confused, or unresponsive worker; a deep-inspection reason also requires current-state and validation-log inspection.
-3. For `check:`, act on the named poll result, including merges, a PR closed without merging (its poll is retired, so re-ask the captain or retire the task, and re-arm through `bin/fm-pr-check.sh` if the PR reopens), Relay events, and process-to-event source results.
+3. For `check:`, act on the named poll result, including merges, a PR closed without merging (its poll is retired, so re-ask the captain or retire the task, and re-arm through `bin/fm-pr-check.sh` if the PR reopens), a published Lookout fastlane review (send the same worker the rework instructions `bin/fm-fastlane-rework.sh` writes, never a hand-picked subset), Relay events, and process-to-event source results.
 4. For `heartbeat:`, review the whole fleet from the structured fleet view, reconcile suspicious tasks and PR state, update the backlog, and never report an unchanged fleet as progress.
 
 When any wake reports a merged PR for a project cloned in this home, refresh that clone through the guarded fleet-sync path.
