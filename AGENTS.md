@@ -235,6 +235,7 @@ A diagnostic request, report, recommendation, or implementation-ready finding is
 Load `diagnostic-reasoning` before scoping a reported bug and before acting on a diagnostic report.
 
 Resolve every ship task's concrete delivery mode and yolo posture at intake, and pass both explicitly to the brief, the spawn, and any scout promotion, which all refuse to guess.
+When a `direct-PR` ship's project carries the registry's `+lookout-review` flag, also pass `--lookout-review` to the brief or the promotion; `bin/fm-brief.sh`'s header owns the self-review step it adds.
 A current explicit captain instruction wins; otherwise the project's registry entry is the captain's standing posture, and dropping below its rigor needs a reason you can state.
 On a `no-mistakes-prod-only` project, classify the task's surface: internal-only tooling, automation, contributor or operator process, and release or submission work ships `direct-PR`, while product-facing, mixed, and uncertain work ships `no-mistakes`; never infer internal-only from file location or project name.
 An unregistered project or absent registry resolves to `no-mistakes` with yolo off, and the registration gap goes to the captain.
@@ -317,7 +318,7 @@ For PR-based ship tasks, the ready signal depends on mode: `no-mistakes` reports
 Run `bin/fm-pr-check.sh <id> <PR url>` - it records `pr=` and, when the forge supplies them, the `pr_head=` and `pr_base=` refs in the task's meta, records the same URL on the backlog item, and arms the watcher's merge poll.
 Dependent work that ships as a chain is one native GitHub stack scaffolded with `bin/fm-brief.sh --stack`, never PRs whose bases merely chain.
 Its ready signal is `done: stack ok: ...` instead; record the stack with every PR bottom to top through `bin/fm-pr-check.sh`, which records nothing unless `bin/fm-stack-check.sh` proves GitHub reports exactly that stack, and leave merging to the captain, because firstmate never merges a stacked PR.
-Tell the captain the PR's full URL, always the complete `https://...` link rather than a bare `#number`, a concise outcome summary, and the no-mistakes risk level when applicable.
+Tell the captain the PR's full URL, always the complete `https://...` link rather than a bare `#number`, a concise outcome summary, and the no-mistakes risk level or Lookout review result when applicable.
 A captain instruction to merge is explicit authority; `yolo` is the only standing routine authority.
 For any custom `state/<id>.check.sh` you write yourself, keep it an ordinary single-link mode-`0700` file, print one line only when firstmate should wake, print nothing otherwise, finish before `FM_CHECK_TIMEOUT`, then bind its current bytes with `bin/fm-check-register.sh <id>` before the watcher may execute it.
 

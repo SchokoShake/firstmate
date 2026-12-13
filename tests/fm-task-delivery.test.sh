@@ -191,6 +191,38 @@ ROWS
   pass "fm-spawn: a rigor downgrade against the registered posture is announced, never blocked"
 }
 
+# The captain's +lookout-review opt-in reaches the worker only through its brief, so
+# a single-PR direct-PR brief without the review step on such a project is announced,
+# never blocked. A brief that carries the step, a stack (which cannot), another mode,
+# and a project without the flag stay quiet.
+test_spawn_notices_a_missing_lookout_review() {
+  local rec home proj fakebin out label mode registry contract expect n=0
+  while IFS='|' read -r label registry mode contract expect; do
+    [ -n "$label" ] || continue
+    n=$((n + 1))
+    rec=$(make_home "lookout-$n" "$registry")
+    IFS='|' read -r home proj fakebin <<EOF
+$rec
+EOF
+    write_brief "$home" "delivery-lookout-$n" "$contract"
+    out=$(run_spawn "$home" "$fakebin" "delivery-lookout-$n" "$proj" claude --mode "$mode" --yolo on)
+    case "$expect" in
+      notice)
+        assert_contains "$out" "delivery-lookout-$n ships direct-PR on proj, which the captain registered +lookout-review, but its brief has no Lookout review step" \
+          "$label: no notice for a direct-PR brief without the review step" ;;
+      quiet)
+        assert_not_contains "$out" "registered +lookout-review" "$label: printed a Lookout review notice it should not" ;;
+    esac
+  done <<'ROWS'
+flagged project, brief without the step|- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)|direct-PR|direct-PR|notice
+flagged project, brief with the step|- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)|direct-PR|direct-PR review=lookout|quiet
+flagged project, stacked chain|- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)|direct-PR|direct-PR stack=native|quiet
+flagged project shipped no-mistakes|- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)|no-mistakes|no-mistakes|quiet
+unflagged project|- proj [direct-PR +yolo] - fixture (added 2026-01-01)|direct-PR|direct-PR|quiet
+ROWS
+  pass "fm-spawn: a direct-PR brief without the Lookout review on a +lookout-review project is announced, never blocked"
+}
+
 # A scout's deliverable is a report, so it records no delivery posture at all;
 # teardown already treats an absent mode as the most protective one.
 test_scout_records_no_delivery_posture() {
@@ -275,6 +307,38 @@ test_promote_hint_carries_the_pr_decisions_section() {
   pass "fm-promote: a PR-based promotion points the worker at the PR Decisions section"
 }
 
+# A promoted scout has no ship brief either, so a --lookout-review promotion points
+# the worker at the command that prints the review step, which must work, and the
+# flag is refused outside direct-PR before the task record changes.
+test_promote_hint_carries_the_lookout_review_step() {
+  local home meta out status cmd printed
+  home="$TMP_ROOT/promote-lookout/home"
+  mkdir -p "$home/state"
+  meta="$home/state/promote-d3.meta"
+
+  printf 'window=fm-promote-d3\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
+  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode no-mistakes --yolo on --lookout-review 2>&1)
+  status=$?
+  [ "$status" -ne 0 ] || fail "a no-mistakes promotion with --lookout-review should exit non-zero"
+  assert_contains "$out" "--lookout-review requires --mode direct-PR" "promote did not explain the --lookout-review refusal"
+  assert_grep 'kind=scout' "$meta" "a refused --lookout-review promotion still changed the task record"
+
+  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode direct-PR --yolo on --lookout-review 2>&1) \
+    || fail "a direct-PR promotion with --lookout-review should succeed: $out"
+  cmd="$ROOT/bin/fm-brief.sh --lookout-review-step"
+  assert_contains "$out" "once the PR is open, run the Lookout review that $cmd prints, whose last step is your done line; report done>" \
+    "a --lookout-review promotion hint did not point the worker at the review step"
+  # shellcheck disable=SC2086 # The hint's command is run exactly as the worker would.
+  printed=$($cmd 2>&1) || fail "the command the promotion hint names should print: $printed"
+  assert_contains "$printed" "# Lookout review before handoff" "the promotion hint's command did not print the review step"
+
+  printf 'window=fm-promote-d3\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
+  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode direct-PR --yolo on 2>&1) \
+    || fail "a direct-PR promotion without --lookout-review should succeed: $out"
+  assert_not_contains "$out" "Lookout review" "a promotion without --lookout-review asked for the review step"
+  pass "fm-promote: a --lookout-review promotion points the worker at the review step, only in direct-PR"
+}
+
 # The registry parser survives for the mechanical consumers only. It accepts the
 # conditional policy, maps it to its most rigorous leg for them, and exposes the
 # raw annotation for the one caller that must tell a policy from a flat mode.
@@ -309,12 +373,52 @@ EOF
   pass "fm-project-mode: the conditional policy is accepted, mapped for mechanical callers, and readable raw"
 }
 
+# +lookout-review is a posture flag of its own: off unless the line carries it,
+# read through --lookout-review, recognized without a warning, and independent of
+# the mode and the other flags.
+test_project_mode_reads_the_lookout_review_flag() {
+  local home out err name expect
+  home="$TMP_ROOT/project-mode-lookout/home"
+  mkdir -p "$home/data"
+  cat > "$home/data/projects.md" <<'EOF'
+- reviewed [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)
+- guarded [direct-PR +captain-merge +lookout-review] - fixture (added 2026-01-01)
+- plain [direct-PR +yolo] - fixture (added 2026-01-01)
+- typo [direct-PR +lookoutreview] - fixture (added 2026-01-01)
+EOF
+  while IFS='|' read -r name expect; do
+    [ -n "$name" ] || continue
+    out=$(FM_HOME="$home" "$PROJECT_MODE" "$name" --lookout-review 2>/dev/null)
+    [ "$out" = "$expect" ] || fail "$name: --lookout-review printed '$out', expected '$expect'"
+  done <<'ROWS'
+reviewed|on
+guarded|on
+plain|off
+typo|off
+unregistered|off
+ROWS
+  out=$(FM_HOME="$home" "$PROJECT_MODE" reviewed 2>/dev/null)
+  [ "$out" = "direct-PR on" ] || fail "+lookout-review changed the mode answer (got '$out')"
+  out=$(FM_HOME="$home" "$PROJECT_MODE" guarded --merge-policy 2>/dev/null)
+  [ "$out" = captain ] || fail "+lookout-review hid the +captain-merge policy (got '$out')"
+  err=$(FM_HOME="$home" "$PROJECT_MODE" reviewed --lookout-review 2>&1 >/dev/null)
+  [ -z "$err" ] || fail "+lookout-review was reported as an unrecognized flag: $err"
+  err=$(FM_HOME="$home" "$PROJECT_MODE" typo --lookout-review 2>&1 >/dev/null)
+  assert_contains "$err" "unrecognized posture flag(s) \"+lookoutreview\"" "a typo'd +lookout-review went unreported"
+  out=$(FM_HOME="$home" "$PROJECT_MODE" reviewed --nope 2>&1)
+  assert_contains "$out" "usage: fm-project-mode.sh" "an unknown query was not refused"
+  pass "fm-project-mode: +lookout-review is an independent posture flag read through --lookout-review"
+}
+
 test_ship_spawn_requires_a_valid_delivery_contract
 test_scout_and_secondmate_refuse_delivery_flags
 test_spawn_refuses_a_brief_mode_mismatch
 test_spawn_notices_a_rigor_downgrade_against_the_registry
+test_spawn_notices_a_missing_lookout_review
 test_scout_records_no_delivery_posture
 test_promote_requires_and_records_the_delivery_contract
 test_promote_hint_carries_the_pr_decisions_section
+test_promote_hint_carries_the_lookout_review_step
 test_project_mode_maps_the_conditional_policy
+test_project_mode_reads_the_lookout_review_flag
 echo "# all fm-task-delivery tests passed"

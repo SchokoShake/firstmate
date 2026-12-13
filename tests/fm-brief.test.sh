@@ -290,11 +290,20 @@ stack on a no-mistakes ship brief|brief-refused-b5 some-proj --mode no-mistakes 
 stack on a local-only ship brief|brief-refused-b6 some-proj --mode local-only --stack|--stack requires --mode direct-PR
 stack on a scout brief|brief-refused-b7 some-proj --scout --stack|--stack applies only to ship briefs
 stack on a secondmate charter|brief-refused-b8 --secondmate --no-projects --stack|--stack applies only to ship briefs
+lookout review on a no-mistakes ship brief|brief-refused-b9 some-proj --mode no-mistakes --lookout-review|--lookout-review requires --mode direct-PR
+lookout review on a local-only ship brief|brief-refused-b10 some-proj --mode local-only --lookout-review|--lookout-review requires --mode direct-PR
+lookout review on a stack|brief-refused-b11 some-proj --mode direct-PR --stack --lookout-review|--lookout-review cannot be combined with --stack
+lookout review on a scout brief|brief-refused-b12 some-proj --scout --lookout-review|--lookout-review applies only to ship briefs
+lookout review on a secondmate charter|brief-refused-b13 --secondmate --no-projects --lookout-review|--lookout-review applies only to ship briefs
+lookout review step with a task|--lookout-review-step brief-refused-b14 some-proj|--lookout-review-step takes no other argument
+lookout review step with a mode|--lookout-review-step --mode direct-PR|--lookout-review-step takes no other argument
+pr decisions with lookout review|--pr-decisions --mode direct-PR --lookout-review|--pr-decisions takes only --mode and --stack
 ROWS
-  for id in brief-refused-b5 brief-refused-b6 brief-refused-b7 brief-refused-b8; do
-    assert_absent "$home/data/$id/brief.md" "$id: a refused --stack scaffold still wrote a brief"
+  for id in brief-refused-b5 brief-refused-b6 brief-refused-b7 brief-refused-b8 brief-refused-b9 brief-refused-b10 \
+    brief-refused-b11 brief-refused-b12 brief-refused-b13 brief-refused-b14; do
+    assert_absent "$home/data/$id/brief.md" "$id: a refused scaffold still wrote a brief"
   done
-  pass "fm-brief.sh: --yolo, scout/secondmate --mode, and --stack outside direct-PR ship briefs are refused"
+  pass "fm-brief.sh: --yolo, scout/secondmate --mode, and --stack or --lookout-review outside direct-PR ship briefs are refused"
 }
 
 # Every ship variant must have the worker look for a colleague's PR or branch on the
@@ -505,6 +514,87 @@ EOF
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --pr-decisions --mode direct-PR >/dev/null 2>&1 || fail "--pr-decisions should print"
   [ "$(find "$home/data" | wc -l)" = "$before_count" ] || fail "--pr-decisions wrote to the data dir"
   pass "fm-brief.sh: every PR-based ship variant carries the PR Decisions section once, and --pr-decisions prints it"
+}
+
+# A project the captain registered +lookout-review has its direct-PR worker run one
+# bounded Lookout review on its own PR before handover. The step must stay one run,
+# leave nothing running, add to the worker's own checks rather than replace them, and
+# never hold the PR back when Lookout is missing or fails. Every other brief keeps
+# its bytes, and --lookout-review-step prints the same section for a promoted scout.
+test_lookout_review_brief_adds_one_bounded_self_review() {
+  local home id brief plain section out printed before_count args
+  home="$TMP_ROOT/lookout-review-home"
+  mkdir -p "$home/data"
+  id="brief-lookout-l1"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode direct-PR --lookout-review 2>&1) \
+    || fail "a direct-PR --lookout-review brief should scaffold: $out"
+  assert_contains "$out" "(ship, mode=direct-PR, Lookout review; replace {TASK})" \
+    "the scaffold did not report the Lookout review variant"
+  brief="$home/data/$id/brief.md"
+  grep -qx "Delivery contract: mode=direct-PR review=lookout" "$brief" \
+    || fail "a Lookout review brief did not record its machine-readable contract line"
+  [ "$(grep -cx '# Lookout review before handoff' "$brief")" = 1 ] \
+    || fail "a Lookout review brief must carry the review section exactly once"
+  awk '/^# Decisions in your PR$/ {d=NR} /^# Lookout review before handoff$/ {l=NR} /^# Definition of done$/ {o=NR} END {exit !(d && d < l && l < o)}' "$brief" \
+    || fail "the review section must sit between the Decisions section and the definition of done"
+  section="$TMP_ROOT/lookout-review-section.md"
+  awk '/^# Lookout review before handoff$/ {f=1} /^# Definition of done$/ {f=0} f' "$brief" | sed '$d' > "$section"
+
+  assert_grep "Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them." "$section" \
+    "the review step could replace the worker's own tests and lint"
+  assert_grep "\`lookout inline-review --help\` must exit 0" "$section" "the step does not check the command exists first"
+  assert_grep "do not install or update anything: go to step 5 with \`not run ({why})\`" "$section" \
+    "a missing Lookout must be reported, not installed"
+  assert_grep "Run it exactly once, from this worktree, as a background command: \`lookout inline-review <owner>/<repo>#<n> --out <dir>\`" "$section" \
+    "the step does not run the inline review once from the worktree"
+  assert_grep "where \`<dir>\` is a new directory outside this worktree" "$section" \
+    "the run's output could land inside the worktree and be committed"
+  assert_grep "any other exit, or no \`result.json\`, means it failed: go to step 5 with \`failed ({why})\`" "$section" \
+    "a failed run is not reported"
+  assert_grep "Leave nothing running" "$section" "the step could leave a run behind"
+  assert_grep "fix each one whose \`call\` is \`accepted\`, unless you can show it is wrong" "$section" \
+    "the step does not have the worker fix the accepted findings"
+  assert_grep "answer each one you do not fix with one line saying why, all in one PR comment" "$section" \
+    "a finding the worker does not fix is not answered in the PR"
+  assert_grep "a fix that would change what this task asked for is never yours to make" "$section" \
+    "a review finding could expand the task"
+  assert_grep "leave its \`decisions\` and \`set_aside\` alone" "$section" \
+    "the worker could act on decisions that are the captain's to judge"
+  assert_grep "Rerun your own tests and lint, then commit and push the fixes." "$section" \
+    "fixes are not retested and pushed"
+  assert_grep "Never run the review a second time: one run per handoff" "$section" "the step is not bounded to one run"
+  assert_grep "\`Lookout review: {n} findings, {f} fixed, {a} answered\`" "$section" \
+    "the PR body does not get the run's result line"
+  assert_grep "\`Lookout review: not run ({why})\` or \`Lookout review: failed ({why})\`" "$section" \
+    "the PR body does not say when the review did not run"
+  assert_grep "Then append \`done: PR {url} lookout: {that line without its \"Lookout review: \" prefix}\`" "$section" \
+    "the done line does not carry the review result"
+  assert_grep "A review that did not run or failed never holds the PR back" "$section" \
+    "a missing or failed review could block the handoff"
+  assert_grep "then run the Lookout review above, and append the \`done: PR {url} lookout: ...\` line its last step gives you" "$brief" \
+    "the definition of done does not route through the review step"
+  assert_no_grep "then append \`done: PR {url}\` to the status file and stop." "$brief" \
+    "a Lookout review brief kept the plain done line that skips the review"
+  assert_grep "Verify isolation before anything else" "$brief" "a Lookout review brief lost the worktree-isolation assertion"
+  assert_no_grep "EOF" "$brief" "a Lookout review brief leaked a heredoc EOF marker"
+
+  printed=$("$ROOT/bin/fm-brief.sh" --lookout-review-step 2>&1) || fail "--lookout-review-step should print: $printed"
+  [ "$printed" = "$(cat "$section")" ] || fail "--lookout-review-step does not print the section the brief carries"
+
+  for args in "--mode direct-PR" "--mode direct-PR --stack" "--mode no-mistakes" "--mode local-only" "--scout"; do
+    plain="$home/data/brief-lookout-plain/brief.md"
+    # shellcheck disable=SC2086 # Deliberate word splitting of the fixture arguments.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-lookout-plain some-proj $args >/dev/null 2>&1 \
+      || fail "a brief without --lookout-review should scaffold ($args)"
+    assert_no_grep "lookout inline-review" "$plain" "a brief without --lookout-review carries the review step ($args)"
+    assert_no_grep "review=lookout" "$plain" "a brief without --lookout-review records the review contract ($args)"
+    rm -rf "$home/data/brief-lookout-plain"
+  done
+
+  before_count=$(find "$home/data" | wc -l)
+  "$ROOT/bin/fm-brief.sh" --lookout-review-step >/dev/null 2>&1 || fail "--lookout-review-step should print"
+  [ "$(find "$home/data" | wc -l)" = "$before_count" ] || fail "--lookout-review-step wrote to the data dir"
+  pass "fm-brief.sh: --lookout-review adds one bounded, non-blocking Lookout self-review to a direct-PR brief"
 }
 
 test_faster_paths_use_configured_authority_without_stacked_review() {
@@ -941,6 +1031,7 @@ test_pr_based_ships_attach_worker_screenshots
 test_stack_brief_requires_a_proven_native_stack
 test_ship_briefs_check_colleagues_work
 test_pr_based_ships_carry_the_decisions_section
+test_lookout_review_brief_adds_one_bounded_self_review
 # The two standing commit-hygiene rules must survive in BOTH crewmate scaffolds and
 # stay OUT of the secondmate charter, and the Rules block must stay correctly
 # numbered around them - a stale cross-reference points a crew at the wrong rule.

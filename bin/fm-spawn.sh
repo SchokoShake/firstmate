@@ -13,7 +13,9 @@
 #   instructions and the recorded task delivery cannot drift apart; a brief
 #   scaffolded before that line existed warns once and launches on the flag. When
 #   the explicit mode carries less rigor than the project's standing posture, a
-#   loud one-line deviation notice is printed and the spawn continues.
+#   loud one-line deviation notice is printed and the spawn continues; so is a
+#   single-PR direct-PR brief without the Lookout review step on a project
+#   registered +lookout-review (bin/fm-brief.sh --lookout-review).
 #   no-mistakes-prod-only is a registry policy rather than a task mode and is
 #   refused as a flag value.
 #        fm-spawn.sh <task-id> --relaunch [--harness <name>] [--model <name>] [--effort <level>] [--account <name>]
@@ -2090,6 +2092,15 @@ if [ "$KIND" = ship ]; then
   if [ -n "$STANDING_MODE" ] && [ "$STANDING_MODE" != no-mistakes-prod-only ] \
      && [ "$(delivery_rigor_rank "$MODE")" -lt "$(delivery_rigor_rank "$STANDING_MODE")" ]; then
     echo "notice: $ID ships mode=$MODE while the standing posture for $PROJ_NAME is $STANDING_MODE - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state" >&2
+  fi
+  # The captain's +lookout-review opt-in reaches the worker only through the brief
+  # (bin/fm-brief.sh --lookout-review), so a single-PR direct-PR brief without the
+  # step on such a project is announced the same way: allowed, never silent. A stack
+  # cannot carry the step, so it is not announced.
+  if [ "$MODE" = direct-PR ] \
+     && ! grep -Eq '^Delivery contract: mode=direct-PR .*(review=lookout|stack=native)' "$BRIEF" \
+     && [ "$("$FM_ROOT/bin/fm-project-mode.sh" "$PROJ_NAME" --lookout-review 2>/dev/null)" = on ]; then
+    echo "notice: $ID ships direct-PR on $PROJ_NAME, which the captain registered +lookout-review, but its brief has no Lookout review step; re-scaffold with bin/fm-brief.sh --lookout-review, or proceed only on a current explicit captain instruction or an intake judgment you can state" >&2
   fi
 fi
 
