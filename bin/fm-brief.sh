@@ -319,14 +319,14 @@ Run it once the PR is open and your own tests and lint pass; it adds to them and
    A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
    Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
    Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
-3. Settle every entry in its `findings` as fixed or answered:
+3. Settle every entry in its `findings` as fixed or answered, except a `praise` one, which needs neither:
    - fix each one whose `call` is `accepted`, unless you can show it is wrong;
    - weigh each `open` or `undecided` one, and fix it if it is real;
    - answer each one you do not fix with one line saying why, all in one PR comment (`gh pr comment <PR url> --body-file <file>`, plain gh); a fix that would change what this task asked for is never yours to make, so answer that one too;
    - leave its `decisions` and `set_aside` alone: the decisions are listed for the captain's review, and nothing in the run judges them.
 4. Rerun your own tests and lint, then commit and push the fixes.
    Never run the review a second time: one run per handoff, however many fixes it led to.
-5. Add one line to the PR body: `Lookout review: {n} findings, {f} fixed, {a} answered`, with `, incomplete: {its gaps}` after it for exit 3, or `Lookout review: not run ({why})` or `Lookout review: failed ({why})`.
+5. Add one line to the PR body: `Lookout review: {n} findings, {f} fixed, {a} answered`, where `{n}` counts the ones you settled, with `, incomplete: {its gaps}` after it for exit 3, or `Lookout review: not run ({why})` or `Lookout review: failed ({why})`.
    Edit the body with plain gh, because gh-axi escapes it: `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, add the line, then `gh pr edit <PR url> --body-file <file>`.
    Then append `done: PR {url} lookout: {that line without its "Lookout review: " prefix}` to the status file and stop.
    A review that did not run or failed never holds the PR back: report done the same way.
