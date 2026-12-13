@@ -78,11 +78,13 @@ SH
   cat > "$fakebin/gh" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FM_TEST_GH_LOG"
-# The REST reads bin/fm-stack-check.sh (pulls) and bin/fm-pr-poll.sh (issues)
-# make: serve a JSON fixture through the caller's own --jq program with the
-# real jq, and fail the read when no fixture exists. Like gh, the read goes to
-# --hostname when given and otherwise to GH_HOST or github.com, and only
-# github.com holds fixtures.
+# The REST reads bin/fm-stack-check.sh (pulls) and bin/fm-pr-poll.sh (issues
+# and a PR's reviews) make: serve a JSON fixture through the caller's own --jq
+# program with the real jq, and fail the read when no fixture exists. Like gh,
+# the read goes to --hostname when given and otherwise to GH_HOST or github.com,
+# and only github.com holds fixtures. A fixture is one whole page, so
+# --paginate changes nothing here, and a query string never names the fixture.
+# A PR's reviews are served from the fixture named after its number.
 if [ "${1:-}" = api ]; then
   path= program= host=${GH_HOST:-github.com}
   while [ "$#" -gt 0 ]; do
@@ -90,15 +92,22 @@ if [ "${1:-}" = api ]; then
       -H) shift 2 ;;
       --hostname) host=$2; shift 2 ;;
       --jq) program=$2; shift 2 ;;
+      --paginate) shift ;;
       *) path=$1; shift ;;
     esac
   done
   case "$path" in
+    */pulls/*/reviews*) fixtures=${FM_TEST_REVIEWS:-} ;;
     */issues/*) fixtures=${FM_TEST_ISSUES:-} ;;
     *) fixtures=${FM_TEST_PULLS:-} ;;
   esac
-  [ "$host" = github.com ] && [ -f "$fixtures/${path##*/}.json" ] || exit 1
-  exec "$FM_TEST_JQ" -r "$program" "$fixtures/${path##*/}.json"
+  name=${path%%\?*}
+  case "$name" in
+    */pulls/*/reviews) name=${name#*/pulls/}; name=${name%%/*} ;;
+    *) name=${name##*/} ;;
+  esac
+  [ "$host" = github.com ] && [ -f "$fixtures/$name.json" ] || exit 1
+  exec "$FM_TEST_JQ" -r "$program" "$fixtures/$name.json"
 fi
 case " $* " in
   *" headRefOid "*) printf '%s\n' "${FM_TEST_GH_HEAD:-0123456789abcdef0123456789abcdef01234567}" ;;
@@ -770,8 +779,17 @@ test_stack_recording_requires_github_proof() {
   [ "$(grep -c '^pr=' "$dir/home/state/task-a.meta")" -eq 1 ] || fail "a stack recorded more than one pr"
   grep -qxF 'pr_base=fm/task-a' "$dir/home/state/task-a.meta" \
     || fail "a stack's top PR base was not recorded"
+  grep -qxF 'pr_stack=https://github.com/o/r/pull/21 https://github.com/o/r/pull/22' "$dir/home/state/task-a.meta" \
+    || fail "a stack's layers were not recorded bottom to top"
   fm_pr_poll_artifacts_valid "$dir/home/state" task-a "$POLL" \
     || fail "a proven stack did not arm the merge poll"
+  fm_pr_poll_snapshot_capture "$dir/home/state" task-a "$POLL" \
+    && [ "$FM_PR_POLL_SNAPSHOT_LAYERS" = 21 ] \
+    || fail "the armed poll does not carry the stack's lower layer: ${FM_PR_POLL_SNAPSHOT_LAYERS:-none}"
+  # Recording another PR alone ends the stack record.
+  run_check_entry "$dir" task-a https://github.com/o/r/pull/23 >/dev/null 2>&1 \
+    || fail "a lone PR could not replace a stack record on a task with no stack brief"
+  assert_no_grep '^pr_stack=' "$dir/home/state/task-a.meta" "a lone PR kept the earlier stack's layers"
 
   # Chained bases GitHub does not report as a stack are never recorded.
   dir=$(make_case stack-chained-only)
@@ -835,6 +853,8 @@ test_stack_recording_requires_github_proof() {
     || fail "re-arming a stack task's recorded top PR was refused: $(cat "$dir/stderr")"
   fm_pr_poll_artifacts_valid "$dir/home/state" task-a "$POLL" \
     || fail "re-arming a stack task's recorded top PR left no valid poll"
+  [ "$(grep -c '^pr_stack=https://github.com/o/r/pull/21 https://github.com/o/r/pull/22$' "$dir/home/state/task-a.meta")" -eq 1 ] \
+    || fail "re-arming a stack task's top PR lost or duplicated its layers"
   set +e
   run_check_entry "$dir" task-a https://github.com/o/r/pull/21 >/dev/null 2> "$dir/stderr"
   rc=$?
@@ -1008,6 +1028,332 @@ test_closed_unmerged_poll_line() {
   out=$(run_closed_poll "$dir")
   [ -z "$out" ] || fail "closed-unmerged poll emitted after its closer read failed"
   pass "a PR closed without merging emits one closed-unmerged line with GitHub's closer and close time"
+}
+
+# A fastlane review body as Lookout publishes it: the outcome line, then the
+# marker on its own line. JSON-escaped, for a review fixture.
+FASTLANE_BODY='**Fastlane review: 1 decision disagreed** (of 2).\n<!-- lookout-fastlane: decisions=2 agreed=1 disagreed=1 -->\n\n**Decisions** (2, all stated in the pull request)'
+
+# review_json <id> <login JSON> <body JSON-escaped> [<state>] [<submitted_at JSON>]
+# One entry of GitHub's REST "List reviews for a pull request" response.
+review_json() {
+  printf '{"id":%s,"user":%s,"body":"%s","state":"%s","submitted_at":%s}' \
+    "$1" "$2" "$3" "${4:-COMMENTED}" "${5:-\"2026-12-09T16:34:49Z\"}"
+}
+
+# write_reviews_for <case-dir> <pr-number> <entry>... - a PR's reviews, oldest
+# first.
+write_reviews_for() {
+  local dir=$1 number=$2 sep='' entry
+  shift 2
+  mkdir -p "$dir/reviews"
+  {
+    printf '['
+    for entry in "$@"; do
+      printf '%s%s' "$sep" "$entry"
+      sep=,
+    done
+    printf ']\n'
+  } > "$dir/reviews/$number.json"
+}
+
+# write_reviews <case-dir> <entry>... - the reviews of PR 1, the poll fixture's.
+write_reviews() {
+  local dir=$1
+  shift
+  write_reviews_for "$dir" 1 "$@"
+}
+
+run_review_poll() {
+  FM_TEST_GH_STATE=${FM_TEST_GH_STATE:-OPEN} FM_TEST_REVIEWS="$1/reviews" FM_TEST_ISSUES="$1/issues" \
+    FM_TEST_JQ="$REAL_JQ" run_poll "$1"
+}
+
+test_fastlane_review_poll_line() {
+  local dir out first second reply
+  if [ -z "$REAL_JQ" ]; then
+    echo "skip: jq not found (the gh stub serves review fixtures through it)"
+    return 0
+  fi
+  dir=$(make_case poll-fastlane-review)
+  make_poll_fixture "$dir"
+  first=$(review_json 101 '{"login":"captain"}' "$FASTLANE_BODY")
+  second=$(review_json 205 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-10T09:04:21Z"')
+  reply=$(review_json 300 '{"login":"worker"}' '' COMMENTED '"2026-12-10T10:00:00Z"')
+
+  # Reviews that are not a published fastlane review stay silent, including a
+  # quote of the marker that does not start its line.
+  write_reviews "$dir"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "fastlane poll emitted for a PR with no reviews: $out"
+  write_reviews "$dir" "$(review_json 90 '{"login":"someone"}' 'LGTM')" "$reply" \
+    "$(review_json 91 '{"login":"someone"}' '> <!-- lookout-fastlane: decisions=1 -->')"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "fastlane poll emitted for reviews that are not a fastlane review: $out"
+
+  # A published fastlane review emits one line naming it, read from the PR's
+  # own host even when gh's default host is another one.
+  write_reviews "$dir" "$first"
+  : > "$dir/gh.log"
+  out=$(GH_HOST=ghe.example run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-101 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "fastlane poll did not emit exactly one line naming the review: $out"
+  grep -q '^api --hostname github.com --paginate repos/o/r/pulls/1/reviews' "$dir/gh.log" \
+    || fail "fastlane poll did not read the validated PR's reviews from its host: $(cat "$dir/gh.log")"
+
+  # The newest fastlane review wins, replies after it change nothing, and a
+  # pending draft review never counts.
+  write_reviews "$dir" "$first" "$second" "$reply"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-205 by captain at 2026-12-10T09:04:21Z" ] \
+    || fail "fastlane poll did not name the newest fastlane review: $out"
+  write_reviews "$dir" "$first" "$(review_json 206 '{"login":"captain"}' "$FASTLANE_BODY" PENDING null)"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-101 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "fastlane poll counted a pending review: $out"
+
+  # A dismissed fastlane review was withdrawn and never counts, and the newest
+  # is the latest submission even when GitHub lists it first.
+  write_reviews "$dir" "$first" "$(review_json 207 '{"login":"captain"}' "$FASTLANE_BODY" DISMISSED '"2026-12-11T08:00:00Z"')"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-101 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "fastlane poll counted a dismissed review: $out"
+  write_reviews "$dir" "$(review_json 207 '{"login":"captain"}' "$FASTLANE_BODY" DISMISSED '"2026-12-11T08:00:00Z"')"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "fastlane poll emitted for a PR whose only fastlane review was dismissed: $out"
+  write_reviews "$dir" "$second" "$first"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-205 by captain at 2026-12-10T09:04:21Z" ] \
+    || fail "fastlane poll did not pick the latest submission: $out"
+
+  # Forge bytes never reach the wake line, and an unusable review id is silent.
+  write_reviews "$dir" "$(review_json 102 '{"login":"evil\tlogin"}' "$FASTLANE_BODY" COMMENTED '"2026-12-09T16:34:49Z\ninjected"')"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-102 by unknown at unknown" ] \
+    || fail "fastlane poll passed forge bytes into its wake line: $out"
+  write_reviews "$dir" "$(review_json '"12a"' '{"login":"captain"}' "$FASTLANE_BODY")"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "fastlane poll emitted for an unusable review id: $out"
+  rm -f "$dir/reviews/1.json"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "fastlane poll emitted after its reviews read failed"
+
+  # A merged or closed PR reports only its terminal line.
+  write_reviews "$dir" "$first"
+  out=$(FM_TEST_GH_STATE=MERGED run_review_poll "$dir")
+  [ "$out" = merged ] || fail "a merged PR with a fastlane review did not report exactly merged: $out"
+  write_issue "$dir" 1 '{"login":"octocat","type":"User"}' '"2026-10-08T09:15:00Z"'
+  out=$(FM_TEST_GH_STATE=CLOSED run_review_poll "$dir")
+  [ "$out" = "closed-unmerged https://github.com/o/r/pull/1 by octocat at 2026-10-08T09:15:00Z" ] \
+    || fail "a closed PR with a fastlane review did not report exactly its close: $out"
+  pass "an open PR with a published fastlane review emits one line naming the newest one"
+}
+
+run_validated_poll() {
+  local dir=$1
+  shift
+  FM_TEST_GH_STATE=${FM_TEST_GH_STATE:-OPEN} FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    FM_TEST_GH_LOG="$dir/gh.log" FM_TEST_GLAB_LOG="$dir/glab.log" PATH="$dir/fakebin:$BASE_PATH" \
+    bash "$POLL" --validated github https://github.com/o/r/pull/22 github.com o/r 22 "$@"
+}
+
+# A recorded stack's lower layers are passed after the top PR, and each layer
+# with a fastlane review reports its own line, bottom to top.
+test_fastlane_review_poll_reads_stack_layers() {
+  local dir out
+  if [ -z "$REAL_JQ" ]; then
+    echo "skip: jq not found (the gh stub serves review fixtures through it)"
+    return 0
+  fi
+  dir=$(make_case poll-fastlane-stack)
+  write_reviews_for "$dir" 20 "$(review_json 301 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-08T08:00:00Z"')"
+  write_reviews_for "$dir" 21
+  write_reviews_for "$dir" 22 "$(review_json 401 '{"login":"captain"}' "$FASTLANE_BODY")"
+  out=$(run_validated_poll "$dir" 20 21)
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/20#pullrequestreview-301 by captain at 2026-12-08T08:00:00Z
+fastlane-review https://github.com/o/r/pull/22#pullrequestreview-401 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "a stack's fastlane reviews were not reported per layer, bottom to top: $out"
+  for n in 20 21 22; do
+    grep -q "^api --hostname github.com --paginate repos/o/r/pulls/$n/reviews" "$dir/gh.log" \
+      || fail "the poll did not read layer $n's reviews"
+  done
+
+  # A layer whose reviews cannot be read costs only its own line.
+  rm -f "$dir/reviews/20.json"
+  out=$(run_validated_poll "$dir" 20 21)
+  [ "$out" = "fastlane-review https://github.com/o/r/pull/22#pullrequestreview-401 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "an unreadable layer cost the other layers' lines: $out"
+
+  # A malformed layer argument makes the whole run silent, and a merged top
+  # reports only its terminal line.
+  out=$(run_validated_poll "$dir" 20x)
+  [ -z "$out" ] || fail "a malformed layer number was followed: $out"
+  out=$(run_validated_poll "$dir" 020)
+  [ -z "$out" ] || fail "a zero-led layer number was followed: $out"
+  out=$(FM_TEST_GH_STATE=MERGED run_validated_poll "$dir" 21)
+  [ "$out" = merged ] || fail "a merged stack top did not report exactly merged: $out"
+  pass "a stack's lower layers each report their own newest fastlane review"
+}
+
+# A published fastlane review wakes firstmate once per review and leaves the
+# poll armed; a PR without one never wakes.
+test_fastlane_review_wakes_once() {
+  local dir state rc url out
+  if [ -z "$REAL_JQ" ]; then
+    echo "skip: jq not found (the gh stub serves review fixtures through it)"
+    return 0
+  fi
+  url=https://github.com/o/r/pull/1
+
+  dir=$(make_case fastlane-review-none)
+  state="$dir/home/state"
+  write_poll_meta "$state" task-a "$url"
+  seed_canonical_poll "$dir" task-a "$url"
+  add_stop_custom_check "$dir"
+  write_reviews "$dir" "$(review_json 90 '{"login":"someone"}' 'LGTM')"
+  set +e
+  FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch.out" 2> "$dir/watch.err"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "watcher without a fastlane review failed: $(cat "$dir/watch.err")"
+  case "$(cat "$dir/watch.out")" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "a PR without a fastlane review woke firstmate: $(cat "$dir/watch.out")" ;; esac
+  [ ! -e "$state/task-a.pr-review-surfaced" ] || fail "a PR without a fastlane review recorded one as surfaced"
+
+  dir=$(make_case fastlane-review-once)
+  state="$dir/home/state"
+  write_poll_meta "$state" task-a "$url"
+  seed_canonical_poll "$dir" task-a "$url"
+  add_stop_custom_check "$dir"
+  write_reviews "$dir" "$(review_json 101 '{"login":"captain"}' "$FASTLANE_BODY")"
+  set +e
+  FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch-1.out" 2> "$dir/watch-1.err"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "fastlane review watcher failed: $(cat "$dir/watch-1.err")"
+  out=$(cat "$dir/watch-1.out")
+  [ "$out" = "check: $state/task-a.check.sh: fastlane-review $url#pullrequestreview-101 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "a published fastlane review did not wake firstmate naming the PR's review: $out"
+  [ "$(grep -c 'task-a.check.sh: fastlane-review' "$state/.wake-queue")" -eq 1 ] \
+    || fail "a published fastlane review did not queue exactly one wake"
+  ack_watcher_cycle "$state" || fail "fastlane review wake acknowledgement failed"
+  fm_pr_poll_artifacts_valid "$state" task-a "$POLL" || fail "a fastlane review retired the PR poll"
+  [ "$(file_mode "$state/task-a.pr-review-surfaced")" = 600 ] || fail "the surfaced-review record was not private"
+
+  # The same review, already handled, stays silent on every later beat.
+  set +e
+  FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch-2.out" 2> "$dir/watch-2.err"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "second fastlane watcher cycle failed: $(cat "$dir/watch-2.err")"
+  case "$(cat "$dir/watch-2.out")" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "a handled fastlane review woke firstmate again: $(cat "$dir/watch-2.out")" ;; esac
+  ! grep -F 'task-a.check.sh: ' "$state/.wake-queue" >/dev/null 2>&1 \
+    || fail "a handled fastlane review was queued again"
+  ack_watcher_cycle "$state" || fail "second cycle acknowledgement failed"
+
+  # A newer fastlane review on the same PR is a new review and wakes once.
+  write_reviews "$dir" "$(review_json 101 '{"login":"captain"}' "$FASTLANE_BODY")" \
+    "$(review_json 205 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-10T09:04:21Z"')"
+  set +e
+  FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch-3.out" 2> "$dir/watch-3.err"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "third fastlane watcher cycle failed: $(cat "$dir/watch-3.err")"
+  [ "$(cat "$dir/watch-3.out")" = "check: $state/task-a.check.sh: fastlane-review $url#pullrequestreview-205 by captain at 2026-12-10T09:04:21Z" ] \
+    || fail "a newer fastlane review did not wake firstmate: $(cat "$dir/watch-3.out")"
+  pass "a published fastlane review wakes firstmate once, a newer one wakes it again, and none stays silent"
+}
+
+# run_stack_watcher <case-dir> <cycle> - one bounded watcher cycle; prints its
+# output and fails the test on a watcher error.
+run_stack_watcher() {
+  local dir=$1 cycle=$2 rc
+  set +e
+  FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch-$cycle.out" 2> "$dir/watch-$cycle.err"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "stack watcher cycle $cycle failed: $(cat "$dir/watch-$cycle.err")"
+  cat "$dir/watch-$cycle.out"
+}
+
+# A task recorded as a stack wakes firstmate once for each fastlane review on
+# any layer, a layer at a time.
+test_fastlane_review_wakes_once_per_stack_layer() {
+  local dir state out lower=https://github.com/o/r/pull/21 top=https://github.com/o/r/pull/22
+  if [ -z "$REAL_JQ" ]; then
+    echo "skip: jq not found (the gh stub serves review fixtures through it)"
+    return 0
+  fi
+  dir=$(make_case fastlane-review-stack)
+  state="$dir/home/state"
+  fm_write_meta "$state/task-a.meta" "window=fm-task-a" "pr=$top" "pr_stack=$lower $top"
+  seed_canonical_poll "$dir" task-a "$top"
+  add_stop_custom_check "$dir"
+
+  # A review on the lower layer wakes firstmate naming that layer's PR.
+  write_reviews_for "$dir" 21 "$(review_json 301 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-08T08:00:00Z"')"
+  write_reviews_for "$dir" 22
+  out=$(run_stack_watcher "$dir" 1)
+  [ "$out" = "check: $state/task-a.check.sh: fastlane-review $lower#pullrequestreview-301 by captain at 2026-12-08T08:00:00Z" ] \
+    || fail "a fastlane review on a stack's lower layer did not wake firstmate naming it: $out"
+  ack_watcher_cycle "$state" || fail "lower-layer wake acknowledgement failed"
+
+  # A review then published on the top wakes once more, for the top only.
+  write_reviews_for "$dir" 22 "$(review_json 401 '{"login":"captain"}' "$FASTLANE_BODY")"
+  out=$(run_stack_watcher "$dir" 2)
+  [ "$out" = "check: $state/task-a.check.sh: fastlane-review $top#pullrequestreview-401 by captain at 2026-12-09T16:34:49Z" ] \
+    || fail "a fastlane review on the stack's top did not wake firstmate after the lower one: $out"
+  ack_watcher_cycle "$state" || fail "top wake acknowledgement failed"
+  [ "$(grep -c '^fastlane-review ' "$state/task-a.pr-review-surfaced")" -eq 2 ] \
+    || fail "the surfaced record did not keep one review per layer: $(cat "$state/task-a.pr-review-surfaced")"
+
+  # Both handled: silent.
+  out=$(run_stack_watcher "$dir" 3)
+  case "$out" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "handled stack reviews woke firstmate again: $out" ;; esac
+  ack_watcher_cycle "$state" || fail "silent cycle acknowledgement failed"
+
+  # A newer review on the lower layer replaces that layer's record and wakes once.
+  write_reviews_for "$dir" 21 "$(review_json 301 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-08T08:00:00Z"')" \
+    "$(review_json 302 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-10T08:00:00Z"')"
+  out=$(run_stack_watcher "$dir" 4)
+  [ "$out" = "check: $state/task-a.check.sh: fastlane-review $lower#pullrequestreview-302 by captain at 2026-12-10T08:00:00Z" ] \
+    || fail "a newer review on a lower layer did not wake firstmate: $out"
+  ack_watcher_cycle "$state" || fail "newer lower-layer wake acknowledgement failed"
+  assert_no_grep "pullrequestreview-301 " "$state/task-a.pr-review-surfaced" "the older lower-layer review stayed recorded"
+  assert_grep "$lower#pullrequestreview-302 " "$state/task-a.pr-review-surfaced" "the newer lower-layer review was not recorded"
+  assert_grep "$top#pullrequestreview-401 " "$state/task-a.pr-review-surfaced" "replacing one layer's record lost another's"
+  out=$(run_stack_watcher "$dir" 5)
+  case "$out" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "a handled newer lower-layer review woke again: $out" ;; esac
+  pass "a stack's fastlane reviews wake firstmate once each, on any layer"
+}
+
+# The pr_stack= line is part of the PR lines a poll is bound to: a valid one
+# names the lower layers, and an invalid one unbinds the poll like any other
+# malformed PR line.
+test_stack_metadata_binding() {
+  local dir meta bad lower=https://github.com/o/r/pull/21 top=https://github.com/o/r/pull/22
+  dir=$(make_case stack-metadata)
+  meta="$dir/home/state/task-a.meta"
+  fm_write_meta "$meta" "window=fm-task-a" "pr=$top" "pr_head=0123456789abcdef0123456789abcdef01234567" "pr_stack=https://github.com/o/r/pull/20 $lower $top"
+  fm_pr_metadata_identity_parse "$meta" || fail "a valid pr_stack line was refused"
+  [ "$FM_PR_META_LAYERS" = "20 21" ] || fail "a valid pr_stack line did not name its lower layers: $FM_PR_META_LAYERS"
+  [ "$FM_PR_META_URL" = "$top" ] || fail "a pr_stack line changed the recorded PR"
+  fm_write_meta "$meta" "window=fm-task-a" "pr=$top"
+  fm_pr_metadata_identity_parse "$meta" || fail "a lone PR was refused"
+  [ -z "$FM_PR_META_LAYERS" ] || fail "a lone PR named stack layers: $FM_PR_META_LAYERS"
+  for bad in "pr_stack=$top" "pr_stack=$top $lower" "pr_stack=https://github.com/x/r/pull/21 $top" \
+    "pr_stack=$lower  $top" "pr_stack=$lower $top " "pr_stack=https://gitlab.com/g/p/-/merge_requests/21 $top" \
+    "pr_stack=$lower $top"$'\t' "pr_stack=*"; do
+    fm_write_meta "$meta" "window=fm-task-a" "pr=$top" "$bad"
+    ! fm_pr_metadata_identity_parse "$meta" || fail "an invalid stack line was accepted: $bad"
+  done
+  fm_write_meta "$meta" "window=fm-task-a" "pr=$top" "pr_stack=$lower $top" "pr_stack=$lower $top"
+  ! fm_pr_metadata_identity_parse "$meta" || fail "a second pr_stack line was accepted"
+  pass "a pr_stack line names the stack's lower layers, and a malformed one unbinds the poll"
 }
 
 test_atomic_interruption_leaves_no_partial_artifact() {
@@ -2866,6 +3212,8 @@ test_teardown_removes_poll_artifacts() {
   printf 'data\n' > "$dir/home/state/task-a.pr-poll"
   printf 'registration\n' > "$dir/home/state/task-a.pr-poll-registration"
   printf 'trust\n' > "$dir/home/state/task-a.check-trust"
+  printf 'fastlane-review https://github.com/o/r/pull/1#pullrequestreview-101 by captain at unknown\n' \
+    > "$dir/home/state/task-a.pr-review-surfaced"
   mkdir -p "$dir/home/state/.pr-check-quarantine"
   chmod 0700 "$dir/home/state/.pr-check-quarantine"
   printf 'legacy\n' > "$dir/home/state/.pr-check-quarantine/task-a.check.abc123"
@@ -2884,6 +3232,7 @@ SH
   [ ! -e "$dir/home/state/task-a.pr-poll" ] || fail "teardown left the sidecar"
   [ ! -e "$dir/home/state/task-a.pr-poll-registration" ] || fail "teardown left the PR poll registration"
   [ ! -e "$dir/home/state/task-a.check-trust" ] || fail "teardown left the custom check registration"
+  [ ! -e "$dir/home/state/task-a.pr-review-surfaced" ] || fail "teardown left the surfaced fastlane review record"
   ! find "$dir/home/state/.pr-check-quarantine" -name 'task-a.*' -print 2>/dev/null | grep . >/dev/null \
     || fail "teardown left task quarantine artifacts"
 
@@ -3620,6 +3969,11 @@ test_stack_recording_requires_github_proof
 test_rejected_metacharacter_bytes_are_inert
 test_static_poll_contract
 test_closed_unmerged_poll_line
+test_fastlane_review_poll_line
+test_fastlane_review_poll_reads_stack_layers
+test_fastlane_review_wakes_once
+test_fastlane_review_wakes_once_per_stack_layer
+test_stack_metadata_binding
 test_atomic_interruption_leaves_no_partial_artifact
 test_concurrent_watcher_sees_only_complete_publication
 test_postrename_poll_validation_revokes_and_retries

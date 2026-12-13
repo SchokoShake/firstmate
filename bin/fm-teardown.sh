@@ -2496,7 +2496,8 @@ task_plain_record_files() {  # <state> <id> <target>
     "$state/$id.muse-session" "$state/$id.muse-session-current" \
     "$state/$id.cursor-session" "$state/$id.control-relaunch" \
     "$state/$id.control-relaunch.meta-prior" "$state/$id.control-relaunch.brief-prior" \
-    "$state/$id.control-relaunch.note" "$state/$id.harness-session" "$state/$id.meta"
+    "$state/$id.control-relaunch.note" "$state/$id.harness-session" \
+    "$state/$id.pr-review-surfaced" "$state/$id.meta"
   fm_herdr_waiting_record_files "$state" "$id"
   # Supervision markers keyed to this task, in the formats owned by
   # fm_wake_signal_seen_path, bin/fm-push-transition-lib.sh, bin/fm-watch.sh, and

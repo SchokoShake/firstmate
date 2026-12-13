@@ -955,8 +955,11 @@ EOF
           host=$FM_PR_POLL_SNAPSHOT_HOST
           path=$FM_PR_POLL_SNAPSHOT_PATH
           number=$FM_PR_POLL_SNAPSHOT_NUMBER
+          # A recorded stack's lower layers follow the top PR's number.
+          layer_args=()
+          [ -z "$FM_PR_POLL_SNAPSHOT_LAYERS" ] || read -r -a layer_args <<< "$FM_PR_POLL_SNAPSHOT_LAYERS"
           run_check_capture "$SCRIPT_DIR/fm-pr-poll.sh" --validated \
-            "$provider" "$url" "$host" "$path" "$number" || exit 1
+            "$provider" "$url" "$host" "$path" "$number" ${layer_args[@]+"${layer_args[@]}"} || exit 1
           out=$FM_CHECK_RESULT
         elif fm_custom_check_snapshot_prepare "$STATE" "$id"; then
           custom_snapshot=$FM_CUSTOM_CHECK_SNAPSHOT
@@ -969,9 +972,20 @@ EOF
           continue
         fi
       fi
+      # A published fastlane review leaves the poll armed and repeats on every
+      # beat, so each review wakes firstmate once (bin/fm-pr-lib.sh
+      # fm_pr_review_pick).
+      review_line=
+      if [ "$is_pr_poll" -eq 1 ] && fm_pr_review_pick "$STATE" "$id" "$url" "$out"; then
+        out=$FM_PR_REVIEW_LINE
+        review_line=$out
+      fi
       if [ -n "$out" ]; then
         reason="check: $c: $out"
         fm_wake_append check "$c" "$reason" || exit 1
+        if [ -n "$review_line" ] && ! fm_pr_review_record_surfaced "$STATE" "$id" "$review_line"; then
+          triage_log "fastlane review for $id could not be recorded as surfaced; it may wake again"
+        fi
         terminal=
         if [ "$is_pr_poll" -eq 1 ]; then
           case "$out" in merged|"closed-unmerged $url by "*) terminal=${out%% *} ;; esac
