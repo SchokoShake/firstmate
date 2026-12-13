@@ -31,7 +31,7 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-captain-hold.sh`     | Hold one existing backlog item for the captain, with the default lapse deadline  |
 | `fm-captain-hold-lib.sh` | Shared owner of a captain hold's lapse deadline, its overrides, and what lapsing demotes rather than answers |
 | `fm-ready.sh`            | Print firstmate's dispatchable-now set, withholding the lapsed captain holds `tasks-axi ready` still offers |
-| `fm-brief.sh`            | Scaffold ship (explicit `--mode`, `--stack` for a native GitHub stack), scout, secondmate-charter, and Herdr-lab briefs; `--pr-decisions` prints a ship brief's PR Decisions section |
+| `fm-brief.sh`            | Scaffold ship (explicit `--mode`, `--stack` for a native GitHub stack, `--lookout-review` for a direct-PR worker's own Lookout review), scout, secondmate-charter, and Herdr-lab briefs; `--pr-decisions` prints a ship brief's PR Decisions section and `--lookout-review-step` its Lookout review section |
 | `fm-herdr-lab.sh`        | Provision and guardedly operate an isolated, never-default Herdr lab session         |
 | `fm-install-herdr.sh`    | Install CI's exact-version Herdr pin with official asset URL, SHA-256, and protocol checks |
 | `fm-install-treehouse.sh`| Install CI's exact-version Treehouse pin for real-Herdr E2E that needs spawn worktrees |
@@ -67,7 +67,7 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `backends/orca.sh`       | Experimental Orca backend adapter owning both worktree and terminal                  |
 | `backends/cmux.sh`       | Experimental cmux session-provider adapter                                           |
 | `fm-config-push.sh`      | Push declared inherited local material to live local or remote secondmates and send the placement-specific config reread when changed |
-| `fm-project-mode.sh`     | Resolve a project's registered delivery posture and `+captain-merge` policy from `data/projects.md` |
+| `fm-project-mode.sh`     | Resolve a project's registered delivery posture, `+captain-merge` policy, and `+lookout-review` opt-in from `data/projects.md` |
 | `fm-merge-policy-lib.sh` | Shared owner of "may firstmate merge this project's work?" and its two refusal signals |
 | `fm-merge-local.sh`      | Fast-forward a `local-only` project's local default branch after approval            |
 | `fm-review-diff.sh`      | Review a crewmate branch or resolved PR head against the authoritative base          |

@@ -52,6 +52,10 @@ The optional `+yolo` posture changes routine approval authority but does not cha
 Default it off for every project and every posture, and enable it only on the captain's explicit instruction.
 `AGENTS.md` section 7 owns the complete authority boundary and exceptions when it is on.
 
+The optional `+lookout-review` flag has a `direct-PR` worker run one Lookout review on its own PR, and fix or answer what it finds, before handing it over.
+Default it off, and enable it only on the captain's explicit instruction; a machine without a Lookout that has `inline-review` only gets a PR noting the review did not run.
+`bin/fm-brief.sh`'s header owns the step, and `AGENTS.md` section 7 owns passing it at intake.
+
 ## Add or clone an existing project
 
 Confirm the source URL, local project name, delivery posture, and autonomy posture, stating the resolved default for each rather than asking the captain to invent one.

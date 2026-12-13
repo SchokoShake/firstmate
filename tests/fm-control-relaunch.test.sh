@@ -325,6 +325,23 @@ SH
 
 # --- 1. same-harness relaunch -----------------------------------------------
 
+# A relaunch replaces the agent of a task that was already briefed, so the spawn's
+# intake notice for a direct-PR brief without the Lookout review step stays quiet:
+# a promoted scout's file is its scout brief, which cannot be re-scaffolded.
+test_relaunch_does_not_repeat_the_lookout_review_notice() {
+  local dir out rc
+  dir=$(new_case lookout-notice rl40)
+  add_ship_task "$dir" rl40 claude
+  sed -i.bak 's/^mode=no-mistakes$/mode=direct-PR/' "$dir/home/state/rl40.meta" && rm -f "$dir/home/state/rl40.meta.bak"
+  printf '%s\n' '- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)' > "$dir/home/data/projects.md"
+  out=$(run_control "$dir" rl40 relaunch --note "promoted scout, still mid-fix"); rc=$?
+  expect_code 0 "$rc" "a direct-PR relaunch on a +lookout-review project should succeed"$'\n'"$out"
+  [ "$(meta_field "$dir" rl40 mode)" = direct-PR ] || fail "the fixture did not record a direct-PR task"
+  assert_not_contains "$out" "registered +lookout-review" \
+    "a relaunch repeated the intake notice and its advice to re-scaffold the brief"
+  pass "fm-control relaunch: a relaunch does not repeat the Lookout review intake notice"
+}
+
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint() {
   local dir out rc gen_before gen_after
   dir=$(new_case same rl1)
@@ -1830,6 +1847,7 @@ test_secondmate_never_runs_on_a_claude_subscription() {
 }
 
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint
+test_relaunch_does_not_repeat_the_lookout_review_notice
 test_claude_relaunch_keeps_task_name_and_agent_view_off
 test_relaunch_preserves_durable_task_metadata
 test_relaunch_serializes_concurrent_durable_metadata_publication

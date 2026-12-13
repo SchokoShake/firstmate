@@ -15,7 +15,11 @@
 # read the scout's report (AGENTS.md section 7); data/projects.md holds the
 # captain's standing posture as context, and this script never looks it up.
 # no-mistakes-prod-only is a registry policy rather than a task mode and is refused.
-# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off>
+# --lookout-review, valid only with --mode direct-PR, is the promoted counterpart of
+# bin/fm-brief.sh --lookout-review: firstmate passes it when the project's registry
+# line carries +lookout-review, and the hint then points the worker at the section
+# `bin/fm-brief.sh --lookout-review-step` prints, which owns the step.
+# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review]
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,6 +36,7 @@ MODE=
 YOLO=
 MODE_SET=0
 YOLO_SET=0
+LOOKOUT_REVIEW=0
 POS=()
 want_value=
 for a in "$@"; do
@@ -51,11 +56,12 @@ for a in "$@"; do
     --mode=*) MODE=${a#--mode=}; MODE_SET=1 ;;
     --yolo) want_value=yolo ;;
     --yolo=*) YOLO=${a#--yolo=}; YOLO_SET=1 ;;
+    --lookout-review) LOOKOUT_REVIEW=1 ;;
     *) POS+=("$a") ;;
   esac
 done
 [ -z "$want_value" ] || { echo "error: --$want_value requires a value" >&2; exit 1; }
-[ "${#POS[@]}" -ge 1 ] || { echo "usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off>" >&2; exit 1; }
+[ "${#POS[@]}" -ge 1 ] || { echo "usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review]" >&2; exit 1; }
 [ "$MODE_SET" -eq 1 ] || {
   echo "error: promotion requires --mode <no-mistakes|direct-PR|local-only>; decide it now from the scout's findings and the project's registered posture in data/projects.md" >&2
   exit 1
@@ -75,6 +81,10 @@ case "$YOLO" in
   on|off) ;;
   *) echo "error: --yolo must be on or off (got '$YOLO')" >&2; exit 1 ;;
 esac
+if [ "$LOOKOUT_REVIEW" -eq 1 ] && [ "$MODE" != direct-PR ]; then
+  echo "error: --lookout-review requires --mode direct-PR: no-mistakes already runs its own review, and local-only opens no PR" >&2
+  exit 1
+fi
 
 ID=${POS[0]}
 fm_task_id_creation_valid "$ID" || { echo "error: invalid task id" >&2; exit 2; }
@@ -128,5 +138,7 @@ HOME_Q=$(printf '%q' "$FM_HOME")
 # owner is bin/fm-brief.sh, so the worker prints it rather than receiving a copy.
 DECISIONS_STEP=
 [ "$MODE" = local-only ] || DECISIONS_STEP=" give the PR body the Decisions section that $FM_ROOT/bin/fm-brief.sh --pr-decisions --mode $MODE prints;"
+REVIEW_STEP=
+[ "$LOOKOUT_REVIEW" -eq 0 ] || REVIEW_STEP=" once the PR is open, run the Lookout review that $FM_ROOT/bin/fm-brief.sh --lookout-review-step prints, whose last step is your done line;"
 echo "promoted $ID to ship mode=$MODE yolo=$YOLO (teardown protection restored)"
-echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP report done>'"
+echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP$REVIEW_STEP report done>'"

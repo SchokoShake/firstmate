@@ -7,10 +7,12 @@
 # when the task genuinely deviates (e.g. working an existing external PR instead
 # of shipping a new one).
 # Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab]
+#        fm-brief.sh <task-id> <repo-name> --mode direct-PR --lookout-review [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --scout [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #        fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
+#        fm-brief.sh --lookout-review-step
 #   --pr-decisions prints the "Decisions in your PR" section a ship brief of that
 #   mode carries and writes nothing; it is how a promoted scout, which has no ship
 #   brief, gets the same instruction (bin/fm-promote.sh points at it).
@@ -50,6 +52,20 @@
 # The captain merges the stack: firstmate never merges a stacked PR.
 # Its contract line reads "Delivery contract: mode=direct-PR stack=native";
 # bin/fm-pr-check.sh reads it, and its header owns what that line refuses.
+# --lookout-review is the opt-in self-review before handover, valid only with
+# --mode direct-PR and without --stack: no-mistakes runs its own review, local-only
+# opens no PR, and a stack would need one run per layer. Firstmate passes it when the
+# project's registry line carries +lookout-review (bin/fm-project-mode.sh reads that
+# line; this script still never does). The brief gains one section: once the PR is
+# open and the worker's own tests and lint pass, one `lookout inline-review` run on
+# the PR, every finding fixed or answered, tests rerun, the fixes pushed, and one
+# result line in the PR body and the done line. One run per handoff and nothing left
+# running, and a review that is missing or fails never holds the PR back. That
+# section is this script's to define; Lookout's own `inline-review --help` owns the
+# command and its result. Its contract line reads
+# "Delivery contract: mode=direct-PR review=lookout", which bin/fm-spawn.sh reads for
+# its advisory notice. --lookout-review-step prints the section alone and writes
+# nothing, for a promoted scout (bin/fm-promote.sh --lookout-review points at it).
 # The generated ship brief records the chosen mode as a fixed machine-readable
 # "Delivery contract: mode=<mode>" line. bin/fm-spawn.sh reads that line and refuses
 # to launch a ship task whose explicit --mode disagrees, so an adjusted brief and the
@@ -138,6 +154,8 @@ HERDR_LAB=0
 NO_PROJECTS=0
 STACK=0
 PR_DECISIONS=0
+LOOKOUT_REVIEW=0
+LOOKOUT_REVIEW_STEP=0
 MODE=
 MODE_SET=0
 POS=()
@@ -160,6 +178,8 @@ for a in "$@"; do
     --herdr-lab) HERDR_LAB=1 ;;
     --stack) STACK=1 ;;
     --pr-decisions) PR_DECISIONS=1 ;;
+    --lookout-review) LOOKOUT_REVIEW=1 ;;
+    --lookout-review-step) LOOKOUT_REVIEW_STEP=1 ;;
     --no-projects) NO_PROJECTS=1 ;;
     --mode) want_value=mode ;;
     --mode=*) MODE=${a#--mode=}; MODE_SET=1 ;;
@@ -171,6 +191,16 @@ for a in "$@"; do
   esac
 done
 [ -z "$want_value" ] || { echo "error: --$want_value requires a value" >&2; exit 1; }
+
+# --lookout-review-step prints the one section and needs no mode: the step is the
+# same for every PR it can apply to, which is a single direct-PR one.
+if [ "$LOOKOUT_REVIEW_STEP" -eq 1 ]; then
+  if [ "$#" -ne 1 ]; then
+    echo "error: --lookout-review-step takes no other argument: it prints the Lookout review section and scaffolds nothing" >&2
+    exit 1
+  fi
+  KIND=lookout-review-step
+fi
 
 # Ship delivery mode is an explicit per-task decision (AGENTS.md section 7). A
 # missing or invalid value stops the scaffold rather than silently defaulting.
@@ -200,8 +230,22 @@ if [ "$STACK" -eq 1 ]; then
     exit 1
   }
 fi
+if [ "$LOOKOUT_REVIEW" -eq 1 ]; then
+  [ "$KIND" = ship ] || {
+    echo "error: --lookout-review applies only to ship briefs: a scout delivers a report and a secondmate charter opens no PR" >&2
+    exit 1
+  }
+  [ "$MODE" = direct-PR ] || {
+    echo "error: --lookout-review requires --mode direct-PR: no-mistakes already runs its own review, and local-only opens no PR" >&2
+    exit 1
+  }
+  [ "$STACK" -eq 0 ] || {
+    echo "error: --lookout-review cannot be combined with --stack: the step is one run on one PR, and a stack would need one per layer" >&2
+    exit 1
+  }
+fi
 if [ "$PR_DECISIONS" -eq 1 ]; then
-  if [ "$KIND" != ship ] || [ "$HERDR_LAB" -eq 1 ] || [ "$NO_PROJECTS" -eq 1 ] || [ "${#POS[@]}" -gt 0 ]; then
+  if [ "$KIND" != ship ] || [ "$HERDR_LAB" -eq 1 ] || [ "$NO_PROJECTS" -eq 1 ] || [ "$LOOKOUT_REVIEW" -eq 1 ] || [ "${#POS[@]}" -gt 0 ]; then
     echo "error: --pr-decisions takes only --mode and --stack: it prints the PR Decisions section and scaffolds nothing" >&2
     exit 1
   fi
@@ -256,6 +300,40 @@ DECISIONS_SECTION="$DECISIONS_SECTION"$'\n'"${DECISIONS_WHERE%$'\n'}"
 fi
 if [ "$PR_DECISIONS" -eq 1 ]; then
   printf '%s\n' "$DECISIONS_SECTION"
+  exit 0
+fi
+
+# The Lookout review section, defined once for the --lookout-review ship brief and
+# for --lookout-review-step. It carries its own done line so a promoted scout, which
+# has no ship brief, reports the same result a scaffolded worker does.
+LOOKOUT_REVIEW_SECTION=
+if [ "$LOOKOUT_REVIEW" -eq 1 ] || [ "$KIND" = lookout-review-step ]; then
+IFS= read -r -d '' LOOKOUT_REVIEW_SECTION <<'EOF' || true
+# Lookout review before handoff
+This project has you run Lookout's full review on your own PR before handing it over, so the bugs it finds are fixed before the captain's review, which then judges the decisions.
+Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them.
+1. Check that this machine has the command: `lookout inline-review --help` must exit 0.
+   If `lookout` is not on PATH or that check fails, do not install or update anything: go to step 5 with `not run ({why})`.
+2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, for example from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
+   A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
+   Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
+   Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
+3. Settle every entry in its `findings` as fixed or answered, except a `praise` one, which needs neither:
+   - fix each one whose `call` is `accepted`, unless you can show it is wrong;
+   - weigh each `open` or `undecided` one, and fix it if it is real;
+   - answer each one you do not fix with one line saying why, all in one PR comment (`gh pr comment <PR url> --body-file <file>`, plain gh); a fix that would change what this task asked for is never yours to make, so answer that one too;
+   - leave its `decisions` and `set_aside` alone: the decisions are listed for the captain's review, and nothing in the run judges them.
+4. Rerun your own tests and lint, then commit and push the fixes; if a fix changed a decision, make the PR's `## Decisions` section match.
+   Never run the review a second time: one run per handoff, however many fixes it led to.
+5. Add one line to the PR body, as a paragraph of its own just above its `## Decisions` section: `Lookout review: {n} findings, {f} fixed, {a} answered`, where `{n}` counts the ones you settled, with `, incomplete: {its gaps}` after it for exit 3, or `Lookout review: not run ({why})` or `Lookout review: failed ({why})`.
+   Edit the body with plain gh, because gh-axi escapes it: `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, add the line, then `gh pr edit <PR url> --body-file <file>`.
+   Then append `done: PR {url} lookout: {that line without its "Lookout review: " prefix}` to the status file and stop.
+   A review that did not run or failed never holds the PR back: report done the same way.
+EOF
+LOOKOUT_REVIEW_SECTION=${LOOKOUT_REVIEW_SECTION%$'\n'}
+fi
+if [ "$KIND" = lookout-review-step ]; then
+  printf '%s\n' "$LOOKOUT_REVIEW_SECTION"
   exit 0
 fi
 ID=${POS[0]}
@@ -534,13 +612,19 @@ EOF
     else
       PEER_WHEN="just before you open your PR"
       RULE1='1. Never push to the default branch (push only your `fm/'"$ID"'` branch). Never merge a PR.'
+      CONTRACT="Delivery contract: mode=direct-PR"
+      DONE_STEP="then append \`done: PR {url}\` to the status file and stop."
+      if [ "$LOOKOUT_REVIEW" -eq 1 ]; then
+        CONTRACT="$CONTRACT review=lookout"
+        DONE_STEP="then run the Lookout review above, and append the \`done: PR {url} lookout: ...\` line its last step gives you to the status file and stop."
+      fi
       IFS= read -r -d '' DOD <<EOF || true
 # Definition of done
-Delivery contract: mode=direct-PR
+$CONTRACT
 This task ships **direct-PR**: you raise the PR yourself, without the no-mistakes pipeline.
 The task is complete only when committed on your branch.
 $SCREENSHOTS
-When it is implemented and committed, push your branch and open a PR with \`gh-axi\`, post any such screenshots, then append \`done: PR {url}\` to the status file and stop.
+When it is implemented and committed, push your branch and open a PR with \`gh-axi\`, post any such screenshots, $DONE_STEP
 Do NOT run /no-mistakes. The configured merge authority decides whether to merge the PR; firstmate relays the outcome.
 EOF
     fi
@@ -616,6 +700,10 @@ DOD=${DOD%$'\n'}
 # historical bytes; every other variant gets the section just above its DOD.
 DECISIONS_BLOCK=
 [ -z "$DECISIONS_SECTION" ] || DECISIONS_BLOCK="$DECISIONS_SECTION"$'\n\n'
+# Only a --lookout-review brief carries the review section, so every other brief
+# keeps its bytes; the section sits just above the DOD whose done step points at it.
+LOOKOUT_REVIEW_BLOCK=
+[ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="$LOOKOUT_REVIEW_SECTION"$'\n\n'
 
 cat > "$BRIEF" <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
@@ -671,10 +759,12 @@ For anything the codebase already shows, prefer a pointer to the authoritative f
 If you touch a project \`AGENTS.md\` that lacks \`## Maintaining this file\`, add that short self-governance section from \`$FM_ROOT/bin/fm-ensure-agents-md.sh\` in the same pass.
 Keep it proportionate: skip \`AGENTS.md\` edits for trivial tasks that produced no durable project knowledge.
 
-$DECISIONS_BLOCK$DOD
+$DECISIONS_BLOCK$LOOKOUT_REVIEW_BLOCK$DOD
 EOF
 if [ "$STACK" -eq 1 ]; then
   echo "scaffolded: $BRIEF (ship, mode=$MODE, native stack; replace {TASK})"
+elif [ "$LOOKOUT_REVIEW" -eq 1 ]; then
+  echo "scaffolded: $BRIEF (ship, mode=$MODE, Lookout review; replace {TASK})"
 else
   echo "scaffolded: $BRIEF (ship, mode=$MODE; replace {TASK})"
 fi
