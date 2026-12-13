@@ -18,10 +18,8 @@
 # lets a restart finish fixed-path removal without executing state-file bytes.
 #
 # A published fastlane review is the poll's one non-terminal result and leaves
-# the poll armed. fm_pr_review_surfaced owns its once-only rule: the watcher
-# records the exact poll line in state/<id>.pr-review-surfaced right after
-# queueing its wake, and an identical later line stays silent, so each review
-# wakes firstmate once and a newer review wakes it again.
+# the poll armed; fm_pr_review_pick owns which review wakes firstmate and the
+# record that keeps each review to one wake.
 
 FM_PR_PROVIDER=
 FM_PR_URL=
@@ -40,6 +38,7 @@ FM_PR_META_URL=
 FM_PR_META_HOST=
 FM_PR_META_PATH=
 FM_PR_META_NUMBER=
+FM_PR_META_LAYERS=
 FM_PR_REG_ID=
 FM_PR_REG_PROVIDER=
 FM_PR_REG_URL=
@@ -74,6 +73,7 @@ FM_PR_POLL_SNAPSHOT_URL=
 FM_PR_POLL_SNAPSHOT_HOST=
 FM_PR_POLL_SNAPSHOT_PATH=
 FM_PR_POLL_SNAPSHOT_NUMBER=
+FM_PR_POLL_SNAPSHOT_LAYERS=
 FM_PR_POLL_SNAPSHOT_DATA_HASH=
 FM_PR_POLL_SNAPSHOT_TEMPLATE_HASH=
 FM_PR_POLL_SNAPSHOT_DATA_IDENTITY=
@@ -319,47 +319,128 @@ fm_pr_regular_destination_on_device_or_absent() {
   [ ! -e "$path" ] || [ "$(fm_pr_file_device "$path")" = "$device" ]
 }
 
-# fm_pr_review_surfaced <state> <task-id> <poll-line>
-# True when this exact fastlane-review poll line was already queued for the
-# task, so the watcher stays silent. An absent, unreadable, or non-regular
-# record reads as not yet surfaced: a doubtful record costs one repeated wake,
+# fm_pr_review_key <poll-line> - the "<pr-url>#pullrequestreview-<id>" field.
+fm_pr_review_key() {
+  local key=${1#fastlane-review }
+  printf '%s\n' "${key%% *}"
+}
+
+# fm_pr_review_pick <state> <task-id> <pr-url> <poll-output>
+# Choose the one fastlane-review poll line, if any, that wakes firstmate.
+# Returns 1 when the output is not fastlane-review lines. Otherwise returns 0
+# with FM_PR_REVIEW_LINE set to the first line, bottom layer first, whose review
+# state/<id>.pr-review-surfaced does not hold yet, or empty when it holds every
+# one; only a line naming a PR in the tracked PR's repository counts.
+# The watcher records the picked line right after queueing its wake
+# (fm_pr_review_record_surfaced), and the record keeps one line per PR, the
+# last review surfaced on it, so each review wakes firstmate once and a newer
+# review on the same PR wakes it once more. An absent, unreadable, or
+# non-regular record reads as empty: a doubtful record costs one repeated wake,
 # never a missed review.
-fm_pr_review_surfaced() {
-  local state=$1 id=$2 line=$3 file recorded
+FM_PR_REVIEW_LINE=
+fm_pr_review_pick() {
+  local state=$1 id=$2 url=$3 out=$4 prefix line key file recorded
+  FM_PR_REVIEW_LINE=
+  case "$out" in
+    "fastlane-review "*) ;;
+    *) return 1 ;;
+  esac
   fm_pr_task_id_valid "$id" || return 1
+  prefix="fastlane-review ${url%/pull/*}/pull/"
   file="$state/$id.pr-review-surfaced"
-  [ -f "$file" ] && [ ! -L "$file" ] || return 1
-  { IFS= read -r recorded < "$file"; } 2>/dev/null || return 1
-  [ -n "$line" ] && [ "$recorded" = "$line" ]
+  while IFS= read -r line; do
+    case "$line" in
+      "$prefix"[1-9]*"#pullrequestreview-"[1-9]*" by "*) ;;
+      *) continue ;;
+    esac
+    key=$(fm_pr_review_key "$line")
+    if [ -f "$file" ] && [ ! -L "$file" ]; then
+      while IFS= read -r recorded; do
+        [ "$(fm_pr_review_key "$recorded")" != "$key" ] || continue 2
+      done 2>/dev/null < "$file"
+    fi
+    # Consumed by bin/fm-watch.sh.
+    # shellcheck disable=SC2034
+    FM_PR_REVIEW_LINE=$line
+    return 0
+  done <<EOF
+$out
+EOF
+  return 0
 }
 
 # fm_pr_review_record_surfaced <state> <task-id> <poll-line>
-# Record the line just queued, replacing any older review's line, as a private
-# single-link file written atomically. Teardown removes it with the task.
+# Record the line just queued, replacing the line of an older review of the same
+# PR, as a private single-link file written atomically. Teardown removes it with
+# the task.
 fm_pr_review_record_surfaced() {
-  local state=$1 id=$2 line=$3 file tmp
+  local state=$1 id=$2 line=$3 file tmp pr recorded recorded_pr
   fm_pr_task_id_valid "$id" || return 1
   case "$line" in
-    ''|*$'\n'*) return 1 ;;
+    "fastlane-review "*'#pullrequestreview-'*) ;;
+    *) return 1 ;;
+  esac
+  case "$line" in
+    *$'\n'*) return 1 ;;
   esac
   [ -d "$state" ] && [ ! -L "$state" ] || return 1
   file="$state/$id.pr-review-surfaced"
   fm_pr_regular_destination_or_absent "$file" || return 1
+  pr=$(fm_pr_review_key "$line")
+  pr=${pr%%#*}
   tmp=$(umask 077 && mktemp "$state/.fm-pr-review-surfaced.XXXXXX") || return 1
-  if printf '%s\n' "$line" > "$tmp" && chmod 0600 "$tmp" && mv -f -- "$tmp" "$file"; then
+  if {
+    if [ -f "$file" ]; then
+      while IFS= read -r recorded; do
+        case "$recorded" in
+          "fastlane-review "*) ;;
+          *) continue ;;
+        esac
+        recorded_pr=$(fm_pr_review_key "$recorded")
+        [ "${recorded_pr%%#*}" = "$pr" ] || printf '%s\n' "$recorded"
+      done < "$file"
+    fi
+    printf '%s\n' "$line"
+  } > "$tmp" && chmod 0600 "$tmp" && mv -f -- "$tmp" "$file"; then
     return 0
   fi
   rm -f -- "$tmp"
   return 1
 }
 
+# fm_pr_metadata_stack_parse <pr_stack value>
+# A stack task's pr_stack= line, written by bin/fm-pr-check.sh after
+# bin/fm-stack-check.sh proved it: every layer's canonical GitHub PR URL, bottom
+# to top, separated by single spaces, all in the recorded PR's repository and
+# ending with the recorded PR itself. Sets FM_PR_META_LAYERS to the lower
+# layers' numbers, bottom to top. Call it only after pr= set FM_PR_META_*.
+fm_pr_metadata_stack_parse() {
+  local value=$1 url layers='' last='' urls
+  [ "$FM_PR_META_PROVIDER" = github ] || return 1
+  case "$value" in
+    ''|' '*|*' '|*'  '*|*$'\t'*) return 1 ;;
+  esac
+  read -r -a urls <<< "$value"
+  [ "${#urls[@]}" -ge 2 ] && [ "${#urls[@]}" -le 21 ] || return 1
+  for url in "${urls[@]}"; do
+    fm_pr_url_parse "$url" || return 1
+    [ "$FM_PR_PROVIDER" = github ] && [ "$FM_PR_URL" = "$url" ] || return 1
+    [ "$FM_PR_HOST" = "$FM_PR_META_HOST" ] && [ "$FM_PR_PATH" = "$FM_PR_META_PATH" ] || return 1
+    [ -z "$last" ] || layers="${layers:+$layers }$last"
+    last=$FM_PR_NUMBER
+  done
+  [ "$url" = "$FM_PR_META_URL" ] || return 1
+  FM_PR_META_LAYERS=$layers
+}
+
 fm_pr_metadata_identity_parse() {
-  local file=$1 line value pr_count=0 seen_pr=0 post_pr_invalid=0
+  local file=$1 line value pr_count=0 stack_count=0 seen_pr=0 post_pr_invalid=0
   FM_PR_META_PROVIDER=
   FM_PR_META_URL=
   FM_PR_META_HOST=
   FM_PR_META_PATH=
   FM_PR_META_NUMBER=
+  FM_PR_META_LAYERS=
   [ -f "$file" ] && [ ! -L "$file" ] || return 1
   [ "$(fm_pr_file_link_count "$file")" = 1 ] || return 1
   while IFS= read -r line || [ -n "$line" ]; do
@@ -387,6 +468,12 @@ fm_pr_metadata_identity_parse() {
         if [ "$seen_pr" -eq 1 ]; then
           value=${line#pr_base=}
           fm_pr_branch_valid "$value" || post_pr_invalid=1
+        fi
+        ;;
+      pr_stack=*)
+        if [ "$seen_pr" -eq 1 ]; then
+          stack_count=$((stack_count + 1))
+          [ "$stack_count" -eq 1 ] && fm_pr_metadata_stack_parse "${line#pr_stack=}" || post_pr_invalid=1
         fi
         ;;
       x_request=*|x_request_ts=*|x_followups=*|x_platform=*|x_reply_max_chars=*)
@@ -704,6 +791,9 @@ fm_pr_poll_snapshot_capture() {
   FM_PR_POLL_SNAPSHOT_HOST=$FM_PR_DATA_HOST
   FM_PR_POLL_SNAPSHOT_PATH=$FM_PR_DATA_PATH
   FM_PR_POLL_SNAPSHOT_NUMBER=$FM_PR_DATA_NUMBER
+  # Consumed by bin/fm-watch.sh, which passes the layers to the poll.
+  # shellcheck disable=SC2034
+  FM_PR_POLL_SNAPSHOT_LAYERS=$FM_PR_META_LAYERS
   FM_PR_POLL_SNAPSHOT_DATA_HASH=$FM_PR_REG_DATA_HASH
   FM_PR_POLL_SNAPSHOT_TEMPLATE_HASH=$FM_PR_REG_TEMPLATE_HASH
   FM_PR_POLL_SNAPSHOT_DATA_IDENTITY=$FM_PR_REG_DATA_IDENTITY

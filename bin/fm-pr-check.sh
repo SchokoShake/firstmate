@@ -14,7 +14,9 @@
 # GitHub reports exactly those PRs as one stack in that order; its proof line is
 # printed. pr=, pr_head=, pr_base=, the merge poll, and the backlog link then
 # follow the top PR, because a stack merges bottom-up, so the top PR merging
-# means every layer has landed. A task whose brief carries the stacked-chain
+# means every layer has landed. pr_stack= records every layer bottom to top, so
+# the same poll also reports a fastlane review published on any layer
+# (bin/fm-pr-poll.sh). A task whose brief carries the stacked-chain
 # contract line from bin/fm-brief.sh --stack is refused with a single PR URL,
 # unless that URL is the pr= already recorded, which the first record proved:
 # that is how bin/fm-control.sh relaunch re-arms the poll.
@@ -43,12 +45,15 @@ if ! fm_pr_task_id_valid "$ID"; then
   echo "error: invalid PR check request" >&2
   exit 2
 fi
+STACK=
 for RAW_URL in "$@"; do
   if ! fm_pr_url_parse "$RAW_URL"; then
     echo "error: invalid PR check request" >&2
     exit 2
   fi
+  STACK="${STACK:+$STACK }$FM_PR_URL"
 done
+[ "$#" -gt 1 ] || STACK=
 # The last URL parsed above is the one recorded: the only PR, or a stack's top.
 URL=$FM_PR_URL
 PROVIDER=$FM_PR_PROVIDER
@@ -149,15 +154,22 @@ META_DEVICE=$(fm_pr_file_device "$META") || exit 1
 STATE_DEVICE=$(fm_pr_file_device "$STATE") || exit 1
 [ "$META_DEVICE" = "$STATE_DEVICE" ] || { echo "error: task metadata is unavailable" >&2; exit 1; }
 META_TMP=$(mktemp "$STATE/.fm-pr-meta.XXXXXX") || exit 1
+OLD_PR=
+OLD_STACK=
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
-    pr=*|pr_head=*|pr_base=*) ;;
+    pr=*) OLD_PR=${line#pr=} ;;
+    pr_stack=*) OLD_STACK=${line#pr_stack=} ;;
+    pr_head=*|pr_base=*) ;;
     *) printf '%s\n' "$line" >> "$META_TMP" || exit 1 ;;
   esac
 done < "$META"
+# Re-arming the recorded top PR alone, as a relaunch does, keeps its stack.
+[ -n "$STACK" ] || [ "$OLD_PR" != "$URL" ] || STACK=$OLD_STACK
 printf 'pr=%s\n' "$URL" >> "$META_TMP" || exit 1
 [ -z "$PR_HEAD" ] || printf 'pr_head=%s\n' "$PR_HEAD" >> "$META_TMP" || exit 1
 [ -z "$PR_BASE" ] || printf 'pr_base=%s\n' "$PR_BASE" >> "$META_TMP" || exit 1
+[ -z "$STACK" ] || printf 'pr_stack=%s\n' "$STACK" >> "$META_TMP" || exit 1
 chmod 0600 "$META_TMP" || exit 1
 fm_pr_private_file_valid "$META_TMP" 600 "$STATE_DEVICE" || exit 1
 fm_pr_metadata_identity_parse "$META_TMP" || exit 1

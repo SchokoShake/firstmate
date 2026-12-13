@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Behavior tests for bin/fm-fastlane-rework.sh and its renderer
-# bin/fm-fastlane-rework.mjs: the rework instructions built
-# from a published Lookout fastlane review carry everything the review said -
-# disagreed decisions with their notes, asked decisions as questions, remarks
-# on any decision, drafted comments, Lookout's notes - plus the
-# reply-then-resolve rule, and the script never overwrites a written file.
+# bin/fm-fastlane-rework.mjs: the rework instructions built from the published
+# Lookout fastlane reviews of a PR carry everything they said - disagreed
+# decisions with their notes, asked decisions as questions, remarks on any
+# decision, drafted comments, Lookout's notes - the newest or named review
+# first and the earlier ones at lower priority, plus the reply-then-resolve
+# rule, and the script never overwrites a written file.
 set -eu
 
 # shellcheck source=tests/lib.sh disable=SC1091
@@ -38,8 +39,8 @@ run_rework() {
 
 # write_pr <case-dir> <with-fastlane: 1|0>
 # The GraphQL answer bin/fm-fastlane-rework.sh asks GitHub for, in Lookout's
-# published shape: an older fastlane review, the one to rework from, and a
-# reply after it.
+# published shape: an older fastlane review, the newest one, a dismissed one,
+# and a reply after them.
 write_pr() {
   local dir=$1 fastlane=$2
   cat > "$dir/pr.mjs" <<'JS'
@@ -47,10 +48,10 @@ const fastlane = process.argv[2] === "1";
 const marker = (n) => `<!-- lookout-fastlane: decisions=${n} -->`;
 const body = [
   "Thanks, nearly there.",
-  "**Fastlane review: 1 decision disagreed** (of 6, 1 didn't matter).",
-  marker(6),
+  "**Fastlane review: 1 decision disagreed** (of 7, 1 didn't matter).",
+  marker(7),
   "",
-  "**Decisions** (6: 5 stated in the pull request, 1 inferred by Lookout)",
+  "**Decisions** (7: 6 stated in the pull request, 1 inferred by Lookout)",
   "",
   "| # | Decision | Verdict |",
   "|---|---|---|",
@@ -60,6 +61,7 @@ const body = [
   "| 4 | Exports run in the background job queue | ✅ agreed |",
   "| 5 | Old exports are kept for a week *(inferred)* | didn't matter |",
   "| 6 | The settings page lists \\| separated formats | ✅ agreed, see below |",
+  "| 7 | Exports are logged | 🤔 pondered |",
   "",
   '🧭 **Decision 2, "A failed export is retried once":** retry three times with a pause, and tell the user',
   "",
@@ -87,8 +89,24 @@ const reviews = [
 if (fastlane) {
   reviews.push(
     { databaseId: 90, url: "https://github.com/o/r/pull/7#pullrequestreview-90",
-      body: `**Fastlane review: all decisions agreed** (1 of 1).\n${marker(1)}\n\n🧭 OLD REVIEW WORDS`,
-      state: "COMMENTED", submittedAt: "2026-12-02T08:00:00Z", author: { login: "captain" }, comments: { nodes: [] } },
+      body: [
+        "**Fastlane review: 1 decision disagreed** (of 2).",
+        marker(2),
+        "",
+        "**Decisions** (2, all stated in the pull request)",
+        "",
+        "| # | Decision | Verdict |",
+        "|---|---|---|",
+        "| 1 | Exports use the old queue | ❌ disagreed, see below |",
+        "| 2 | Exports are zipped | ✅ agreed |",
+        "",
+        "🧭 OLD REVIEW WORDS",
+      ].join("\n"),
+      state: "COMMENTED", submittedAt: "2026-12-02T08:00:00Z", author: { login: "captain" },
+      comments: { nodes: [comment(999, "src/queue.js", 3, '🧭 I disagree with decision 1, "Exports use the old queue": EARLIER DISAGREEMENT WORDS')] } },
+    { databaseId: 95, url: "https://github.com/o/r/pull/7#pullrequestreview-95",
+      body: `**Fastlane review: all decisions agreed** (1 of 1).\n${marker(1)}\n\n🧭 DISMISSED REVIEW WORDS`,
+      state: "DISMISSED", submittedAt: "2026-12-05T08:00:00Z", author: { login: "captain" }, comments: { nodes: [] } },
     { databaseId: 101, url: "https://github.com/o/r/pull/7#pullrequestreview-101", body, state: "COMMENTED",
       submittedAt: "2026-12-09T16:34:49Z", author: { login: "captain" },
       comments: { nodes: [
@@ -123,7 +141,7 @@ section() {
 
 # shellcheck disable=SC2016 # Backticks are literal Markdown in the expected text.
 test_rework_carries_every_word() {
-  local dir out file rework asked remarks drafted
+  local dir out file rework asked remarks drafted earlier
   dir=$(make_case every-word)
   write_pr "$dir" 1
   out=$(run_rework "$dir" task-a https://github.com/o/r/pull/7) || fail "rework instructions were not written"
@@ -135,9 +153,27 @@ test_rework_carries_every_word() {
   assert_grep '-f owner=o -f name=r -F number=7' "$dir/gh.log" "the review was not read for the given PR"
 
   assert_grep "https://github.com/o/r/pull/7#pullrequestreview-101" "$file" "the instructions do not name the review"
-  assert_grep "Its verdicts: 3 agreed, 1 disagreed, 1 asked, 1 didn't matter (6 decisions)." "$file" \
+  assert_grep "Its verdicts: 3 agreed, 1 disagreed, 1 asked, 1 didn't matter, 1 pondered (7 decisions)." "$file" \
     "the instructions do not count the verdicts"
-  assert_no_grep "OLD REVIEW WORDS" "$file" "an older fastlane review leaked into the instructions"
+  assert_no_grep "DISMISSED REVIEW WORDS" "$file" "a dismissed fastlane review reached the instructions"
+
+  # The earlier fastlane review is carried under its own section, at lower
+  # priority, never mixed into the newest review's sections.
+  earlier=$(section "$file" "Earlier fastlane reviews")
+  assert_contains "$earlier" "where an earlier item conflicts with it, follow the first review" \
+    "the earlier reviews are not marked as lower priority"
+  assert_contains "$earlier" "Every earlier item the first review does not address still has to be handled" \
+    "the earlier reviews' unaddressed items are not required"
+  assert_contains "$earlier" "https://github.com/o/r/pull/7#pullrequestreview-90" "the earlier review is not named"
+  assert_contains "$earlier" '#### Decisions to rework' "the earlier review's disagreement has no section"
+  assert_contains "$earlier" '##### Decision 1: "Exports use the old queue"' "the earlier review's disagreed decision is missing"
+  assert_contains "$earlier" "> EARLIER DISAGREEMENT WORDS" "the earlier review's note is missing"
+  assert_contains "$earlier" 'id `PRRT_old`' "the earlier note's thread id is missing"
+  assert_contains "$earlier" "unless the first review settles it otherwise" "the earlier rework does not defer to the first review"
+  assert_contains "$earlier" "> 🧭 OLD REVIEW WORDS" "the earlier review's other words are missing"
+  assert_not_contains "$earlier" "retry three times with a pause" "the newest review leaked into the earlier section"
+  [ "$(count_of "OLD REVIEW WORDS" "$file")" -eq 1 ] || fail "the earlier review's words were not given exactly once"
+  [ "$(count_of "EARLIER DISAGREEMENT WORDS" "$file")" -eq 1 ] || fail "the earlier note was not given exactly once"
 
   rework=$(section "$file" "Decisions to rework")
   assert_contains "$rework" 'Decision 2: "A failed export is retried once"' "the disagreed decision is missing"
@@ -160,6 +196,7 @@ test_rework_carries_every_word() {
   assert_contains "$remarks" "and keep the order alphabetical" "a remark's second paragraph is missing"
   assert_contains "$remarks" "> keep the queue name short" "a remark folded into the body's additional notes is missing"
   assert_not_contains "$remarks" "Decision 5" "a decision with no words was listed as a remark"
+  assert_contains "$remarks" 'Decision 7: "Exports are logged" - pondered' "a decision with an unknown verdict and no words was dropped"
 
   drafted=$(section "$file" "Drafted comments")
   assert_contains "$drafted" "The retry loop never stops when the disk is full." "a drafted line comment is missing"
@@ -178,7 +215,37 @@ test_rework_carries_every_word() {
   assert_grep "resolveReviewThread" "$file" "the resolve command is missing"
   assert_grep 'Merge `origin/develop` if it moved' "$file" "the PR's base branch is not named"
   assert_grep "done: PR https://github.com/o/r/pull/7 reworked after the fastlane review" "$file" "the done line is missing"
-  pass "the rework instructions carry every disagreement, question, remark, drafted comment and note of the newest fastlane review"
+  pass "the rework instructions carry every disagreement, question, remark, drafted comment and note of every fastlane review, newest first"
+}
+
+# A review URL, as the PR poll's notification names it, renders that review
+# first, with only the fastlane reviews before it as earlier ones.
+test_rework_from_the_named_review() {
+  local dir file rc
+  dir=$(make_case named-review)
+  write_pr "$dir" 1
+  run_rework "$dir" task-a "https://github.com/o/r/pull/7#pullrequestreview-90" >/dev/null \
+    || fail "the named review's instructions were not written"
+  file="$dir/home/data/task-a/fastlane-rework-90.md"
+  [ -f "$file" ] || fail "the instructions were not named after the named review"
+  assert_grep "https://github.com/o/r/pull/7#pullrequestreview-90" "$file" "the instructions do not name the review"
+  assert_contains "$(section "$file" "Decisions to rework")" "> EARLIER DISAGREEMENT WORDS" \
+    "the named review was not rendered first"
+  assert_no_grep "retry three times with a pause" "$file" "a newer fastlane review than the named one was carried"
+  assert_no_grep "## Earlier fastlane reviews" "$file" "the PR's first fastlane review was given earlier reviews"
+  assert_grep '-f owner=o -f name=r -F number=7' "$dir/gh.log" "the named review's PR was not the one read"
+
+  rc=0
+  run_rework "$dir" task-a "https://github.com/o/r/pull/7#pullrequestreview-95" >/dev/null 2>"$dir/err" || rc=$?
+  expect_code 3 "$rc" "a dismissed review named by URL"
+  assert_grep "no published fastlane review 95" "$dir/err" "a missing named review was not reported plainly"
+  rc=0
+  run_rework "$dir" task-a "https://github.com/o/r/pull/7#pullrequestreview-50" >/dev/null 2>&1 || rc=$?
+  expect_code 3 "$rc" "a named review that is not a fastlane review"
+  rc=0
+  run_rework "$dir" task-a "https://github.com/o/r/pull/7#pullrequestreview-0x" >/dev/null 2>&1 || rc=$?
+  expect_code 2 "$rc" "a malformed review id"
+  pass "a named review is rendered first, with only the fastlane reviews before it"
 }
 
 test_rework_never_overwrites() {
@@ -236,6 +303,7 @@ test_rework_refusals() {
 }
 
 test_rework_carries_every_word
+test_rework_from_the_named_review
 test_rework_never_overwrites
 test_rework_reads_the_recorded_pr
 test_rework_refusals

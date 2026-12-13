@@ -119,9 +119,9 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-board-session-lib.sh` | Register this session's own identity for a board wake-up, from the session's own environment or, failing that, the lock's harness pid looked up in the Claude session registry |
 | `fm-pr-lib.sh`           | Own canonical task and PR validation plus private atomic PR-poll publication and identity-bound retirement |
 | `fm-pr-poll.sh`          | Provide the byte-static watcher program for validated PR/MR-poll sidecars: a merge, a close without merging, or a published Lookout fastlane review |
-| `fm-fastlane-rework.sh`  | Write a worker's rework instructions from the published Lookout fastlane review of its PR, so every word of the review reaches the worker; `fm-fastlane-rework.mjs` reads the review and renders them |
+| `fm-fastlane-rework.sh`  | Write a worker's rework instructions from the published Lookout fastlane reviews of its PR, the named or newest one first and the earlier ones at lower priority, so every word of them reaches the worker; `fm-fastlane-rework.mjs` reads the reviews and renders them |
 | `fm-pr-check-migrate.sh` | Quarantine older task polls without execution and rebuild only canonical polls       |
-| `fm-pr-check.sh`         | Record validated `pr=`, `pr_head=`, and `pr_base=` values, record the same URL on the backlog item, then atomically arm a static merge poll; a stack is recorded on its top PR only after `fm-stack-check.sh` proves it |
+| `fm-pr-check.sh`         | Record validated `pr=`, `pr_head=`, and `pr_base=` values, record the same URL on the backlog item, then atomically arm a static merge poll; a stack is recorded on its top PR only after `fm-stack-check.sh` proves it, with every layer in `pr_stack=` so a fastlane review on any layer is reported |
 | `fm-stack-check.sh`      | Prove that PRs, given bottom to top, are one native GitHub stack in that order with chained bases |
 | `fm-backlog-pr.sh`       | Own the backlog PR-link convention: `record` a task's PR URL in the item's `pr` field, `retitle` without losing recorded links, and `repair` a lost link from task metadata |
 | `fm-pr-merge.sh`         | Record PR metadata, then merge a task's canonical full GitHub URL                    |
