@@ -264,7 +264,7 @@ Supervise all live work under section 8.
 ### Selected delivery path and approval authority
 
 The selected delivery path owns its own rigor.
-When no-mistakes is selected, no-mistakes alone owns review, fixes, tests, documentation, push, PR, and CI; otherwise follow the faster path without adding an independent reviewer.
+When no-mistakes is selected, no-mistakes alone owns review, fixes, tests, documentation, push, PR, and CI; otherwise follow the faster path without adding an independent reviewer, apart from the worker's own Lookout review on a `+lookout-review` project, which the captain opted into.
 Never hold work outside no-mistakes for a manual clean verdict, stack serial manual reviews, or infer authority for one from security, architecture, or risk alone.
 A separate review or audit is allowed only when the captain explicitly requests that deliverable or the authorized task is a knowledge-only review; one named question remains scoped to that question.
 If fast-path risk needs more rigor, escalate whether to use no-mistakes instead of inventing a manual gate.
@@ -314,7 +314,7 @@ The worker reports the PR when CI first becomes green rather than waiting for me
 
 ### PR ready, landing, and teardown
 
-For PR-based ship tasks, the ready signal depends on mode: `no-mistakes` reports `done: PR <url> checks green` after CI is green, while `direct-PR` reports `done: PR <url>` after opening the PR.
+For PR-based ship tasks, the ready signal depends on mode: `no-mistakes` reports `done: PR <url> checks green` after CI is green, while `direct-PR` reports `done: PR <url>` after opening the PR, or `done: PR <url> lookout: <result>` after its Lookout review when the brief carries one.
 Run `bin/fm-pr-check.sh <id> <PR url>` - it records `pr=` and, when the forge supplies them, the `pr_head=` and `pr_base=` refs in the task's meta, records the same URL on the backlog item, and arms the watcher's merge poll.
 Dependent work that ships as a chain is one native GitHub stack scaffolded with `bin/fm-brief.sh --stack`, never PRs whose bases merely chain.
 Its ready signal is `done: stack ok: ...` instead; record the stack with every PR bottom to top through `bin/fm-pr-check.sh`, which records nothing unless `bin/fm-stack-check.sh` proves GitHub reports exactly that stack, and leave merging to the captain, because firstmate never merges a stacked PR.

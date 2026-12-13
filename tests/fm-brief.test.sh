@@ -549,6 +549,8 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
     "the step does not run the inline review once from the worktree"
   assert_grep "where \`<dir>\` is a new directory outside this worktree" "$section" \
     "the run's output could land inside the worktree and be committed"
+  assert_grep "that directory is the one exception to staying inside this worktree" "$section" \
+    "the output directory contradicts the brief's stay-inside-the-worktree rule without saying it is the exception"
   assert_grep "any other exit, or no \`result.json\`, means it failed: go to step 5 with \`failed ({why})\`" "$section" \
     "a failed run is not reported"
   assert_grep "Leave nothing running" "$section" "the step could leave a run behind"
@@ -560,11 +562,15 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
     "a review finding could expand the task"
   assert_grep "leave its \`decisions\` and \`set_aside\` alone" "$section" \
     "the worker could act on decisions that are the captain's to judge"
-  assert_grep "Rerun your own tests and lint, then commit and push the fixes." "$section" \
+  assert_grep "Rerun your own tests and lint, then commit and push the fixes" "$section" \
     "fixes are not retested and pushed"
+  assert_grep "if a fix changed a decision, make the PR's \`## Decisions\` section match" "$section" \
+    "a fix could leave the PR's Decisions section describing code it no longer follows"
   assert_grep "Never run the review a second time: one run per handoff" "$section" "the step is not bounded to one run"
   assert_grep "\`Lookout review: {n} findings, {f} fixed, {a} answered\`" "$section" \
     "the PR body does not get the run's result line"
+  assert_grep "as a paragraph of its own just above its \`## Decisions\` section" "$section" \
+    "the result line could be folded into the Decisions list review tooling parses"
   assert_grep "\`Lookout review: not run ({why})\` or \`Lookout review: failed ({why})\`" "$section" \
     "the PR body does not say when the review did not run"
   assert_grep "Then append \`done: PR {url} lookout: {that line without its \"Lookout review: \" prefix}\`" "$section" \
@@ -592,7 +598,7 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
   done
 
   before_count=$(find "$home/data" | wc -l)
-  "$ROOT/bin/fm-brief.sh" --lookout-review-step >/dev/null 2>&1 || fail "--lookout-review-step should print"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --lookout-review-step >/dev/null 2>&1 || fail "--lookout-review-step should print"
   [ "$(find "$home/data" | wc -l)" = "$before_count" ] || fail "--lookout-review-step wrote to the data dir"
   pass "fm-brief.sh: --lookout-review adds one bounded, non-blocking Lookout self-review to a direct-PR brief"
 }

@@ -2096,8 +2096,10 @@ if [ "$KIND" = ship ]; then
   # The captain's +lookout-review opt-in reaches the worker only through the brief
   # (bin/fm-brief.sh --lookout-review), so a single-PR direct-PR brief without the
   # step on such a project is announced the same way: allowed, never silent. A stack
-  # cannot carry the step, so it is not announced.
-  if [ "$MODE" = direct-PR ] \
+  # cannot carry the step, so it is not announced. Neither is a relaunch: it replaces
+  # the agent of a task already briefed, and a promoted scout's file is its scout
+  # brief, so the advice to re-scaffold could not be followed there.
+  if [ "$RELAUNCH" -eq 0 ] && [ "$MODE" = direct-PR ] \
      && ! grep -Eq '^Delivery contract: mode=direct-PR .*(review=lookout|stack=native)' "$BRIEF" \
      && [ "$("$FM_ROOT/bin/fm-project-mode.sh" "$PROJ_NAME" --lookout-review 2>/dev/null)" = on ]; then
     echo "notice: $ID ships direct-PR on $PROJ_NAME, which the captain registered +lookout-review, but its brief has no Lookout review step; re-scaffold with bin/fm-brief.sh --lookout-review, or proceed only on a current explicit captain instruction or an intake judgment you can state" >&2
