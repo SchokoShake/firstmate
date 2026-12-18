@@ -33,6 +33,13 @@ size_of() {
   wc -c < "$1" | tr -d '[:space:]'
 }
 
+# write_memory <file> <bytes>: write a memory file of exactly <bytes> bytes that
+# already carries the canonical section.
+write_memory() {
+  { printf '# Project\n\n'; maintenance_lines; } > "$1"
+  pad_to "$1" "$2"
+}
+
 # clone_with_memory <name> <bytes> [file]: commit a memory file of <bytes> bytes
 # that already carries the canonical section (AGENTS.md with a CLAUDE.md symlink,
 # or a lone real CLAUDE.md when [file] is CLAUDE.md) to a seed repo and clone it,
@@ -43,13 +50,23 @@ clone_with_memory() {
   clone="$TMP_ROOT/$name"
   mkdir -p "$seed"
   git -C "$seed" init -q
-  { printf '# Project\n\n'; maintenance_lines; } > "$seed/$file"
-  pad_to "$seed/$file" "$bytes"
+  write_memory "$seed/$file" "$bytes"
   [ "$file" = CLAUDE.md ] || ln -s AGENTS.md "$seed/CLAUDE.md"
   git -C "$seed" add -A
   git -C "$seed" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qm seed
   git clone -q "$seed" "$clone"
   printf '%s\n' "$clone"
+}
+
+# advance_default_branch <name> <bytes>: land a commit that resizes AGENTS.md to
+# <bytes> bytes on the seed's default branch, then fetch it into the clone, so
+# the clone's origin/HEAD moves past the point where its branch left it.
+advance_default_branch() {
+  local name=$1 bytes=$2 seed
+  seed="$TMP_ROOT/$name.seed"
+  write_memory "$seed/AGENTS.md" "$bytes"
+  git -C "$seed" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qam resize
+  git -C "$TMP_ROOT/$name" fetch -q origin
 }
 
 test_created_agents_md_includes_self_governance() {
@@ -241,7 +258,7 @@ test_budget_over_and_grown_refuses() {
   [ "$rc" -ne 0 ] || fail "an over-budget AGENTS.md that grew was accepted"
   assert_contains "$out" "over budget: AGENTS.md in $(cd "$clone" && pwd -P) is 15027 bytes" \
     "refusal did not name the file and its size"
-  assert_contains "$out" "larger than the 15000 bytes on the default branch; cut it to 15000 bytes or less" \
+  assert_contains "$out" "larger than the 15000 bytes where this branch left the default branch; cut it to 15000 bytes or less" \
     "refusal did not say how far to cut"
   cmp -s "$clone/.before" "$clone/AGENTS.md" || fail "the refusal modified AGENTS.md"
 
@@ -268,7 +285,7 @@ test_budget_over_and_shrunk_or_unchanged_passes() {
   out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
     || fail "a shrunk over-budget AGENTS.md was refused: $out"
 
-  # A lone real CLAUDE.md on the default branch is the baseline its promotion is held to.
+  # A lone real CLAUDE.md where the branch left the default branch is the baseline its promotion is held to.
   clone=$(clone_with_memory budget-over-promoted 15000 CLAUDE.md)
   out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
     || fail "promoting an unchanged over-budget CLAUDE.md was refused: $out"
@@ -281,16 +298,15 @@ test_budget_without_default_branch_applies_budget_alone() {
   local repo clone out rc
   repo="$TMP_ROOT/budget-no-git"
   mkdir -p "$repo"
-  { printf '# Project\n\n'; maintenance_lines; } > "$repo/AGENTS.md"
+  write_memory "$repo/AGENTS.md" "$BUDGET"
   ln -s AGENTS.md "$repo/CLAUDE.md"
-  pad_to "$repo/AGENTS.md" "$BUDGET"
   out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$repo" 2>&1) \
     || fail "an AGENTS.md exactly at the budget was refused: $out"
   printf 'x\n' >> "$repo/AGENTS.md"
   out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$repo" 2>&1)
   rc=$?
   [ "$rc" -ne 0 ] || fail "an over-budget AGENTS.md outside git was accepted"
-  assert_contains "$out" "no default branch to compare against" \
+  assert_contains "$out" "no point where this branch left the default branch to compare against" \
     "budget-alone refusal did not say why it skipped the comparison"
 
   # A clone whose origin/HEAD is unset cannot claim its unchanged size is allowed.
@@ -302,6 +318,27 @@ test_budget_without_default_branch_applies_budget_alone() {
   assert_contains "$out" "cut it to $BUDGET bytes or less" \
     "budget-alone refusal did not say how far to cut"
   pass "fm-ensure-agents-md.sh: without a default branch the budget alone applies"
+}
+
+test_budget_baseline_is_where_the_branch_left_the_default_branch() {
+  local clone out rc
+  # The default branch shrank the file after this branch left it; an untouched file still passes.
+  clone=$(clone_with_memory budget-default-shrank 15000)
+  advance_default_branch budget-default-shrank 14000
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
+    || fail "an untouched over-budget AGENTS.md was refused after the default branch shrank it: $out"
+  [ "$(size_of "$clone/AGENTS.md")" -eq 15000 ] || fail "the helper resized an untouched AGENTS.md"
+
+  # The default branch grew the file after this branch left it; growth on this branch is still refused.
+  clone=$(clone_with_memory budget-default-grew 15000)
+  advance_default_branch budget-default-grew 16000
+  pad_to "$clone/AGENTS.md" 15500
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "growth past where the branch left the default branch was accepted"
+  assert_contains "$out" "larger than the 15000 bytes where this branch left the default branch; cut it to 15000 bytes or less" \
+    "refusal did not measure against where the branch left the default branch"
+  pass "fm-ensure-agents-md.sh: the budget baseline is where the branch left the default branch"
 }
 
 test_created_agents_md_includes_self_governance
@@ -317,3 +354,4 @@ test_budget_under_budget_passes
 test_budget_over_and_grown_refuses
 test_budget_over_and_shrunk_or_unchanged_passes
 test_budget_without_default_branch_applies_budget_alone
+test_budget_baseline_is_where_the_branch_left_the_default_branch
