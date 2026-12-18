@@ -285,6 +285,52 @@ test_config_file_sets_switch_and_interval() {
   pass "keep-warm: config/claude-keepwarm.env sets the switch and interval by pattern, and the environment overrides it"
 }
 
+# A config line written the way the docs' environment block shows it, with a
+# trailing comment, or with its value quoted, means the value written; a line
+# whose quotes do not match is not a declaration and leaves the default.
+test_config_file_accepts_quotes_and_trailing_comments() {
+  local dir transcript out rc line n=0 now started elapsed
+  dir=$(make_primary_dir "$TMP_ROOT/config-forms")
+  transcript="$dir/session.jsonl"
+  transcript_request "$transcript" 2199 0
+  out="$TMP_ROOT/config-forms.out"
+  for line in 'FM_CLAUDE_KEEPWARM=off # Claude prompt-cache keep-warm switch' \
+    'FM_CLAUDE_KEEPWARM="off"' "export FM_CLAUDE_KEEPWARM='off'   # off for now"; do
+    n=$((n + 1))
+    printf '%s\n' "$line" > "$dir/config/claude-keepwarm.env"
+    rc=0
+    run_keepwarm "$dir" "$transcript" "$out.off$n" "${FAST[@]}" FM_CLAUDE_KEEPWARM_INTERVAL=1 || rc=$?
+    expect_code 0 "$rc" "the config line [$line] must turn keep-warm off"
+    assert_no_banner "$out.off$n" "keep-warm switched off by [$line]"
+  done
+
+  printf '%s\n' 'FM_CLAUDE_KEEPWARM="off'"'" > "$dir/config/claude-keepwarm.env"
+  rc=0
+  run_keepwarm "$dir" "$transcript" "$out.mismatch" "${FAST[@]}" FM_CLAUDE_KEEPWARM_INTERVAL=1 || rc=$?
+  expect_code 2 "$rc" "a value with mismatched quotes must leave the switch at its default, on"
+
+  printf '%s\n' 'FM_CLAUDE_KEEPWARM_INTERVAL="3"   # seconds' > "$dir/config/claude-keepwarm.env"
+  rc=0
+  started=$(date +%s)
+  run_keepwarm "$dir" "$transcript" "$out.interval" "${FAST[@]}" || rc=$?
+  elapsed=$(($(date +%s) - started))
+  expect_code 2 "$rc" "a quoted, commented interval must still allow keep-warm"
+  [ "$elapsed" -ge 3 ] || fail "the quoted, commented interval of 3s was not honored (fired after ${elapsed}s)"
+  assert_grep ' interval=3s' "$dir/state/.claude-keepwarm.log" "the quoted, commented interval was not the one used"
+
+  # With a 12s "hour" the default cap is 144s, so a 140s-old stretch is capped
+  # only if the configured 130s cap is the one read.
+  now=$(date +%s)
+  printf 'session=sess-kw chain_start=%s fired_at=%s count=3\n' "$((now - 140))" "$((now - 1))" \
+    > "$dir/state/.claude-keepwarm-chain"
+  printf '%s\n' "FM_CLAUDE_KEEPWARM_CAP='130' # just over two minutes" > "$dir/config/claude-keepwarm.env"
+  rc=0
+  run_keepwarm "$dir" "$transcript" "$out.cap" "${FAST[@]}" FM_CLAUDE_KEEPWARM_INTERVAL=1 || rc=$?
+  expect_code 0 "$rc" "a quoted, commented cap must cap a stretch already past it"
+  assert_grep ' cap=130s ' "$dir/state/.claude-keepwarm.log" "the quoted, commented cap was not the one used"
+  pass "keep-warm: config values may be quoted and carry a trailing comment, and mismatched quotes leave the default"
+}
+
 test_stands_down_without_one_hour_cache_evidence() {
   local dir transcript out rc=0 started elapsed
   dir=$(make_primary_dir "$TMP_ROOT/tier")
@@ -454,6 +500,7 @@ test_chain_stops_at_the_cap
 test_real_activity_starts_a_new_stretch
 test_out_of_range_settings_fall_back_to_defaults
 test_config_file_sets_switch_and_interval
+test_config_file_accepts_quotes_and_trailing_comments
 test_stands_down_without_one_hour_cache_evidence
 test_stands_down_outside_an_interactive_session
 test_inert_in_away_mode

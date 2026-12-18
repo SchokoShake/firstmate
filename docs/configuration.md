@@ -195,7 +195,7 @@ It also stands down outside an interactive terminal session, because a print-mod
 A run of keep-warm turns is capped: once an idle stretch would pass the cap, no further keep-warm turn is scheduled, and the next real request pays the one rewrite it would have paid anyway.
 Other harnesses are untouched, because their cache lifetimes are not verified.
 
-The file is local and gitignored, read by pattern rather than executed, and an environment variable of the same name overrides each key:
+The file is local and gitignored, read by pattern rather than executed, a value in it may be quoted and may carry a trailing `# comment`, and an environment variable of the same name overrides each key:
 
 - `FM_CLAUDE_KEEPWARM=on|off` turns it on or off; the default is `on`; `off`, `OFF`, `Off`, `0`, `false`, and `no` turn it off, and any other value leaves it on.
 - `FM_CLAUDE_KEEPWARM_INTERVAL=<seconds>` is the quiet time after a turn before the keep-warm turn, from 300 to 3300; the default is 3000.

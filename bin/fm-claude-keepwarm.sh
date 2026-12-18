@@ -77,7 +77,8 @@
 # races this firing into the same turn is still handled exactly as usual.
 #
 # CONFIGURATION: config/claude-keepwarm.env, local and gitignored, read by
-# pattern and never executed. Each key in the environment overrides the file.
+# pattern and never executed; a value may be quoted and may carry a trailing
+# `# comment`. Each key in the environment overrides the file.
 #   FM_CLAUDE_KEEPWARM=on|off            default on; off, OFF, Off, 0, false,
 #                                        or no turns it off, any other value on
 #   FM_CLAUDE_KEEPWARM_INTERVAL=<secs>   idle seconds after a Stop before the
@@ -144,7 +145,7 @@ setting() {  # <key>
   local key=$1 value
   value=$(printenv "$key" 2>/dev/null || true)
   if [ -z "$value" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ]; then
-    value=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$key=\([A-Za-z0-9]\{1,\}\)[[:space:]]*\$/\2/p" \
+    value=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$key=\([\"']\{0,1\}\)\([A-Za-z0-9]\{1,\}\)\2\([[:space:]]\{1,\}#.*\)\{0,1\}[[:space:]]*\$/\3/p" \
       "$CONFIG_FILE" 2>/dev/null | tail -n 1)
   fi
   printf '%s' "$value"
