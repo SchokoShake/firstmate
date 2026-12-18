@@ -157,9 +157,14 @@ test_repeated_outcome_record_is_settled() {
 
 test_unproven_outcome_record_needs_the_turn() {
   local dir state variant
-  for variant in unsurfaced unread-note afk; do
+  for variant in unsurfaced mid-turn unread-note afk; do
     dir=$(outcome_case "outcome-$variant" 'done: PR https://example.test/owner/repo/pull/1 checks green'); state="$dir/state"
     case "$variant" in
+      mid-turn)
+        touch -t "$(date -d "@$(( $(date +%s) - 300 ))" +%Y%m%d%H%M.%S 2>/dev/null \
+          || date -r "$(( $(date +%s) - 300 ))" +%Y%m%d%H%M.%S)" "$state/child.turn-ended"
+        record_surfaced_signal "$dir"
+        ;;
       unread-note)
         record_surfaced_signal "$dir"
         printf 'note: the captain asked for a changelog line\n' > "$state/other.status"
@@ -180,7 +185,7 @@ test_unproven_outcome_record_needs_the_turn() {
     grep -Fq 'CONTEXT child: ship · no-mistakes · window firstmate:fm-child' "$dir/out" \
       || fail "$variant: the outcome's task context is missing: $(cat "$dir/out")"
   done
-  pass "an outcome not yet surfaced, an unread status line beside it, or away mode keeps the turn's acknowledgement"
+  pass "an outcome not yet surfaced, surfaced only mid-turn, beside an unread status line, or in away mode keeps the turn's acknowledgement"
 }
 
 test_recovery_with_nothing_to_present_is_settled() {

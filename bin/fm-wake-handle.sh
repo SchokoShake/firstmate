@@ -23,8 +23,9 @@
 # A presentation is routine only when it has no UNREAD STATUS and no OPEN
 # DECISIONS section and either of these holds:
 #   - every drained record is an inactive-outcome record whose exact terminal
-#     status line an earlier task-specific wake already carried, which the shared
-#     classifier proves (bin/fm-classify-lib.sh inactive_outcome_repeats_surfaced);
+#     status line an earlier task-specific wake already carried after the
+#     worker's turn had ended, which the shared classifier proves
+#     (bin/fm-classify-lib.sh inactive_outcome_repeats_surfaced);
 #   - the drain printed nothing at all, so the acknowledgement only closes a
 #     monitoring-recovery episode that has nothing to present.
 # Any other record, including one of a kind this script does not know, and

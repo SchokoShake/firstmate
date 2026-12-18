@@ -2518,14 +2518,25 @@ prime_stale_hash() {
   printf '1\n' > "$state/.count-$key"
 }
 
-# surface_done_signal <dir> <task> <window> <status-text>: let a real watcher
-# cycle surface <task>'s captain-relevant status as a signal wake, then
+# surface_done_signal <dir> <task> <window> <status-text> [open]: let a real
+# watcher cycle surface <task>'s captain-relevant status as a signal wake, then
 # acknowledge it, so its surfaced facts are on record exactly as in production.
+# The worker's turn ends after it writes the line, unless "open" keeps the turn
+# that wrote it running, so its last turn end is older than the line.
 surface_done_signal() {
-  local dir=$1 task=$2 window=$3 text=$4 state fakebin out pid
+  local dir=$1 task=$2 window=$3 text=$4 turn=${5:-ended} state fakebin out pid now
   state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/surface.out"
+  now=$(date +%s)
   printf 'window=%s\nkind=ship\n' "$window" > "$state/$task.meta"
   printf '%s\n' "$text" > "$state/$task.status"
+  : > "$state/$task.turn-ended"
+  if [ "$turn" = open ]; then
+    set_mtime $((now - 300)) "$state/$task.turn-ended"
+  else
+    set_mtime $((now - 60)) "$state/$task.status"
+    set_mtime $((now - 30)) "$state/$task.turn-ended"
+  fi
+  prime_turnend_seen "$state/$task.turn-ended"
   watch_bg "$state" "$fakebin" "$out"
   pid=$!
   wait_for_exit "$pid" 40 || fail "watcher did not surface $task's captain-relevant line: $(cat "$out")"
@@ -2574,7 +2585,7 @@ test_resting_stale_with_new_facts_surfaced() {
     case "$case_name" in
       turn-ended)
         # A turn that ended after the surfaced wake is a fact firstmate has not seen.
-        : > "$state/rest.turn-ended"
+        touch "$state/rest.turn-ended"
         prime_turnend_seen "$state/rest.turn-ended"
         ;;
       run-step) crew='state: parked · source: run-step · awaiting approval at review' ;;
@@ -2588,6 +2599,86 @@ test_resting_stale_with_new_facts_surfaced() {
     grep -F "$(printf '\tstale\t')$window" "$state/.wake-queue" >/dev/null || fail "the $case_name stale was not enqueued"
   done
   pass "a resting stale still wakes firstmate after a later turn end, a run-step verdict, a blocked state, or in away mode"
+}
+
+# A worker that writes its done: line and keeps working in the same turn, then
+# stops mid-turn at a permission prompt with no turn end, never rested after that
+# line: its new idle screen wakes firstmate though its status, turn-end mark, and
+# current state all match the surfaced wake. Once its turn ends, the wake that
+# carries the turn end records it at rest, and an unchanged redraw is settled.
+test_done_then_mid_turn_stop_wakes_until_turn_ends() {
+  local dir state fakebin out capture window pid
+  dir=$(make_case done-mid-turn); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-midturn"
+  surface_done_signal "$dir" midturn "$window" 'done: PR https://example.test/pr/12' open
+  export FM_FAKE_CREW_STATE='state: done · source: status-log · PR https://example.test/pr/12'
+
+  printf 'Allow edit to src/app.ts?  1. Yes  2. No' > "$capture"
+  prime_stale_hash "$state" "$window" 'Allow edit to src/app.ts?  1. Yes  2. No'
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a worker stopped mid-turn after its done: line was absorbed as a resting repeat"
+  grep -Fx "stale: $window" "$out" >/dev/null || fail "the mid-turn stop did not print its stale reason: $(cat "$out")"
+  grep -F "$(printf '\tstale\t')$window" "$state/.wake-queue" >/dev/null || fail "the mid-turn stop was not enqueued"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the mid-turn stop"
+
+  touch "$state/midturn.turn-ended"
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "the turn end after the done: line did not wake firstmate"
+  grep -F "signal: $state/midturn.turn-ended" "$out" >/dev/null || fail "the turn end did not print its signal: $(cat "$out")"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the turn end"
+
+  printf 'idle prompt after the finish' > "$capture"
+  prime_stale_hash "$state" "$window" 'idle prompt after the finish'
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "a redraw after the turn end was surfaced again: $(cat "$out")"
+  fi
+  reap "$pid"
+  grep -F "absorbed stale (done, unchanged since its last surfaced wake): $window" "$state/.watch-triage.log" >/dev/null \
+    || fail "the redraw after the turn end was not absorbed as a resting repeat"
+  unset FM_FAKE_CREW_STATE
+  pass "a worker stopped mid-turn after its done: line wakes firstmate, and once its turn ends a redraw is settled"
+}
+
+# A firstmate memo written after the worker's turn ended is not the worker's own
+# line: the next wake that records the same status content still finds the worker
+# at rest, so a redraw after it is settled.
+test_firstmate_note_after_turn_end_keeps_rest() {
+  local dir state fakebin out capture window pid
+  dir=$(make_case note-after-rest); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-noted"
+  surface_done_signal "$dir" noted "$window" 'done: PR https://example.test/pr/13'
+  FM_STATE_OVERRIDE="$state" "$ROOT/bin/fm-status-note.sh" noted 'relayed the PR to the captain' 2>/dev/null \
+    || fail "could not write firstmate's memo"
+  export FM_FAKE_CREW_STATE='state: parked · source: run-step · awaiting approval at review'
+
+  # A run-step verdict the surfaced signal never read is new, so this screen wakes.
+  printf 'gate pane 1' > "$capture"
+  prime_stale_hash "$state" "$window" 'gate pane 1'
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a run-step verdict the surfaced wake never read did not wake firstmate"
+  grep -Fx "stale: $window" "$out" >/dev/null || fail "the new verdict did not print its stale reason: $(cat "$out")"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the new verdict's stale"
+
+  printf 'gate pane 2' > "$capture"
+  prime_stale_hash "$state" "$window" 'gate pane 2'
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "firstmate's memo after the turn end made a resting worker's redraw wake: $(cat "$out")"
+  fi
+  reap "$pid"
+  grep -F "absorbed stale (parked, unchanged since its last surfaced wake): $window" "$state/.watch-triage.log" >/dev/null \
+    || fail "the redraw after firstmate's memo was not absorbed as a resting repeat"
+  unset FM_FAKE_CREW_STATE
+  pass "a firstmate memo after the worker's turn ended does not stop its redraws from being settled"
 }
 
 # A paused worker is not provably working, so its signals reach firstmate at
@@ -3292,6 +3383,8 @@ test_afk_present_reverts_watcher_to_one_shot
 test_afk_paused_changed_pane_hands_off_plain_stale
 test_resting_stale_repeat_absorbed
 test_resting_stale_with_new_facts_surfaced
+test_done_then_mid_turn_stop_wakes_until_turn_ends
+test_firstmate_note_after_turn_end_keeps_rest
 test_resting_crew_under_working_line_wakes_on_every_new_screen
 test_away_mode_moved_idle_screen_restarts_busy_turn_timer
 test_away_mode_idle_screen_keeps_busy_turn_timer

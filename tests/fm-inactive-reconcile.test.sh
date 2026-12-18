@@ -593,13 +593,19 @@ test_already_surfaced_outcome_settles_without_wake() {
   pass "an inactive outcome an earlier wake already carried is settled with a receipt naming that wake"
 }
 
-# A status line written after that wake, an outcome with no matching terminal
-# line, or away mode keeps today's presentation path.
+# A status line written after that wake, a wake that carried the line before the
+# worker's turn ended, an outcome with no matching terminal line, or away mode
+# keeps today's presentation path.
 test_unsurfaced_outcome_variants_still_queue() {
   local variant
-  for variant in changed-status run-step-only afk; do
+  for variant in changed-status mid-turn run-step-only afk; do
     make_world "unsurfaced-$variant"
     case "$variant" in
+      mid-turn)
+        write_child "$MAIN" child 'done: PR https://example.test/owner/repo/pull/1 checks green'
+        set_mtime $(( $(date +%s) - 300 )) "$MAIN/state/child.turn-ended"
+        record_surfaced_signal "$MAIN" child
+        ;;
       changed-status)
         write_child "$MAIN" child 'working: validating'
         record_surfaced_signal "$MAIN" child
@@ -620,7 +626,7 @@ test_unsurfaced_outcome_variants_still_queue() {
     [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 1 ] || fail "$variant: the outcome was not queued for presentation"
     [ "$(outcome_count "$MAIN" pending)" = 1 ] || fail "$variant: the outcome lost its pending receipt"
   done
-  pass "an outcome with a newer status line, no matching terminal line, or in away mode is still queued"
+  pass "an outcome with a newer status line, a mid-turn surfaced line, no matching terminal line, or in away mode is still queued"
 }
 
 test_main_direct_terminal_presentation_receipt

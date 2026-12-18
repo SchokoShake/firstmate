@@ -1296,6 +1296,13 @@ _fm_repeat_mtime() {  # <file>
   fi
 }
 
+# 0 when epoch <a> is not older than epoch <b>; 1 when either is not a number.
+_fm_repeat_not_older() {  # <a> <b>
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  case "$2" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$1" -ge "$2" ]
+}
+
 # Digest of a status log's worker-visible content: the lines last_status_line
 # considers, so a `note: firstmate:` memo written while handling a wake never
 # reads as a new fact. "none" for a missing log.
@@ -1342,22 +1349,41 @@ surfaced_facts_value() {  # <record> <key>
 }
 
 # Record the facts a just-enqueued task-specific wake carries to firstmate: the
-# task's status content digest, last status line, turn-end mark, and the
-# current-state verdict when the caller read one. The durable queue guarantees an
-# enqueued wake is presented before it is acknowledged, so this records what
-# firstmate sees. <via> names the wake (signal or stale) for the record's reader.
-# Best effort: a failed write leaves the previous record or none, and a missing
-# record only ever reads as new facts.
+# task's status content digest, last status line, turn-end mark, the current-state
+# verdict when the caller read one, and whether the worker was at rest: rest=yes
+# only when its turn-end mark is not older than its last own status line. A log
+# keeps no line times, so its mtime bounds that line from above. A `note:
+# firstmate:` memo appended later moves that mtime, so while the status content,
+# which skips such memos, still matches the previous record, that record's time
+# bounds the line too, and that record's rest carries over under a turn-end mark
+# not older than its own. The durable queue guarantees an enqueued wake is
+# presented before it is acknowledged, so this records what firstmate sees.
+# <via> names the wake (signal or stale) for the record's reader. Best effort: a
+# failed write leaves the previous record or none, and a missing record only
+# ever reads as new facts.
 surfaced_facts_record() {  # <state> <task> <via> [<verdict-line>]
-  local state=$1 task=$2 via=$3 verdict=${4-} path tmp
+  local state=$1 task=$2 via=$3 verdict=${4-} path tmp status turn rest=no
   [ -n "$task" ] || return 0
   path=$(surfaced_facts_path "$state" "$task")
   tmp="$path.tmp.$$"
+  status=$(status_content_digest "$state/$task.status")
+  turn=$(task_turn_mark "$state" "$task")
+  if _fm_repeat_not_older "$turn" "$(_fm_repeat_mtime "$state/$task.status")"; then
+    rest=yes
+  elif [ "$(surfaced_facts_value "$path" status)" = "$status" ]; then
+    if _fm_repeat_not_older "$turn" "$(surfaced_facts_value "$path" at)"; then
+      rest=yes
+    elif [ "$(surfaced_facts_value "$path" rest)" = yes ] \
+      && _fm_repeat_not_older "$turn" "$(surfaced_facts_value "$path" turn)"; then
+      rest=yes
+    fi
+  fi
   if {
     printf 'at=%s\n' "$(date +%s)"
     printf 'via=%s\n' "$via"
-    printf 'status=%s\n' "$(status_content_digest "$state/$task.status")"
-    printf 'turn=%s\n' "$(task_turn_mark "$state" "$task")"
+    printf 'status=%s\n' "$status"
+    printf 'turn=%s\n' "$turn"
+    printf 'rest=%s\n' "$rest"
     printf 'last=%s\n' "$(_fm_repeat_flat "$(last_status_line "$state/$task.status")")"
     printf 'crew=%s\n' "$(_fm_repeat_flat "$verdict")"
   } > "$tmp" 2>/dev/null; then
@@ -1382,8 +1408,9 @@ task_reengaged() {  # <state> <task> <window>
   return 0
 }
 
-# 0 when <task>'s facts are exactly what its last surfaced wake carried: the same
-# status content and turn-end mark, and a current-state verdict that matches the
+# 0 when <task>'s facts are exactly what its last surfaced wake carried, and that
+# wake found the worker at rest (surfaced_facts_record rest=yes): the same status
+# content and turn-end mark, and a current-state verdict that matches the
 # recorded one or, when that wake recorded none, is itself derived from the
 # unchanged status log (source: status-log). A turn that ended after the wake, a
 # new status line, or a verdict from a run or pane that wake never read is new.
@@ -1391,6 +1418,7 @@ surfaced_facts_unchanged() {  # <state> <task> <verdict-line>
   local state=$1 task=$2 verdict=$3 rec recorded
   rec=$(surfaced_facts_path "$state" "$task")
   [ -f "$rec" ] || return 1
+  [ "$(surfaced_facts_value "$rec" rest)" = yes ] || return 1
   case "$verdict" in state:*) ;; *) return 1 ;; esac
   [ "$(surfaced_facts_value "$rec" status)" = "$(status_content_digest "$state/$task.status")" ] || return 1
   [ "$(surfaced_facts_value "$rec" turn)" = "$(task_turn_mark "$state" "$task")" ] || return 1
@@ -1415,14 +1443,16 @@ stale_repeats_resting_facts() {  # <state> <task> <verdict-line>
 
 # 0 when an inactive terminal outcome only repeats a result firstmate was already
 # shown: <task>'s last status line is the terminal line for <outcome> (done or
-# failed), a task-specific wake already carried that exact line, and the status
-# content has not changed since. A `done` reached only through a run step, with
-# no matching terminal line, is never a repeat.
+# failed), a task-specific wake already carried that exact line and found the
+# worker at rest (surfaced_facts_record rest=yes), and the status content has not
+# changed since. A `done` reached only through a run step, with no matching
+# terminal line, is never a repeat.
 inactive_outcome_repeats_surfaced() {  # <state> <task> <done|failed>
   local state=$1 task=$2 outcome=$3 rec last
   case "$outcome" in done|failed) ;; *) return 1 ;; esac
   rec=$(surfaced_facts_path "$state" "$task")
   [ -f "$rec" ] || return 1
+  [ "$(surfaced_facts_value "$rec" rest)" = yes ] || return 1
   last=$(last_status_line "$state/$task.status")
   [ -n "$last" ] || return 1
   [ "$(status_line_verb "$last")" = "$outcome" ] || return 1

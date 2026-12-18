@@ -1257,7 +1257,8 @@ EOF
           # authoritative source fm-crew-state.sh itself already prioritizes
           # over the log) a chance to override before trusting the log.
           # A resting crew (done, parked, or paused) whose facts all match its
-          # last surfaced wake is only a redrawn pane, so that hash is absorbed.
+          # last surfaced wake, which found its turn ended after its last own
+          # status line, is only a redrawn pane, so that hash is absorbed.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             crew_line=$(crew_state_line "$task")
             if [ "$(crew_absorb_class_of_line "$crew_line")" = working ]; then

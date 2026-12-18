@@ -28,8 +28,9 @@
 # In a main home, a presentation-stage record is acknowledged by fm-wake-drain
 # only after its corresponding inactive-outcome wake is handled, unless, outside
 # away mode, an earlier task-specific wake already carried the exact terminal line
-# (fm-classify-lib.sh inactive_outcome_repeats_surfaced); that record becomes
-# presented at once, and its presented_by field names the wake that carried it.
+# after the worker's turn had ended (fm-classify-lib.sh
+# inactive_outcome_repeats_surfaced); that record becomes presented at once, and
+# its presented_by field names the wake that carried it.
 # A receipt is intentionally independent of .hb-surfaced-* bookkeeping.
 #
 # New fm-terminal-outcome.v1 receipts contain schema, fingerprint, task_id,
@@ -211,10 +212,10 @@ queue_notice_once() { # <record> <key> <payload>
 }
 
 # Settle a presentation-stage record whose terminal line an earlier task-specific
-# wake already carried to firstmate (fm-classify-lib.sh
-# inactive_outcome_repeats_surfaced): the receipt names that wake, then becomes
-# presented without queueing a duplicate wake. Away mode never settles here, so
-# its daemon still receives every inactive-outcome wake.
+# wake already carried to firstmate after the worker's turn had ended
+# (fm-classify-lib.sh inactive_outcome_repeats_surfaced): the receipt names that
+# wake, then becomes presented without queueing a duplicate wake. Away mode never
+# settles here, so its daemon still receives every inactive-outcome wake.
 settle_repeated_presentation() { # <record> <task>
   local record=$1 task=$2 facts via at
   facts=$(surfaced_facts_path "$STATE" "$task")
