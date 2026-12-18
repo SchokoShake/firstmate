@@ -675,13 +675,15 @@ test_ship_project_memory_wording() {
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode no-mistakes >/dev/null 2>&1
   brief="$home/data/$id/brief.md"
   assert_present "$brief" "brief was not scaffolded"
-  assert_grep "Record only project knowledge useful to almost every future session." "$brief" \
-    "project-memory contract lost the durable-knowledge bar"
-  assert_grep "prefer a pointer to the authoritative file, command, or doc over copying the detail" "$brief" \
-    "project-memory contract lost pointer-over-copy guidance"
-  assert_grep "lacks \`## Maintaining this file\`, add that short self-governance section" "$brief" \
-    "project-memory contract lost the self-governance add-in-same-pass rule"
-  pass "fm-brief.sh: ship project-memory wording carries the AGENTS.md authoring bar"
+  assert_grep "is a short operating file, not a feature description" "$brief" \
+    "project-memory contract lost the short-operating-file bar"
+  assert_grep "A normal feature change does not touch \`AGENTS.md\`" "$brief" \
+    "project-memory contract lost the feature-changes-stay-out rule"
+  assert_grep "run \`$ROOT/bin/fm-ensure-agents-md.sh .\` in the worktree as your last step before your final commit" "$brief" \
+    "project-memory contract lost the run-the-helper-last step"
+  assert_grep "If it refuses, cut before adding" "$brief" \
+    "project-memory contract lost the cut-before-adding refusal rule"
+  pass "fm-brief.sh: ship project-memory wording carries the AGENTS.md contract"
 }
 
 test_herdr_lab_contract_is_explicit_and_complete() {

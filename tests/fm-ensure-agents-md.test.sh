@@ -6,6 +6,51 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 TMP_ROOT=$(fm_test_tmproot fm-ensure-agents-md)
+BUDGET=12000
+
+# The canonical self-governance section, one line per output line.
+maintenance_lines() {
+  printf '%s\n' \
+    '## Maintaining this file' \
+    '' \
+    'This file holds only what almost every session needs and the code cannot show: what the project is in one short paragraph, plain commands to set up, test, lint, and run, hard rules, pitfalls that already cost someone time, and a short map with one line per folder or entry point.' \
+    "It never holds how a feature works, feature lists or history, design narrative, balance numbers or measurement results, or long tool option lists; those live in the code, tests, PRs, the README, or a \`docs/\` file with a one-line pointer here saying when to read it." \
+    'A normal feature change does not touch this file: add a line only for a new command, hard rule, or pitfall the next session would otherwise hit, and cut something when the file nears its budget.' \
+    "Budget: $BUDGET bytes; a file over it may shrink but never grow, and one under it may not cross it, so cut before adding."
+}
+
+# pad_to <file> <bytes>: append one filler line so <file> is exactly <bytes> long.
+pad_to() {
+  local file=$1 want=$2 have
+  have=$(wc -c < "$file" | tr -d '[:space:]')
+  [ "$want" -gt "$have" ] || fail "pad_to: $file is already $have bytes"
+  head -c "$((want - have - 1))" /dev/zero | tr '\0' 'x' >> "$file"
+  printf '\n' >> "$file"
+}
+
+# size_of <file>: print <file>'s size in bytes.
+size_of() {
+  wc -c < "$1" | tr -d '[:space:]'
+}
+
+# clone_with_memory <name> <bytes> [file]: commit a memory file of <bytes> bytes
+# that already carries the canonical section (AGENTS.md with a CLAUDE.md symlink,
+# or a lone real CLAUDE.md when [file] is CLAUDE.md) to a seed repo and clone it,
+# so the clone's origin/HEAD holds that file. Prints the clone path.
+clone_with_memory() {
+  local name=$1 bytes=$2 file=${3:-AGENTS.md} seed clone
+  seed="$TMP_ROOT/$name.seed"
+  clone="$TMP_ROOT/$name"
+  mkdir -p "$seed"
+  git -C "$seed" init -q
+  { printf '# Project\n\n'; maintenance_lines; } > "$seed/$file"
+  pad_to "$seed/$file" "$bytes"
+  [ "$file" = CLAUDE.md ] || ln -s AGENTS.md "$seed/CLAUDE.md"
+  git -C "$seed" add -A
+  git -C "$seed" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qm seed
+  git clone -q "$seed" "$clone"
+  printf '%s\n' "$clone"
+}
 
 test_created_agents_md_includes_self_governance() {
   local repo agents
@@ -16,15 +61,9 @@ test_created_agents_md_includes_self_governance() {
   assert_present "$agents" "AGENTS.md was not created"
   assert_present "$repo/CLAUDE.md" "CLAUDE.md symlink was not created"
   [ -L "$repo/CLAUDE.md" ] || fail "CLAUDE.md is not a symlink"
-  assert_grep "## Maintaining this file" "$agents" "self-governance section heading missing"
-  assert_grep "Keep this file for knowledge useful to almost every future agent session in this project." "$agents" \
-    "self-governance section lost the future-session bar"
-  assert_grep "Do not repeat what the codebase already shows; point to the authoritative file or command instead." "$agents" \
-    "self-governance section lost pointer-over-copy guidance"
-  assert_grep "Prefer rewriting or pruning existing entries over appending new ones." "$agents" \
-    "self-governance section lost rewrite-or-prune guidance"
-  assert_grep "When updating this file, preserve this bar for all agents and keep entries concise." "$agents" \
-    "self-governance section lost all-agents maintenance guidance"
+  maintenance_lines > "$repo/.expected-section"
+  tail -n "$(wc -l < "$repo/.expected-section")" "$agents" | cmp -s - "$repo/.expected-section" \
+    || fail "created AGENTS.md does not end with the canonical self-governance section"
   pass "fm-ensure-agents-md.sh: created AGENTS.md includes self-governance section"
 }
 
@@ -45,7 +84,7 @@ EOF
     "promotion lost existing CLAUDE.md content"
   count=$(grep -Fc "## Maintaining this file" "$agents")
   [ "$count" -eq 1 ] || fail "promotion wrote $count self-governance sections"
-  assert_grep "Keep this file for knowledge useful to almost every future agent session in this project." "$agents" \
+  assert_grep "Budget: $BUDGET bytes" "$agents" \
     "promoted AGENTS.md missing self-governance wording"
   pass "fm-ensure-agents-md.sh: promoted CLAUDE.md includes self-governance section"
 }
@@ -128,15 +167,7 @@ test_existing_crlf_agents_md_with_section_stays_unchanged() {
   local repo agents out count
   repo="$TMP_ROOT/crlf-formed-project"
   mkdir -p "$repo"
-  printf '%s\r\n' \
-    '# Existing agent memory' \
-    '' \
-    '## Maintaining this file' \
-    '' \
-    'Keep this file for knowledge useful to almost every future agent session in this project.' \
-    'Do not repeat what the codebase already shows; point to the authoritative file or command instead.' \
-    'Prefer rewriting or pruning existing entries over appending new ones.' \
-    'When updating this file, preserve this bar for all agents and keep entries concise.' > "$repo/AGENTS.md"
+  { printf '# Existing agent memory\n\n'; maintenance_lines; } | sed 's/$/\r/' > "$repo/AGENTS.md"
   ln -s AGENTS.md "$repo/CLAUDE.md"
   agents="$repo/AGENTS.md"
   cp "$agents" "$repo/.before"
@@ -163,17 +194,7 @@ test_existing_crlf_agents_md_without_section_preserves_crlf() {
   out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$repo" 2>&1) \
     || fail "fm-ensure-agents-md.sh failed injecting into CRLF AGENTS.md"
   assert_contains "$out" "updated:" "CRLF AGENTS.md injection did not report an update"
-  printf '%s\r\n' \
-    '# Existing agent memory' \
-    '' \
-    'Run tests with make test.' \
-    '' \
-    '## Maintaining this file' \
-    '' \
-    'Keep this file for knowledge useful to almost every future agent session in this project.' \
-    'Do not repeat what the codebase already shows; point to the authoritative file or command instead.' \
-    'Prefer rewriting or pruning existing entries over appending new ones.' \
-    'When updating this file, preserve this bar for all agents and keep entries concise.' > "$repo/.expected"
+  { printf '# Existing agent memory\n\nRun tests with make test.\n\n'; maintenance_lines; } | sed 's/$/\r/' > "$repo/.expected"
   cmp -s "$repo/.expected" "$agents" \
     || fail "CRLF AGENTS.md injection did not preserve CRLF line endings"
   cp "$agents" "$repo/.after-first"
@@ -200,6 +221,89 @@ test_lowercase_agents_md_refuses_case_fragile_symlink() {
   pass "fm-ensure-agents-md.sh: refuses a case-variant lowercase agents.md (issue #389)"
 }
 
+test_budget_under_budget_passes() {
+  local clone out
+  clone=$(clone_with_memory budget-under 4000)
+  printf 'Pitfall: run make setup before make test.\n' >> "$clone/AGENTS.md"
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
+    || fail "an under-budget AGENTS.md that grew was refused: $out"
+  assert_contains "$out" "unchanged:" "under-budget AGENTS.md was not reported unchanged"
+  pass "fm-ensure-agents-md.sh: an AGENTS.md under the budget passes"
+}
+
+test_budget_over_and_grown_refuses() {
+  local clone out rc
+  clone=$(clone_with_memory budget-over-grown 15000)
+  printf 'How the new feature works.\n' >> "$clone/AGENTS.md"
+  cp "$clone/AGENTS.md" "$clone/.before"
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "an over-budget AGENTS.md that grew was accepted"
+  assert_contains "$out" "over budget: AGENTS.md in $(cd "$clone" && pwd -P) is 15027 bytes" \
+    "refusal did not name the file and its size"
+  assert_contains "$out" "larger than the 15000 bytes on the default branch; cut it to 15000 bytes or less" \
+    "refusal did not say how far to cut"
+  cmp -s "$clone/.before" "$clone/AGENTS.md" || fail "the refusal modified AGENTS.md"
+
+  clone=$(clone_with_memory budget-crossing 11990)
+  pad_to "$clone/AGENTS.md" 12001
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "an AGENTS.md that crossed the budget was accepted"
+  assert_contains "$out" "cut it to $BUDGET bytes or less" \
+    "crossing refusal did not say how far to cut"
+  pass "fm-ensure-agents-md.sh: an AGENTS.md over the budget that grew is refused"
+}
+
+test_budget_over_and_shrunk_or_unchanged_passes() {
+  local clone out
+  clone=$(clone_with_memory budget-over-unchanged 15000)
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
+    || fail "an unchanged over-budget AGENTS.md was refused: $out"
+
+  clone=$(clone_with_memory budget-over-shrunk 15000)
+  head -c 13999 "$clone/AGENTS.md" > "$clone/.shrunk"
+  printf '\n' >> "$clone/.shrunk"
+  mv "$clone/.shrunk" "$clone/AGENTS.md"
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
+    || fail "a shrunk over-budget AGENTS.md was refused: $out"
+
+  # A lone real CLAUDE.md on the default branch is the baseline its promotion is held to.
+  clone=$(clone_with_memory budget-over-promoted 15000 CLAUDE.md)
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1) \
+    || fail "promoting an unchanged over-budget CLAUDE.md was refused: $out"
+  assert_contains "$out" "promoted:" "over-budget CLAUDE.md was not promoted"
+  [ "$(size_of "$clone/AGENTS.md")" -eq 15000 ] || fail "promotion changed the memory file size"
+  pass "fm-ensure-agents-md.sh: an AGENTS.md over the budget that shrank or stayed passes"
+}
+
+test_budget_without_default_branch_applies_budget_alone() {
+  local repo clone out rc
+  repo="$TMP_ROOT/budget-no-git"
+  mkdir -p "$repo"
+  { printf '# Project\n\n'; maintenance_lines; } > "$repo/AGENTS.md"
+  ln -s AGENTS.md "$repo/CLAUDE.md"
+  pad_to "$repo/AGENTS.md" "$BUDGET"
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$repo" 2>&1) \
+    || fail "an AGENTS.md exactly at the budget was refused: $out"
+  printf 'x\n' >> "$repo/AGENTS.md"
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$repo" 2>&1)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "an over-budget AGENTS.md outside git was accepted"
+  assert_contains "$out" "no default branch to compare against" \
+    "budget-alone refusal did not say why it skipped the comparison"
+
+  # A clone whose origin/HEAD is unset cannot claim its unchanged size is allowed.
+  clone=$(clone_with_memory budget-no-origin-head 15000)
+  git -C "$clone" remote set-head origin -d >/dev/null
+  out=$("$ROOT/bin/fm-ensure-agents-md.sh" "$clone" 2>&1)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "an over-budget AGENTS.md without origin/HEAD was accepted"
+  assert_contains "$out" "cut it to $BUDGET bytes or less" \
+    "budget-alone refusal did not say how far to cut"
+  pass "fm-ensure-agents-md.sh: without a default branch the budget alone applies"
+}
+
 test_created_agents_md_includes_self_governance
 test_promoted_claude_md_includes_self_governance
 test_promoted_claude_md_without_trailing_newline_keeps_blank_separator
@@ -209,3 +313,7 @@ test_existing_agents_md_with_section_reports_unchanged
 test_existing_crlf_agents_md_with_section_stays_unchanged
 test_existing_crlf_agents_md_without_section_preserves_crlf
 test_lowercase_agents_md_refuses_case_fragile_symlink
+test_budget_under_budget_passes
+test_budget_over_and_grown_refuses
+test_budget_over_and_shrunk_or_unchanged_passes
+test_budget_without_default_branch_applies_budget_alone
