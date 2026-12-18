@@ -63,7 +63,9 @@
 #                       block and deliberately never arms the watcher itself.
 #
 # Those nine names are also the runtime-bound stage list below, so a truncated
-# startup can name exactly which of them never ran.
+# startup can name exactly which of them never ran. A re-emit after a
+# compaction keeps all nine in this order but shortens steps 5, 6, and 8: see
+# --reemit below.
 #
 # NO NETWORK ON THE BLOCKING PATH. This digest runs on a session-open hook that
 # blocks session initialization, so anything it waits for is time the captain
@@ -156,17 +158,18 @@
 # registry; every other harness neither writes it nor reports its absence.
 # bin/fm-board-session-lib.sh owns both routes and the registry liveness rule.
 #
-# BOUNDED PROJECTION: the digest is read whole into the first turn and again
-# after every compaction, so every section that grows with the fleet prints a
-# bounded projection of its source plus the one command that fetches the rest,
-# in the bin/fm-bearings-snapshot.sh shape: TOON-style tables, capped fields,
-# and a disclosed remainder. The read-once contract tells the agent to trust the
-# projection and run a fetch command only when a turn needs that detail. What
-# stays whole is what the first turn acts on and cannot rediscover cheaply: the
-# lock, bootstrap, wake queue, OPEN DECISIONS, UNREAD STATUS, and supervision
-# block print exactly as their owners emit them, and data/secondmates.md,
-# data/captain.md, data/captain-shared.md, and data/learnings.md print in full
-# (config/startup-memory-budget and the /stow skill own their size).
+# BOUNDED PROJECTION: the digest is read whole into the first turn, so every
+# section that grows with the fleet prints a bounded projection of its source
+# plus the one command that fetches the rest, in the bin/fm-bearings-snapshot.sh
+# shape: TOON-style tables, capped fields, and a disclosed remainder. The
+# read-once contract tells the agent to trust the projection and run a fetch
+# command only when a turn needs that detail. What stays whole is what the first
+# turn acts on and cannot rediscover cheaply: the lock, bootstrap, wake queue,
+# OPEN DECISIONS, UNREAD STATUS, and supervision block print exactly as their
+# owners emit them, and data/secondmates.md, data/captain.md,
+# data/captain-shared.md, and data/learnings.md print in full
+# (config/startup-memory-budget and the /stow skill own their size). A re-emit
+# after a compaction is leaner still: see --reemit below.
 #
 # BACKLOG DIGEST: the startup listing is a RECOVERY input, not a reporting
 # surface, so it carries what this turn can act on and nothing else.
@@ -283,6 +286,27 @@
 #             this session's own harness holds as its own, so the re-emit
 #             proceeds, while a lock another live session took meanwhile still
 #             produces the ordinary read-only path.
+#             A re-emit after a compaction (`--source compact`, or no --source)
+#             is also LEAN, because a compaction changes no durable record, its
+#             conversation summary still describes the fleet, and the turn after
+#             it acts on very little: it reprints the lock, bootstrap, wake queue
+#             with its OPEN DECISIONS and UNREAD STATUS, the supervision block,
+#             any MACHINE RESTART section, the AFK line, public commitments,
+#             network checks, data/captain.md, and data/captain-shared.md, and
+#             nothing else. FLEET STATE becomes a count of the recorded work, the
+#             ids of status logs without a meta (bounded, with the command that
+#             lists the rest), and the exact commands that show them, with no
+#             backlog listing and no endpoint probe, and CONTEXT prints
+#             data/projects.md, data/secondmates.md, and data/learnings.md as one
+#             line each: ABSENT, present but empty, or size and the exact command
+#             that prints it. A re-emit after a /clear (`--source clear`)
+#             reprints the full FLEET STATE and CONTEXT sections and the startup
+#             read-once contract, because no conversation summary survives a
+#             /clear. Both forms' first lines tell the model to read the whole
+#             re-emit, and the saved file when only a preview arrived: Claude Code
+#             delivers a hook output over its inline limit as a saved file plus
+#             a short preview, and UNREAD STATUS lines are presented only once
+#             (docs/verification/supervision.md records the measurement).
 #
 #   --source  The native session-open source, supplied only by
 #             fm-sessionstart-run.sh. A genuine `startup` that owns the active
@@ -453,6 +477,8 @@ TITLE_CAP=80
 DECISION_TITLE_CAP=60
 DECISION_ASK_CAP=160
 PROJECT_CLAUSE_CAP=100
+# Status logs without a meta named by id in the lean re-emit's FLEET STATE.
+ORPHAN_ID_LIMIT=10
 
 RULE='================================================================================'
 SUBRULE='--------------------------------------------------------------------------------'
@@ -477,6 +503,20 @@ print_file_or_absent() {
     fi
   else
     printf 'ABSENT\n'
+  fi
+}
+
+# print_file_pointer <path> <label>: the lean re-emit's one line for a file it
+# does not reprint, keeping absence as explicit as print_file_or_absent does.
+print_file_pointer() {
+  local path=$1 label=$2 bytes
+  if [ ! -f "$path" ]; then
+    printf '%s: ABSENT\n' "$label"
+  elif [ ! -s "$path" ]; then
+    printf '%s: (present, empty)\n' "$label"
+  else
+    bytes=$(LC_ALL=C wc -c < "$path" | tr -d ' ')
+    printf '%s: %s bytes - cat %q\n' "$label" "$bytes" "$path"
   fi
 }
 
@@ -834,6 +874,102 @@ print_work_heading() {  # <label>
     "$STATE" "$STATE"
 }
 
+# print_fleet_pointers: the lean re-emit's FLEET STATE. Startup printed the
+# inventory and the backlog projection, and a compaction changes neither, so
+# this counts the recorded work, names the status logs without a meta, and
+# prints the exact commands that show them, without listing the backlog or
+# probing an endpoint.
+print_fleet_pointers() {
+  local meta status id tasks=0 orphans=0 orphan_ids='' home
+  for meta in "$STATE"/*.meta; do
+    [ -f "$meta" ] && tasks=$((tasks + 1))
+  done
+  for status in "$STATE"/*.status; do
+    [ -f "$status" ] || continue
+    id=$(basename "$status" .status)
+    [ -f "$STATE/$id.meta" ] && continue
+    orphans=$((orphans + 1))
+    [ "$orphans" -gt "$ORPHAN_ID_LIMIT" ] || orphan_ids="$orphan_ids $id"
+  done
+  printf 'work under way: %s task(s) recorded in %s/*.meta' "$tasks" "$STATE"
+  if [ "$orphans" -gt 0 ]; then
+    printf ', plus %s status log(s) without a meta:%s' "$orphans" "$orphan_ids"
+    if [ "$orphans" -gt "$ORPHAN_ID_LIMIT" ]; then
+      # shellcheck disable=SC2016 # The printed command expands in the reader's shell, not here.
+      printf ' (%s more; list all: for s in %q/*.status; do [ -f "${s%%.status}.meta" ] || basename "$s" .status; done)' \
+        "$((orphans - ORPHAN_ID_LIMIT))" "$STATE"
+    fi
+  fi
+  printf '\nNot reprinted after a compaction; run one only when this turn needs it:\n'
+  home=$(printf 'FM_HOME=%q' "$FM_HOME")
+  printf '  fleet and backlog, bounded and local:  %s %q\n' "$home" "$SCRIPT_DIR/fm-bearings-snapshot.sh"
+  printf '  one task'\''s current state:            %s %q <id>\n' "$home" "$SCRIPT_DIR/fm-crew-state.sh"
+  printf '  dispatchable now:                     %s %q\n' "$home" "$SCRIPT_DIR/fm-ready.sh"
+  printf '  one task'\''s record and wake events:   cat %q/<id>.meta; tail -n 20 %q/<id>.status\n' "$STATE" "$STATE"
+  print_backlog_pointer
+}
+
+# print_fleet_inventory: the full digest's FLEET STATE - the bounded backlog
+# projection, then every task's recovery fields, endpoint presence, and last
+# status line, then the status logs that have no meta.
+print_fleet_inventory() {
+  local meta id window target backend status META_FOUND ORPHAN_STATUS_FOUND
+  print_backlog_compact "$DATA/backlog.md" "data/backlog.md"
+
+  # The fields recovery reads first (AGENTS.md section 5): what the task is, how
+  # it ships, its PR, where its work lives, whether its endpoint is there, and its
+  # last wake event. Every other meta field is one printed command away.
+  print_work_heading "Work under way (state/*.meta: kind, mode, yolo, pr, worktree, endpoint presence, last status)"
+  META_FOUND=0
+  for meta in "$STATE"/*.meta; do
+    [ -f "$meta" ] || continue
+    META_FOUND=1
+    id=$(basename "$meta" .meta)
+    printf '\n--- %s ---\n' "$id"
+    print_meta_recovery_fields "$meta"
+
+    window=$(fm_meta_get "$meta" window)
+    target=$(fm_backend_target_of_meta "$meta")
+    if [ -n "$window" ]; then
+      backend=$(fm_backend_of_meta "$meta")
+      if ! fm_backend_target_exists "$backend" "${target:-$window}" "fm-$id"; then
+        printf 'endpoint: dead (backend=%s window=%s)\n' "$backend" "$window"
+      elif fm_backend_endpoint_agentless "$backend" "${target:-$window}"; then
+        printf 'endpoint: dead (backend=%s window=%s, no agent in it)\n' "$backend" "$window"
+      else
+        printf 'endpoint: alive (backend=%s window=%s)\n' "$backend" "$window"
+      fi
+    else
+      printf 'endpoint: unknown (no window recorded)\n'
+    fi
+
+    status="$STATE/$id.status"
+    if [ -f "$status" ]; then
+      print_status_tail "$status"
+    else
+      printf 'status: (no status file yet)\n'
+    fi
+  done
+  [ "$META_FOUND" -eq 1 ] || printf '(none)\n'
+
+  ORPHAN_STATUS_FOUND=0
+  for status in "$STATE"/*.status; do
+    [ -f "$status" ] || continue
+    id=$(basename "$status" .status)
+    [ -f "$STATE/$id.meta" ] && continue
+    if [ "$ORPHAN_STATUS_FOUND" -eq 0 ]; then
+      print_work_heading "Orphan status logs (state/*.status without matching .meta)"
+    fi
+    ORPHAN_STATUS_FOUND=1
+    printf '\n--- %s ---\n' "$id"
+    print_status_tail "$status"
+  done
+  if [ "$ORPHAN_STATUS_FOUND" -eq 0 ]; then
+    subsection "Orphan status logs (state/*.status without matching .meta)"
+    printf '(none)\n'
+  fi
+}
+
 # print_restart_task: one task's lines in the MACHINE RESTART section.
 print_restart_task() {  # <id>
   local id=$1 meta kind mode pr validation conv last
@@ -1011,14 +1147,31 @@ if [ "$REEMIT" -eq 0 ] && [ "$SESSION_SOURCE" = startup ]; then
   AGENTS_START_HASH=$(hash_file_sha256 "$FM_ROOT/AGENTS.md" 2>/dev/null || true)
 fi
 
+LEAN_REEMIT=0
+if [ "$REEMIT" -eq 1 ]; then
+  case "$SESSION_SOURCE" in ''|compact) LEAN_REEMIT=1 ;; esac
+fi
+
 if [ "$REEMIT" -eq 1 ]; then
   section "SESSION START (CONTEXT RE-EMIT) - $FM_HOME"
-  printf 'This session already took the helm at its own startup and has only lost its\n'
-  printf 'context. Lock ownership is re-verified and the durable records below are\n'
-  printf 'reprinted, but the sweeps startup already reconciled - project clone refresh,\n'
-  printf 'secondmate convergence and liveness, PR-check migration, pending remote handoff\n'
-  printf 'retry, X-mode artifact writes, and stale Herdr child cleanup - are NOT repeated.\n'
-  printf 'Queued wakes ARE still drained: they arrived after startup and are this turn work.\n'
+  # First, so it survives a preview: see --reemit in the header.
+  cat <<'EOF'
+This session already took the helm at its own startup and has only lost its
+context. READ ALL OF THIS RE-EMIT BEFORE ACTING: it carries this turn's queued
+wakes, status lines printed only once, the supervision block, and the captain's
+preferences. If only a preview of it arrived and the full output was saved to a
+file, read that whole file first.
+Lock ownership is re-verified below, but the sweeps startup already reconciled -
+project clone refresh, secondmate convergence and liveness, PR-check migration,
+pending remote handoff retry, X-mode artifact writes, and stale Herdr child
+cleanup - are NOT repeated. Queued wakes ARE still drained: they arrived after
+startup and are this turn's work.
+EOF
+  if [ "$LEAN_REEMIT" -eq 1 ]; then
+    printf 'What a compaction leaves unchanged is a pointer here, with the command that\nprints it.\n'
+  else
+    printf 'No conversation summary survives a /clear, so the durable records below are\nreprinted as at startup.\n'
+  fi
 else
   section "SESSION START - $FM_HOME"
 fi
@@ -1185,6 +1338,19 @@ fi
 # a stage that never ran, which the truncation banner names by stage.
 stage read-once
 section "READ-ONCE CONTRACT"
+if [ "$LEAN_REEMIT" -eq 1 ]; then
+  cat <<'EOF'
+This re-emit prints in full only what the turn after a compaction acts on:
+the lock, bootstrap, wake queue, supervision block, any machine-restart recovery,
+away mode, public commitments, network checks, data/captain.md, and
+data/captain-shared.md. Trust them and do NOT re-read those sources.
+The fleet inventory, the backlog, data/projects.md, data/secondmates.md, and
+data/learnings.md are NOT reprinted: each has one line below with the exact
+command that prints it. Run one only when this turn needs that detail.
+If a STARTUP TRUNCATED banner named a stage that never ran, that stage's sources
+were never emitted and must be reconciled before acting on anything they show.
+EOF
+else
 cat <<'EOF'
 Everything below is printed for this session start, in full or as a bounded
 projection: the recovery fields of every state/*.meta, the last line of every
@@ -1209,6 +1375,7 @@ Go to a source directly only when:
   - or a STARTUP TRUNCATED banner named the stage that would have printed it, in
     which case that stage's sources were never emitted and must be reconciled.
 EOF
+fi
 
 # --- 6. fleet-state digest ---------------------------------------------
 # Before CONTEXT: see this file's ORDERING note. Live fleet identity is what a
@@ -1216,59 +1383,10 @@ EOF
 stage fleet-state
 print_restart_section
 section "FLEET STATE"
-print_backlog_compact "$DATA/backlog.md" "data/backlog.md"
-
-# The fields recovery reads first (AGENTS.md section 5): what the task is, how
-# it ships, its PR, where its work lives, whether its endpoint is there, and its
-# last wake event. Every other meta field is one printed command away.
-print_work_heading "Work under way (state/*.meta: kind, mode, yolo, pr, worktree, endpoint presence, last status)"
-META_FOUND=0
-for meta in "$STATE"/*.meta; do
-  [ -f "$meta" ] || continue
-  META_FOUND=1
-  id=$(basename "$meta" .meta)
-  printf '\n--- %s ---\n' "$id"
-  print_meta_recovery_fields "$meta"
-
-  window=$(fm_meta_get "$meta" window)
-  target=$(fm_backend_target_of_meta "$meta")
-  if [ -n "$window" ]; then
-    backend=$(fm_backend_of_meta "$meta")
-    if ! fm_backend_target_exists "$backend" "${target:-$window}" "fm-$id"; then
-      printf 'endpoint: dead (backend=%s window=%s)\n' "$backend" "$window"
-    elif fm_backend_endpoint_agentless "$backend" "${target:-$window}"; then
-      printf 'endpoint: dead (backend=%s window=%s, no agent in it)\n' "$backend" "$window"
-    else
-      printf 'endpoint: alive (backend=%s window=%s)\n' "$backend" "$window"
-    fi
-  else
-    printf 'endpoint: unknown (no window recorded)\n'
-  fi
-
-  status="$STATE/$id.status"
-  if [ -f "$status" ]; then
-    print_status_tail "$status"
-  else
-    printf 'status: (no status file yet)\n'
-  fi
-done
-[ "$META_FOUND" -eq 1 ] || printf '(none)\n'
-
-ORPHAN_STATUS_FOUND=0
-for status in "$STATE"/*.status; do
-  [ -f "$status" ] || continue
-  id=$(basename "$status" .status)
-  [ -f "$STATE/$id.meta" ] && continue
-  if [ "$ORPHAN_STATUS_FOUND" -eq 0 ]; then
-    print_work_heading "Orphan status logs (state/*.status without matching .meta)"
-  fi
-  ORPHAN_STATUS_FOUND=1
-  printf '\n--- %s ---\n' "$id"
-  print_status_tail "$status"
-done
-if [ "$ORPHAN_STATUS_FOUND" -eq 0 ]; then
-  subsection "Orphan status logs (state/*.status without matching .meta)"
-  printf '(none)\n'
+if [ "$LEAN_REEMIT" -eq 1 ]; then
+  print_fleet_pointers
+else
+  print_fleet_inventory
 fi
 
 subsection "AFK"
@@ -1321,11 +1439,18 @@ fi
 # take (see this file's ORDERING note).
 stage context
 section "CONTEXT"
-print_projects_compact "$DATA/projects.md"
-print_file_or_absent "$DATA/secondmates.md" "data/secondmates.md"
+if [ "$LEAN_REEMIT" -eq 1 ]; then
+  printf 'Not reprinted after a compaction; each is one command away:\n'
+  print_file_pointer "$DATA/projects.md" "data/projects.md"
+  print_file_pointer "$DATA/secondmates.md" "data/secondmates.md"
+  print_file_pointer "$DATA/learnings.md" "data/learnings.md"
+else
+  print_projects_compact "$DATA/projects.md"
+  print_file_or_absent "$DATA/secondmates.md" "data/secondmates.md"
+fi
 print_file_or_absent "$DATA/captain.md" "data/captain.md"
 print_file_or_absent "$DATA/captain-shared.md" "data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)"
-print_file_or_absent "$DATA/learnings.md" "data/learnings.md"
+[ "$LEAN_REEMIT" -eq 1 ] || print_file_or_absent "$DATA/learnings.md" "data/learnings.md"
 
 # --- 9. closing reminder -----------------------------------------------
 stage next-step

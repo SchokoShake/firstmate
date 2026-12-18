@@ -71,7 +71,8 @@ install_scripts() {
   mkdir -p "$dir/bin" "$dir/docs"
   for f in fm-turnend-guard-cursor.sh fm-turnend-guard.sh fm-sessionstart-cursor.sh \
            fm-sessionstart-run.sh fm-sessionstart-nudge.sh fm-arm-pretool-check.sh \
-           fm-cd-pretool-check.sh fm-claude-stop-autoarm.sh fm-hook-host-lib.sh \
+           fm-cd-pretool-check.sh fm-claude-stop-autoarm.sh fm-claude-keepwarm.sh \
+           fm-hook-host-lib.sh \
            fm-primary-scope-lib.sh fm-supervision-lib.sh fm-wake-lib.sh \
            fm-session-lock-lib.sh fm-cursor-lib.sh fm-operational-input.sh \
            fm-supervision-instructions.sh fm-harness.sh fm-lock.sh \
@@ -214,6 +215,40 @@ test_autoarm_stands_down_on_cursor_payload() {
   expect_code 0 "$status" "the Claude auto-arm must stay inert under Cursor"
   [ ! -e "$dir/state/arm-ran" ] || fail "the Claude auto-arm armed under a Cursor payload; on Cursor it would run synchronously and hold the turn open for its multi-hour timeout"
   pass "fm-claude-stop-autoarm: inert on a Cursor-delivered payload"
+}
+
+# The keep-warm is a Claude-only asyncRewake entry that sleeps for most of an
+# hour, so on Cursor, which has no asyncRewake, it would hold the stop step open
+# that long. The lock here names the fake Cursor itself, so every other gate
+# passes and only the delivered payload decides; the same home and transcript
+# with a Claude-shaped payload is the control that proves it.
+test_keepwarm_stands_down_on_cursor_payload() {
+  local dir status transcript cursor_payload claude_payload
+  dir=$(make_primary_dir "$TMP_ROOT/host-keepwarm")
+  transcript="$dir/session.jsonl"
+  printf '{"isSidechain":false,"type":"assistant","entrypoint":"cli","timestamp":"%s","message":{"usage":{"cache_creation":{"ephemeral_1h_input_tokens":2199,"ephemeral_5m_input_tokens":0}}}}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$transcript"
+  cursor_payload=$(printf '%s' "$CURSOR_PAYLOAD" | jq -c --arg t "$transcript" '. + {transcript_path: $t}')
+  claude_payload=$(jq -nc --arg t "$transcript" '{session_id: "sess-claude", transcript_path: $t, stop_hook_active: false}')
+  printf '%s' "$cursor_payload" | FM_HOME="$dir" CLAUDE_CODE_ENTRYPOINT=cli FM_CLAUDE_KEEPWARM_TTL=12 \
+    FM_CLAUDE_KEEPWARM_INTERVAL=1 FM_CLAUDE_KEEPWARM_POLL=1 "$FAKE_CURSOR" -c '
+      printf "%s\n" "$PPID" > "$FM_HOME/state/.lock"
+      exec "$FM_HOME/bin/fm-claude-keepwarm.sh"
+    ' >"$dir/kw.out" 2>&1
+  status=$?
+  expect_code 0 "$status" "the Claude keep-warm must stay inert under Cursor"
+  [ ! -s "$dir/kw.out" ] || fail "the Claude keep-warm printed under a Cursor payload: $(cat "$dir/kw.out")"
+  assert_absent "$dir/state/.claude-keepwarm-owner" \
+    "the Claude keep-warm started waiting under a Cursor payload; on Cursor it would hold the stop step open for most of an hour"
+
+  printf '%s' "$claude_payload" | FM_HOME="$dir" CLAUDE_CODE_ENTRYPOINT=cli FM_CLAUDE_KEEPWARM_TTL=12 \
+    FM_CLAUDE_KEEPWARM_INTERVAL=1 FM_CLAUDE_KEEPWARM_POLL=1 "$FAKE_CURSOR" -c '
+      printf "%s\n" "$PPID" > "$FM_HOME/state/.lock"
+      exec "$FM_HOME/bin/fm-claude-keepwarm.sh"
+    ' >"$dir/kw-control.out" 2>&1
+  status=$?
+  expect_code 2 "$status" "control: the same home with a Claude-shaped payload must reach its keep-warm, or the Cursor case above proved nothing"
+  pass "fm-claude-keepwarm: inert on a Cursor-delivered payload"
 }
 
 test_sessionstart_run_stands_down_on_cursor_payload() {
@@ -639,6 +674,7 @@ test_default_ceiling_bites_before_the_registered_loop_limit() {
 test_turnend_guard_stands_down_on_cursor_payload
 test_turnend_guard_still_blocks_for_claude_payload
 test_autoarm_stands_down_on_cursor_payload
+test_keepwarm_stands_down_on_cursor_payload
 test_sessionstart_run_stands_down_on_cursor_payload
 test_pretool_guards_deduplicate_and_render_cursor_deny
 test_cd_guard_renders_cursor_deny

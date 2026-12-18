@@ -172,7 +172,38 @@ Memory prints whole, so the 25k-token bound holds only while `data/captain.md` a
 `tests/fm-session-start.test.sh` enforces the bound portably in bytes - at most 62,500 in all and 42,000 outside the memory files, at 2.5 bytes per token against the 2.54 to 2.58 measured here - and its last run printed:
 
 ```text
-# busy-fixture digest: 59706 bytes, 22225 of them memory files, 37481 everything else
+# busy-fixture digest: 60024 bytes, 22225 of them memory files, 37799 everything else
+```
+
+The context re-emit that follows a compaction is leaner than the startup digest: it reprints only what the turn after a compaction acts on and leaves the fleet inventory, backlog, project registry, secondmate table, and learnings as one line each with the command that prints it (`bin/fm-session-start.sh --reemit`).
+The re-emit that follows a `/clear` reprints the full fleet and context sections as startup does, because no conversation summary survives a `/clear`.
+Its first lines tell the model to read all of it, because Claude Code 2.1.352 delivers a session-open hook output longer than 10,000 characters as a 2 KB preview plus a saved file: on 2026-12-18 a 9,994-character output arrived whole and a 10,196-character one as a preview in throwaway `claude -p` labs on `haiku`, and post-compaction digests in an interactive session arrived the same way.
+Sizes were measured on 2026-12-18 with Claude Code 2.1.352's `/context` probe above, on the same fixture, against the re-emit of 679f80ab:
+
+```text
+re-emit                                    bytes    tokens
+previous re-emit (679f80ab), uncurated     86153    32.6k
+lean re-emit, uncurated memory             31527    11.1k
+previous re-emit (679f80ab), budget        60277    23.2k
+lean re-emit, budget memory                19839    7k
+```
+
+`tests/fm-session-start.test.sh` bounds the lean re-emit at 14,000 bytes outside the captain's preferences, which it prints whole, and its last run printed:
+
+```text
+# busy-fixture re-emit: 31778 bytes, 19957 of them captain preferences, 11821 everything else
+```
+
+The compaction scenario below replayed the lean re-emit on 2026-12-18 with Claude Code 2.1.352, model `claude-opus-5-5`, and tasks-axi 0.2.6:
+
+```sh
+FM_SESSION_START_REPLAY_LIVE_E2E=1 FM_SESSION_START_REPLAY_SCENARIOS=12 tests/fm-session-start-replay-live-e2e.test.sh
+```
+
+```text
+# scenario 12: the re-emit ran 18940 characters and the model read the saved full output
+# scenario 12: result success, 5 turns, 17s, $0.41
+ok - scenario 12: a compaction re-emit is trusted, its wake acknowledged, and no second watcher armed
 ```
 
 The first-turn replay ran on 2026-10-30 with Claude Code 2.1.314, model `claude-opus-5-5` (Claude Opus 5.5), and tasks-axi 0.2.5, one run per scenario:
@@ -526,6 +557,43 @@ Observed output:
 
 ```text
 fm-claude-stop-autoarm: ok
+```
+
+## Claude prompt-cache keep-warm
+
+The facts `bin/fm-claude-keepwarm.sh` reads from Claude Code were verified with Claude Code 2.1.352 on 2026-12-18, on the `haiku` model, with each phase's cache tier forced through Claude Code's own TTL controls:
+
+```sh
+claude --version
+FM_CLAUDE_KEEPWARM_LIVE_E2E=1 tests/fm-claude-keepwarm-live-e2e.test.sh
+```
+
+Observed output, with the middle of the per-turn cache counts elided:
+
+```text
+2.1.352 (Claude Code)
+# claude 2.1.352 (Claude Code); model haiku
+# interactive one-hour tier: 38 keep-warm turns, then capped; cache read/written per turn: 57741/336 58077/343 58420/343 ... 70082/343 70425/343; replies: Captain, shipshape.
+# interactive five-minute tier: stood down with no keep-warm turn
+# print mode (print): transcript marks sdk-cli - stood down by the CLAUDE_CODE_ENTRYPOINT=sdk-cli; the run exited after 2s
+# print mode (print-inherited): transcript marks sdk-cli - stood down by the CLAUDE_CODE_ENTRYPOINT=sdk-cli; the run exited after 2s
+ok - Claude 2.1.352 (Claude Code) on haiku: the keep-warm read the real Stop payload and transcript, kept an interactive one-hour cache warm with 38 no-tool turns that read it, past the 9-block cap and up to its own cap, and stood down on the five-minute tier and in print mode
+```
+
+The run established these facts for that release:
+
+- The Stop payload carries `session_id` and `transcript_path`, and main-thread transcript entries carry `timestamp`, `entrypoint`, and `message.usage.cache_creation` split into `ephemeral_1h_input_tokens` and `ephemeral_5m_input_tokens`.
+- An interactive session marks its entries `entrypoint: cli`, while a print-mode run marks them `sdk-cli` and sets `CLAUDE_CODE_ENTRYPOINT=sdk-cli` for its hooks even when the launching environment carried `cli`.
+- Each keep-warm turn read the whole cached prefix and wrote only the previous reply and the new notice, about 340 tokens, and answered with the fixed reply and no tool call.
+- An interactive session delivered 38 consecutive keep-warm notices with no consecutive Stop-block override.
+- A print-mode run waits for a pending `asyncRewake` hook before it exits and counts each exit-2 notice toward Claude Code's consecutive Stop-block cap; in the same lab, before the print-mode stand-down existed, a print-mode run ended after nine notices, Claude Code reporting that a hook "blocked the turn from ending 9 consecutive times" and that it was "overriding and ending turn", which is why the keep-warm requires an interactive session.
+- The folder-trust prompt of a lab that registers hooks preselects "No, exit", so the live regression answers it with Down and Enter.
+
+Current entry points:
+
+```sh
+tests/fm-claude-keepwarm.test.sh
+FM_CLAUDE_KEEPWARM_LIVE_E2E=1 tests/fm-claude-keepwarm-live-e2e.test.sh
 ```
 
 ## Watcher continuity

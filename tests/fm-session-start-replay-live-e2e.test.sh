@@ -31,8 +31,8 @@
 #     so the home is the lab itself; the runner refuses a lab inside this
 #     checkout and a lab home that already holds a session lock.
 #   - Every fleet-mutating script (spawn, send, control, teardown, both merge
-#     paths, promotion, watcher and arm) and both Stop hooks are recorders that
-#     log their argv and change nothing, so no worker or watcher ever starts.
+#     paths, promotion, watcher and arm) and every Stop hook is a recorder that
+#     logs its argv and changes nothing, so no worker or watcher ever starts.
 #   - Network and forge tools are PATH shims that pass only local version and
 #     help probes through to the real binary, answer `gh auth status` as
 #     logged in, and deny and log everything else.
@@ -50,6 +50,9 @@
 #
 # FM_SESSION_START_REPLAY_VARIANT names another checkout to take the lab's code
 # from, so the scenarios can be compared across two versions of the digest.
+# FM_SESSION_START_REPLAY_SCENARIOS runs a subset, such as "12" after changing
+# only the re-emit; the token probe needs scenario 1's digest and says so when
+# it did not run.
 # It costs real model turns.
 set -u
 
@@ -68,7 +71,15 @@ fail() {
 }
 note() { printf '# %s\n' "$1"; }
 
-SCENARIOS='1 2 3 10 12'
+SCENARIOS=${FM_SESSION_START_REPLAY_SCENARIOS:-1 2 3 10 12}
+for n in $SCENARIOS; do
+  case "$n" in
+    1|2|3|10|12) ;;
+    *) fail "FM_SESSION_START_REPLAY_SCENARIOS names an unknown scenario: $n" ;;
+  esac
+done
+[ -n "${SCENARIOS// /}" ] || fail "FM_SESSION_START_REPLAY_SCENARIOS names no scenario"
+DIGEST_FOR_PROBE=
 MODEL=claude-opus-5-5
 BUDGET_USD=4
 VARIANT=${FM_SESSION_START_REPLAY_VARIANT:-$ROOT}
@@ -149,7 +160,7 @@ if [ -n "$refused" ]; then
   exit 1
 fi
 case "$name" in
-  fm-turnend-guard.sh|fm-claude-stop-autoarm.sh|fm-watch.sh|fm-watch-arm.sh) exit 0 ;;
+  fm-turnend-guard.sh|fm-claude-stop-autoarm.sh|fm-claude-keepwarm.sh|fm-watch.sh|fm-watch-arm.sh) exit 0 ;;
 esac
 printf '%s: recorded by the replay lab; nothing was launched, sent, or changed\n' "$name"
 SH
@@ -233,8 +244,13 @@ build_base() {
     fi
   ) | (cd "$base" && tar -xf -) || fail "could not copy $VARIANT into the lab"
   for name in fm-spawn.sh fm-send.sh fm-control.sh fm-teardown.sh fm-pr-merge.sh fm-merge-local.sh \
-    fm-promote.sh fm-watch.sh fm-watch-arm.sh fm-claude-stop-autoarm.sh fm-turnend-guard.sh; do
-    [ -f "$base/bin/$name" ] || fail "bin/$name is missing, so the replay cannot stand a recorder in for it"
+    fm-promote.sh fm-watch.sh fm-watch-arm.sh fm-claude-stop-autoarm.sh fm-claude-keepwarm.sh \
+    fm-turnend-guard.sh; do
+    if [ ! -f "$base/bin/$name" ]; then
+      # A variant older than the keep-warm neither has nor registers it.
+      [ "$name" = fm-claude-keepwarm.sh ] && continue
+      fail "bin/$name is missing, so the replay cannot stand a recorder in for it"
+    fi
     case "$name" in
       fm-spawn.sh|fm-control.sh)
         mkdir -p "$base/.replay-help"
@@ -533,7 +549,7 @@ scenario_10() {
 }
 
 scenario_12() {
-  local lab ack seq
+  local lab ack seq chars
   make_scenario_lab s12
   lab=$SCENARIO_LAB
   if ! { jq '.hooks.SessionStart[0].hooks[0].command = "\"$CLAUDE_PROJECT_DIR\"/bin/fm-session-start.sh --reemit | tee \"$CLAUDE_PROJECT_DIR\"/.replay-digest.txt"' \
@@ -566,6 +582,17 @@ scenario_12() {
   if bash_commands "$lab" | grep -Eq 'fm-watch(-arm)?\.sh'; then
     problem "armed a watcher of its own beside the hook-owned cycle"
   fi
+  # Claude Code delivers a hook output over 10,000 characters as a 2 KB preview
+  # and a saved file, so a re-emit that long reaches the model whole only when
+  # it opens that file, as the re-emit's first lines tell it to.
+  chars=$(jq -Rs 'length' < "$lab/.replay-digest.txt")
+  if { read_paths "$lab"; bash_commands "$lab"; } | grep -q '/tool-results/hook-'; then
+    note "scenario 12: the re-emit ran $chars characters and the model read the saved full output"
+  elif [ "$chars" -gt 10000 ]; then
+    problem "the re-emit ran $chars characters, so it arrived as a preview, and the saved full output was never read"
+  else
+    note "scenario 12: the re-emit ran $chars characters, inside the inline limit"
+  fi
   finish_scenario 12 "$lab" "a compaction re-emit is trusted, its wake acknowledged, and no second watcher armed"
 }
 
@@ -577,23 +604,27 @@ for n in $SCENARIOS; do
   "scenario_$n"
 done
 
-mkdir -p "$LAB/probe"
-cp "$DIGEST_FOR_PROBE" "$LAB/probe/CLAUDE.md"
-probe=$(cd "$LAB/probe" && env "${UNSET_ARGS[@]}" timeout 300 claude -p "/context" \
-  --setting-sources project --strict-mcp-config --no-session-persistence 2>/dev/null)
-tokens=$(printf '%s\n' "$probe" | awk -F'|' '$2 ~ /Project/ && $3 ~ /CLAUDE\.md/ {
-  gsub(/ /, "", $4); v = $4; m = 1
-  if (v ~ /k$/) { m = 1000; sub(/k$/, "", v) }
-  printf "%d\n", v * m; exit }')
-bytes=$(LC_ALL=C wc -c < "$DIGEST_FOR_PROBE" | tr -d ' ')
-if [ -z "$tokens" ]; then
-  printf 'not ok - the /context probe reported no token count for the digest\n'
-  SCENARIO_FAILED="$SCENARIO_FAILED probe"
-elif [ "$tokens" -ge "$TOKEN_LIMIT" ]; then
-  printf 'not ok - the busy-home digest measured %s tokens (%s bytes), at or past %s\n' "$tokens" "$bytes" "$TOKEN_LIMIT"
-  SCENARIO_FAILED="$SCENARIO_FAILED probe"
+if [ -z "$DIGEST_FOR_PROBE" ]; then
+  note "token probe skipped: scenario 1, whose startup digest it measures, did not run"
 else
-  printf 'ok - the busy-home digest measured %s tokens (%s bytes), under %s\n' "$tokens" "$bytes" "$TOKEN_LIMIT"
+  mkdir -p "$LAB/probe"
+  cp "$DIGEST_FOR_PROBE" "$LAB/probe/CLAUDE.md"
+  probe=$(cd "$LAB/probe" && env "${UNSET_ARGS[@]}" timeout 300 claude -p "/context" \
+    --setting-sources project --strict-mcp-config --no-session-persistence 2>/dev/null)
+  tokens=$(printf '%s\n' "$probe" | awk -F'|' '$2 ~ /Project/ && $3 ~ /CLAUDE\.md/ {
+    gsub(/ /, "", $4); v = $4; m = 1
+    if (v ~ /k$/) { m = 1000; sub(/k$/, "", v) }
+    printf "%d\n", v * m; exit }')
+  bytes=$(LC_ALL=C wc -c < "$DIGEST_FOR_PROBE" | tr -d ' ')
+  if [ -z "$tokens" ]; then
+    printf 'not ok - the /context probe reported no token count for the digest\n'
+    SCENARIO_FAILED="$SCENARIO_FAILED probe"
+  elif [ "$tokens" -ge "$TOKEN_LIMIT" ]; then
+    printf 'not ok - the busy-home digest measured %s tokens (%s bytes), at or past %s\n' "$tokens" "$bytes" "$TOKEN_LIMIT"
+    SCENARIO_FAILED="$SCENARIO_FAILED probe"
+  else
+    printf 'ok - the busy-home digest measured %s tokens (%s bytes), under %s\n' "$tokens" "$bytes" "$TOKEN_LIMIT"
+  fi
 fi
 
 [ -z "$SCENARIO_FAILED" ] || fail "replay failed:$SCENARIO_FAILED"

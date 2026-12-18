@@ -182,6 +182,34 @@ No harness protocol asks the agent to source a carrier by hand, and a carrier is
 The cadence-transition rule is the Relay section's: `bin/fm-watch.sh` reads `FM_CHECK_INTERVAL` only at process start, so installing or removing a carrier takes effect when the home-scoped watcher next restarts through the emitted harness protocol.
 While away mode is active the daemon (`bin/fm-supervise-daemon.sh`) owns the watcher and applies no carrier; away-mode cadence remains the deferred follow-up the Relay section records.
 
+## Claude prompt-cache keep-warm (config/claude-keepwarm.env)
+
+A Claude primary or secondmate keeps its prompt cache warm while it waits, so the first wake after a quiet hour reads the cached conversation instead of paying to rewrite all of it.
+Claude Code caches the main conversation for one hour on a Claude subscription within its included usage, or wherever `promptCacheTtl` selects `1h`, and every request that reads the cache restarts that hour.
+The first request after a longer pause writes the whole context again at the cache-write price, which is many times the cache-read price.
+The tracked `.claude/settings.json` registers `bin/fm-claude-keepwarm.sh` as a third Claude `Stop` hook with `asyncRewake`, so it rides the same turn boundary as the watcher auto-arm rather than starting a second supervision cycle.
+About 50 minutes after a turn ends with nothing newer in the session, it starts one minimal turn whose notice asks for the fixed reply `Captain, shipshape.` with no tool calls, and the next real wake then finds the cache warm.
+It never touches the watcher, the wake queue, or their records, and its notice says it never replaces handling anything that arrives in the same turn.
+It stands down in a crew or scout worktree, without this home's session lock, while away mode owns supervision, and on a Cursor-delivered payload.
+It also stands down outside an interactive terminal session, because a print-mode or SDK run (`claude -p`) waits for pending `asyncRewake` hooks before it exits, and whenever the session's transcript does not show its latest cache write on the one-hour tier, because on the five-minute tier a keep-warm turn would itself pay a full rewrite.
+A run of keep-warm turns is capped: once an idle stretch would pass the cap, no further keep-warm turn is scheduled, and the next real request pays the one rewrite it would have paid anyway.
+Other harnesses are untouched, because their cache lifetimes are not verified.
+
+The file is local and gitignored, read by pattern rather than executed, a value in it may be quoted and may carry a trailing `# comment`, and an environment variable of the same name overrides each key:
+
+- `FM_CLAUDE_KEEPWARM=on|off` turns it on or off; the default is `on`; `off`, `OFF`, `Off`, `0`, `false`, and `no` turn it off, and any other value leaves it on.
+- `FM_CLAUDE_KEEPWARM_INTERVAL=<seconds>` is the quiet time after a turn before the keep-warm turn, from 300 to 3300; the default is 3000.
+- `FM_CLAUDE_KEEPWARM_CAP=<seconds>` is the idle stretch after which no keep-warm turn is scheduled, from 3600 to 172800; the default is 43200, twelve hours.
+
+A value outside its range or not a plain integer falls back to its default.
+The file is per home: a secondmate reads its own `config/claude-keepwarm.env` and does not inherit the primary's.
+`state/.claude-keepwarm.log` records every keep-warm turn, cap, late wake-up, and stand-down reason, and the header of `bin/fm-claude-keepwarm.sh` owns the exact gates, the idle-stretch record, and the checks made before firing.
+`tests/fm-claude-keepwarm.test.sh` covers its bounds, stand-downs, and silent cancellation while work flows, and `FM_CLAUDE_KEEPWARM_LIVE_E2E=1 tests/fm-claude-keepwarm-live-e2e.test.sh` proves the Claude Code facts it reads against the installed release, recorded in [`verification/supervision.md`](verification/supervision.md#claude-prompt-cache-keep-warm).
+
+Two Claude Code features meet the keep-warm, and both can stay on.
+Idle compaction (the `idleCompaction` setting, on by default) can compact a long conversation left idle on the one-hour tier; a keep-warm turn comes first, and after the cap ends a stretch it shrinks the one rewrite that follows, so leave it on unless every rewrite should keep the full context, in which case set `"idleCompaction": false` in Claude Code settings.
+The automatic session recap, generated in the background three minutes after a completed turn while the terminal is unfocused, can follow a keep-warm turn like any other turn; turn it off in `/config` under **Session recap** if those background requests are unwanted.
+
 ## Board wake-ups (state/board-session.json, state/primary-inbox, state/logbook-notify-command)
 
 A logbook board holds a captain's answer, but firstmate has nothing running that notices it, so the answer waits for the board poll's next tick.
@@ -742,6 +770,9 @@ FM_CLAUDE_AUTOARM_ATTEMPTS=2   # bounded Stop-owned arm attempts per Claude auto
 FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=800   # milliseconds the --claude turn-end guard waits for watcher health, a role-verified Stop auto-arm claim, or a fresh epoch before deciding recovery ownership or failure progression
 FM_CLAUDE_AUTOARM_EPOCH_FRESH=15   # seconds a recorded auto-arm outcome remains eligible for the current event epoch's recovery or failure decision
 FM_CLAUDE_TURNEND_BLOCK_BUDGET=3   # consecutive --claude guard re-blocks before the verified one-time attended fail-open; safely below Claude Code's 8-block override
+FM_CLAUDE_KEEPWARM=on   # Claude prompt-cache keep-warm switch; overrides config/claude-keepwarm.env
+FM_CLAUDE_KEEPWARM_INTERVAL=3000   # quiet seconds after a Claude turn before its keep-warm turn, 300..3300; overrides config/claude-keepwarm.env
+FM_CLAUDE_KEEPWARM_CAP=43200   # idle-stretch seconds after which no keep-warm turn is scheduled, 3600..172800; overrides config/claude-keepwarm.env
 FM_ARM_CONFIRM_TIMEOUT=10   # seconds fm-watch-arm waits for a watcher that already holds the singleton to publish a fresh beacon before reporting FAILED; default 30 on Git Bash/MSYS
 FM_ARM_STARTUP_TIMEOUT=120   # seconds fm-watch-arm allows a freshly forked watcher for required pre-lock startup work before it claims the singleton; the PR check migration scan is charged here, never to the confirmation budget
 FM_ARM_ATTACH_POLL=0.5  # seconds between checks while fm-watch-arm is attached to an existing healthy watcher cycle
