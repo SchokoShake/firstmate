@@ -1,0 +1,8 @@
+ok - with nothing queued the command prints nothing and acknowledges nothing
+ok - a record that needs judgment keeps the turn's acknowledgement and arrives with its task's current context
+ok - an Orca task's context reads its records under its backend target and still names its window
+ok - an inactive-outcome record that only repeats an already surfaced result is acknowledged by the command itself
+ok - an outcome not yet surfaced, surfaced only mid-turn, beside an unread status line, or in away mode keeps the turn's acknowledgement
+ok - a monitoring recovery with nothing to present is acknowledged by the command, and one with an open decision is not
+all fm-wake-handle tests passed
+EXIT=0

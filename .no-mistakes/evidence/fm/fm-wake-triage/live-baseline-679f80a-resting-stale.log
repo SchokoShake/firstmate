@@ -1,0 +1,18 @@
+
+### BASELINE (base commit 679f80a, same flow as S1): resting done task alpha
+watcher started pid=3755467
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive2.AL1QOn/home/state/alpha.status /tmp/fmlive2.AL1QOn/home/state/alpha.turn-ended
+handled+acked: --ack-through 4 --recovery-generation 3759963.1797620412.4BvXhZ
+
+### BASELINE re-armed: same resting pane goes quiet
+watcher started pid=3762424
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmbase:fm-alpha
+handled+acked: --ack-through 5 --recovery-generation 3772931.1797620415.WVLYW5
+
+### BASELINE re-armed: pane redraws
+watcher started pid=3774231
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmbase:fm-alpha
+baseline tmux server stopped

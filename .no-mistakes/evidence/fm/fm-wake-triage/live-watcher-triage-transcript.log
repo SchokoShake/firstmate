@@ -1,0 +1,317 @@
+
+### S1 step 1: worker alpha wrote 'done:' then ended its turn; watcher armed
+watcher started pid=3224053
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status /tmp/fmlive.jxMoGJ/home/state/alpha.turn-ended
+
+### S1 step 2: the supervising turn handles the wake in one call
+--- fm-wake-handle.sh (rc=0) stdout:
+1797620174	3	signal	alpha.status	signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status /tmp/fmlive.jxMoGJ/home/state/alpha.turn-ended
+1797620174	4	signal	alpha.turn-ended	signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status /tmp/fmlive.jxMoGJ/home/state/alpha.turn-ended
+wake annotation: latest wake-EVENT observed at drain, not current state: alpha.status: done: PR https://example.invalid/pull/1 ready for review
+CONTEXT alpha: ship · delivery · window fmlive:fm-alpha
+  now: state: done · source: status-log · PR https://example.invalid/pull/1 ready for review
+  status: done: PR https://example.invalid/pull/1 ready for review
+  pane (last 12 non-blank lines, as captured):
+  | Claude-ish worker: PR opened, waiting for captain
+  | >
+  | crew$
+--- stderr:
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 4 --recovery-generation 3225089.1797620174.vkLF4p
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 4 --recovery-generation 3225089.1797620174.vkLF4p
+
+### surfaced-facts record written for the wake:
+at=1797620174
+via=signal
+status=1087519203.57
+turn=1797620167
+rest=yes
+last=done: PR https://example.invalid/pull/1 ready for review
+crew=
+
+### S1 step 3: watcher re-armed; alpha's pane sits idle (first stale screen) then redraws twice
+watcher started pid=3226476
+watcher STILL RUNNING after 6s (no wake)
+--- .watch-triage.log (tail):
+[2026-12-18T19:56:17+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+[2026-12-18T19:56:23+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+[2026-12-18T19:56:28+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+
+### queue after the absorbed stales (fm-wake-drain.sh read):
+watcher from S1 still running pid=3226476
+
+### S2 step 1: same resting task alpha now appends needs-decision: while the watcher is absorbing its stales
+/tmp/fmlive-drv/lib.sh: line 36: wait: pid 3226476 is not a child of this shell
+watcher EXITED (rc=127) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+--- fm-wake-handle.sh (rc=0) stdout:
+1797620199	6	signal	alpha.status	signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+wake annotation: latest wake-EVENT observed at drain, not current state: alpha.status: needs-decision [key=q1]: merge strategy - squash or rebase?
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+alpha [key=q1] needs-decision: merge strategy - squash or rebase?
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT alpha: ship · delivery · window fmlive:fm-alpha
+  now: state: parked · source: status-log · merge strategy - squash or rebase?
+  status: done: PR https://example.invalid/pull/1 ready for review
+  status: needs-decision [key=q1]: merge strategy - squash or rebase?
+  pane (last 12 non-blank lines, as captured):
+  | Claude-ish worker: idle redraw 2 (status bar clock 12:01)
+  | >
+  | crew$
+--- stderr:
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 6 --recovery-generation 3287170.1797620199.MTzRly
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 6 --recovery-generation 3287170.1797620199.MTzRly
+
+### S2 step 2: re-arm; after the decision is answered by hand the worker writes blocked:, then failed:
+watcher started pid=3288223
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+1797620205	8	signal	alpha.status	signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+CONTEXT alpha: ship · delivery · window fmlive:fm-alpha
+  now: state: blocked · source: status-log · CI token missing
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 8 --recovery-generation 3292071.1797620205.UXC8g9
+watcher started pid=3293730
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+1797620210	10	signal	alpha.status	signal: /tmp/fmlive.jxMoGJ/home/state/alpha.status
+CONTEXT alpha: ship · delivery · window fmlive:fm-alpha
+  now: state: failed · source: status-log · build broke on main
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 10 --recovery-generation 3301002.1797620210.M5yZCE
+
+### S3 (adversarial, rest not proven): worker beta's last turn end is OLDER than its done: line (it wrote done: and stopped mid-turn at a prompt)
+watcher started pid=3347053
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/beta.status /tmp/fmlive.jxMoGJ/home/state/beta.turn-ended
+1797620225	13	signal	beta.status	signal: /tmp/fmlive.jxMoGJ/home/state/beta.status /tmp/fmlive.jxMoGJ/home/state/beta.turn-ended
+1797620225	14	signal	beta.turn-ended	signal: /tmp/fmlive.jxMoGJ/home/state/beta.status /tmp/fmlive.jxMoGJ/home/state/beta.turn-ended
+CONTEXT beta: ship · delivery · window fmlive:fm-beta
+  now: state: done · source: status-log · PR https://example.invalid/pull/2 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 14 --recovery-generation 3351565.1797620225.Y4Jtvm
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 14 --recovery-generation 3351565.1797620225.Y4Jtvm
+
+### surfaced-facts record (rest must be no):
+at=1797620225
+via=signal
+status=3693616573.46
+turn=1797620222
+rest=no
+last=done: PR https://example.invalid/pull/2 ready
+crew=
+
+### S3 step 2: re-armed; beta's pane goes quiet on the same prompt (first stale screen)
+watcher started pid=3354101
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-beta
+1797620228	15	stale	fmlive:fm-beta	stale: fmlive:fm-beta
+CONTEXT beta: ship · delivery · window fmlive:fm-beta
+  now: state: done · source: status-log · PR https://example.invalid/pull/2 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 15 --recovery-generation 3361388.1797620228.DMDgPs
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 15 --recovery-generation 3361388.1797620228.DMDgPs
+
+### S3 step 3: re-armed; the prompt redraws (new screen), facts unchanged
+watcher started pid=3362238
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-beta
+1797620233	16	stale	fmlive:fm-beta	stale: fmlive:fm-beta
+CONTEXT beta: ship · delivery · window fmlive:fm-beta
+  now: state: done · source: status-log · PR https://example.invalid/pull/2 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 16 --recovery-generation 3366627.1797620233.fAzvHR
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 16 --recovery-generation 3366627.1797620233.fAzvHR
+--- .watch-triage.log (tail):
+[2026-12-18T19:56:17+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+[2026-12-18T19:56:23+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+[2026-12-18T19:56:28+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-alpha
+
+### S4 step 1: beta's turn now ends after its done: line (bare turn-end marker)
+watcher started pid=3372659
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/beta.turn-ended
+1797620245	18	signal	beta.turn-ended	signal: /tmp/fmlive.jxMoGJ/home/state/beta.turn-ended
+CONTEXT beta: ship · delivery · window fmlive:fm-beta
+  now: state: done · source: status-log · PR https://example.invalid/pull/2 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 18 --recovery-generation 3383513.1797620245.X5ja9R
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 18 --recovery-generation 3383513.1797620245.X5ja9R
+
+### record now proves rest:
+via=signal
+turn=1797620243
+rest=yes
+
+### S4 step 2: re-armed; beta's idle pane redraws - a resting repeat, absorbed
+watcher started pid=3385455
+watcher STILL RUNNING after 7s (no wake)
+--- .watch-triage.log (tail):
+[2026-12-18T19:57:30+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-beta
+
+### S4 step 3 (adversarial): firstmate re-engages beta; its pane shows grok busy footer for a few polls
+surfaced-facts record after the busy pane: ls: cannot access '/tmp/fmlive.jxMoGJ/home/state/.surfaced-facts-beta': No such file or directory
+
+### S4 step 4: beta stops mid-turn with no new status line and no turn end; pane goes idle on a new screen
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-beta
+1797620262	19	stale	fmlive:fm-beta	stale: fmlive:fm-beta
+CONTEXT beta: ship · delivery · window fmlive:fm-beta
+  now: state: done · source: status-log · PR https://example.invalid/pull/2 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 19 --recovery-generation 3444365.1797620262.ibes8V
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 19 --recovery-generation 3444365.1797620262.ibes8V
+
+### S5 setup: worker gamma (grok harness) in one long busy turn; its pane shows the busy footer and never completes a turn
+state: working · source: pane · harness busy (grok-regex)
+
+### S5 step 1: watcher armed - the progress-only working: line from a provably working crew, then the first wedge check
+watcher started pid=3468748
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 1)
+--- .watch-triage.log (tail):
+[2026-12-18T19:57:30+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-beta
+[2026-12-18T19:58:02+0100] absorbed benign signal: /tmp/fmlive.jxMoGJ/home/state/gamma.status
+[2026-12-18T19:58:02+0100] absorbed busy (no completed turn) timer reset: fmlive:fm-gamma
+1797620286	20	stale	fmlive:fm-gamma	stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 1)
+CONTEXT gamma: ship · delivery · window fmlive:fm-gamma
+  now: state: working · source: pane · harness busy (grok-regex)
+  wedge: 1 consecutive escalation(s) with no proven progress
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 20 --recovery-generation 3485989.1797620286.sn9JC8
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 20 --recovery-generation 3485989.1797620286.sn9JC8
+
+### S5 step 2: re-armed; the worker edits a worktree file before the next check (proven progress)
+watcher started pid=3488262
+watcher STILL RUNNING after 4s (no wake)
+--- .watch-triage.log (tail):
+[2026-12-18T19:58:07+0100] absorbed busy (no completed turn) timer reset: fmlive:fm-gamma
+[2026-12-18T19:58:11+0100] absorbed busy (no completed turn) wedge check (progress proven since the last check: files): fmlive:fm-gamma
+
+### S5 step 3: no further progress - the next check still escalates, counting afresh
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 1)
+1797620295	21	stale	fmlive:fm-gamma	stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 1)
+CONTEXT gamma: ship · delivery · window fmlive:fm-gamma
+  now: state: working · source: pane · harness busy (grok-regex)
+  wedge: 1 consecutive escalation(s) with no proven progress
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 21 --recovery-generation 3521576.1797620295.JSjC7K
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 21 --recovery-generation 3521576.1797620295.JSjC7K
+
+### S5 step 4: re-armed; still no progress - the second consecutive escalation demands deep inspection
+watcher started pid=3522929
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 2, demand-deep-inspection: same pane has wedge-escalated 2 times in a row - do not re-absorb on the run-step/pane state alone)
+1797620299	22	stale	fmlive:fm-gamma	stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 2, demand-deep-inspection: same pane has wedge-escalated 2 times in a row - do not re-absorb on the run-step/pane state alone)
+CONTEXT gamma: ship · delivery · window fmlive:fm-gamma
+  now: state: working · source: pane · harness busy (grok-regex)
+  wedge: 2 consecutive escalation(s) with no proven progress
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 22 --recovery-generation 3527196.1797620299.yNdaaR
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 22 --recovery-generation 3527196.1797620299.yNdaaR
+
+### S5 step 5 (adversarial): only the pane moves (spinner text changes), no file/commit/status/turn-end
+watcher started pid=3528396
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 3, demand-deep-inspection: same pane has wedge-escalated 3 times in a row - do not re-absorb on the run-step/pane state alone)
+1797620303	23	stale	fmlive:fm-gamma	stale: fmlive:fm-gamma (idle 4s, possible wedge, escalation 3, demand-deep-inspection: same pane has wedge-escalated 3 times in a row - do not re-absorb on the run-step/pane state alone)
+CONTEXT gamma: ship · delivery · window fmlive:fm-gamma
+  now: state: working · source: pane · harness busy (grok-regex)
+  wedge: 3 consecutive escalation(s) with no proven progress
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 23 --recovery-generation 3535508.1797620303.TDvGPA
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 23 --recovery-generation 3535508.1797620303.TDvGPA
+
+### S6 setup: worker delta wrote done: and then ended its turn (rest proven); its signal wake is handled normally
+watcher started pid=3557188
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: signal: /tmp/fmlive.jxMoGJ/home/state/delta.status /tmp/fmlive.jxMoGJ/home/state/delta.turn-ended
+1797620317	26	signal	delta.status	signal: /tmp/fmlive.jxMoGJ/home/state/delta.status /tmp/fmlive.jxMoGJ/home/state/delta.turn-ended
+1797620317	27	signal	delta.turn-ended	signal: /tmp/fmlive.jxMoGJ/home/state/delta.status /tmp/fmlive.jxMoGJ/home/state/delta.turn-ended
+CONTEXT delta: ship · delivery · window fmlive:fm-delta
+  now: state: done · source: status-log · PR https://example.invalid/pull/4 ready
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 27 --recovery-generation 3562540.1797620317.CfOV0q
+--- turn handled; running ack: fm-wake-drain.sh --ack-through 27 --recovery-generation 3562540.1797620317.CfOV0q
+
+### S6 step 1: captain goes away - state/.afk exists, the away-mode daemon owns triage
+watcher started pid=3565294
+[1]+  Done                    env "$@" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bash "$R/bin/fm-watch.sh" > "$T/watch.out" 2> "$T/watch.err"
+watcher EXITED (rc=0) stdout: stale: fmlive:fm-delta
+
+### S6 step 2: fm-wake-handle.sh under away mode never settles; the ack stays with the turn
+1797620322	28	stale	fmlive:fm-delta	stale: fmlive:fm-delta
+CONTEXT delta: ship · delivery · window fmlive:fm-delta
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 28 --recovery-generation 3583334.1797620322.BNdYcR
+
+### S6 control: same facts with away mode off - the next redraw is absorbed
+acked: --ack-through 28 --recovery-generation 3583334.1797620322.BNdYcR
+watcher started pid=3586599
+watcher STILL RUNNING after 6s (no wake)
+watcher stopped by harness
+--- .watch-triage.log (tail):
+[2026-12-18T19:58:47+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-delta
+
+### S7 setup: delta (done, rest proven, its done: line already carried by a signal wake) has been inactive past the reconcile threshold
+via=signal
+rest=yes
+last=done: PR https://example.invalid/pull/4 ready
+-rw-rw-r-- 1 paul paul 126 19:58:34 /tmp/fmlive.jxMoGJ/home/state/delta.meta
+-rw-rw-r-- 1 paul paul  46 19:58:34 /tmp/fmlive.jxMoGJ/home/state/delta.status
+-rw-rw-r-- 1 paul paul   0 19:58:35 /tmp/fmlive.jxMoGJ/home/state/delta.turn-ended
+
+### S7a: real fm-inactive-reconcile.sh scan (the watcher's periodic reconciliation)
+fm-inactive-reconcile: FM_INACTIVE_RECONCILE_SECS must be a whole number from 60 to 1800
+rc=2
+total 8
+drwxrwxr-x 2 paul paul 4096 Dec 18 19:56 .
+drwxrwxr-x 3 paul paul 4096 Dec 18 19:58 ..
+== /tmp/fmlive.jxMoGJ/home/state/terminal-outcomes/*
+cat: '/tmp/fmlive.jxMoGJ/home/state/terminal-outcomes/*': No such file or directory
+--- queued inactive-outcome records:
+0
+0
+--- .watch-triage.log (tail):
+[2026-12-18T19:58:19+0100] absorbed busy (no completed turn) timer reset: fmlive:fm-gamma
+[2026-12-18T19:58:47+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-delta
+
+### S7a (retry with the minimum threshold 60s): real fm-inactive-reconcile.sh scan
+19:59:37
+rc=0
+== /tmp/fmlive.jxMoGJ/home/state/terminal-outcomes/c1661ef51c993e9370480a24a3d450aa.presented
+schema=fm-terminal-outcome.v1
+fingerprint=c1661ef51c993e9370480a24a3d450aa
+task_id=delta
+incarnation=legacy-2cd3b61f9307781a20cc090c3f84befc
+state=done
+outcome_key=inactive-outcome-main-delta-done
+origin=direct
+pr=https://example.invalid/pull/4
+created_epoch=1797620377
+notice_emitted=0
+phase=presentation
+presented_by=signal wake at 1797620317
+--- queued inactive-outcome records: 0
+--- .watch-triage.log (tail):
+[2026-12-18T19:58:19+0100] absorbed busy (no completed turn) timer reset: fmlive:fm-gamma
+[2026-12-18T19:58:47+0100] absorbed stale (done, unchanged since its last surfaced wake): fmlive:fm-delta
+
+### S7b (adversarial): task eps finished 2 minutes ago and NO wake ever carried its done: line
+actionable: inactive terminal outcome awaiting captain presentation: child=eps state=done pr=https://example.invalid/pull/5
+reconcile rc=0
+--- queued: 29	check	inactive-outcome:6350a3df7e6e788167f229e5993f6b01
+
+### S7b: fm-wake-handle.sh on that unpresented outcome - must leave the ack to the turn
+rc=0
+1797620392	29	check	inactive-outcome:6350a3df7e6e788167f229e5993f6b01	inactive terminal outcome awaiting captain presentation: child=eps state=done pr=https://example.invalid/pull/5
+CONTEXT eps: ship · delivery · window fmlive:fm-eps
+  now: state: done · source: status-log · PR https://example.invalid/pull/5 merged-ready
+  status: done: PR https://example.invalid/pull/5 merged-ready
+/tmp/fmlive.jxMoGJ/h7b.err:WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 29 --recovery-generation 3615246.1797620331.kaOPB4
+
+### S7c: the turn was interrupted before acking; meanwhile a task-specific wake's record proves eps's done: line was carried at rest (recorded through the classifier's surfaced_facts_record, as the watcher does)
+via=signal
+rest=yes
+rc=0
+1797620392	29	check	inactive-outcome:6350a3df7e6e788167f229e5993f6b01	inactive terminal outcome awaiting captain presentation: child=eps state=done pr=https://example.invalid/pull/5
+CONTEXT eps: ship · delivery · window fmlive:fm-eps
+  now: state: done · source: status-log · PR https://example.invalid/pull/5 merged-ready
+  status: done: PR https://example.invalid/pull/5 merged-ready
+SETTLED: nothing here needs a decision, so fm-wake-handle.sh ran the acknowledgement through 29 itself:
+  29 check inactive-outcome:6350a3df7e6e788167f229e5993f6b01 - inactive done outcome of eps repeats the terminal line an earlier signal wake already carried
+--- stderr:
+--- queue after SETTLED (drain):
+6350a3df7e6e788167f229e5993f6b01.presented
+c1661ef51c993e9370480a24a3d450aa.presented
+--- .watch-triage.log (tail):
+[2026-12-18T19:59:53+0100] settled check inactive-outcome:6350a3df7e6e788167f229e5993f6b01 at handling: inactive done outcome of eps repeats the terminal line an earlier signal wake already carried
