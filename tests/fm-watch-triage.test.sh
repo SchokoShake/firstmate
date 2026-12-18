@@ -2669,105 +2669,123 @@ test_reengaged_resting_task_wakes_after_busy() {
   pass "a finished task's worker seen busy again, then idle on a new screen with unchanged facts, wakes firstmate"
 }
 
-# A crew whose run step reports it parked (or done) while its last status line is
-# a routine working: line rests too. Its first stale wakes firstmate and records
-# its facts, an unchanged redraw is then absorbed, a changed fact wakes firstmate
-# again, and away mode still hands every fresh pane to its daemon.
-test_resting_nonterminal_stale_repeat() {
-  local dir state fakebin out capture window pid round reads
-  dir=$(make_case resting-nonterminal); state="$dir/state"; fakebin="$dir/fakebin"
-  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-gated"; reads="$dir/crew-reads"
-  cat > "$fakebin/fm-crew-state.sh" <<'SH'
+# A crew whose run step reports it done or parked while its last status line is a
+# routine working: line has no repeat proof on the stale path: every new screen
+# wakes firstmate, as it does on main, even when its status, turn end, and current
+# state are all unchanged since the previous stale wake. Each new screen still
+# costs one current-state read.
+test_resting_crew_under_working_line_wakes_on_every_new_screen() {
+  local dir state fakebin out capture window pid round reads verdict name
+  for verdict in 'state: done · source: run-step · checks green' \
+    'state: parked · source: run-step · awaiting approval at review'; do
+    name=${verdict#state: }; name=${name%% *}
+    dir=$(make_case "working-line-$name"); state="$dir/state"; fakebin="$dir/fakebin"
+    out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-gated"; reads="$dir/crew-reads"
+    cat > "$fakebin/fm-crew-state.sh" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "${1:-}" >> "$FM_TEST_CREW_READS"
 printf '%s\n' "$FM_FAKE_CREW_STATE"
 SH
-  chmod +x "$fakebin/fm-crew-state.sh"
-  printf 'window=%s\nkind=ship\n' "$window" > "$state/gated.meta"
-  printf 'working: validating the branch\n' > "$state/gated.status"
-  prime_status_seen "$state" "$state/gated.status"
-  export FM_FAKE_CREW_STATE='state: parked · source: run-step · awaiting approval at review'
-  round=0
-  for phase in first redraw turn-ended afk; do
-    round=$((round + 1))
-    printf 'gate pane %s' "$round" > "$capture"
-    prime_stale_hash "$state" "$window" "gate pane $round"
-    case "$phase" in
-      turn-ended)
-        : > "$state/gated.turn-ended"
-        prime_turnend_seen "$state/gated.turn-ended"
-        ;;
-      afk) date '+%s' > "$state/.afk" ;;
-    esac
-    : > "$out"; : > "$reads"
-    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_TEST_CREW_READS="$reads"
-    pid=$!
-    if [ "$phase" = redraw ]; then
-      if ! wait_live "$pid" 30; then
-        reap "$pid"; fail "an unchanged redraw of a parked crew woke firstmate: $(cat "$out")"
-      fi
-      reap "$pid"
-      grep -F "absorbed non-terminal stale redraw (parked, unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $window" \
-        "$state/.watch-triage.log" >/dev/null || fail "the unchanged redraw left no triage record"
-    else
-      wait_for_exit "$pid" 40 || fail "the $phase stale of a parked crew did not wake firstmate"
-      grep -Fx "stale: $window" "$out" >/dev/null || fail "the $phase stale did not print its reason: $(cat "$out")"
-    fi
-    if [ "$phase" != afk ]; then
+    chmod +x "$fakebin/fm-crew-state.sh"
+    printf 'window=%s\nkind=ship\n' "$window" > "$state/gated.meta"
+    printf 'working: validating the branch\n' > "$state/gated.status"
+    prime_status_seen "$state" "$state/gated.status"
+    export FM_FAKE_CREW_STATE="$verdict"
+    for round in 1 2; do
+      printf 'gate pane %s' "$round" > "$capture"
+      prime_stale_hash "$state" "$window" "gate pane $round"
+      : > "$out"; : > "$reads"
+      run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_TEST_CREW_READS="$reads"
+      pid=$!
+      wait_for_exit "$pid" 40 || fail "screen $round of a $name crew under a working: line did not wake firstmate"
+      grep -Fx "stale: $window" "$out" >/dev/null || fail "screen $round of the $name crew did not print its reason: $(cat "$out")"
       [ "$(grep -c . "$reads")" -eq 1 ] \
-        || fail "the $phase screen read the crew state $(grep -c . "$reads") times, not once"
-      ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the $phase round"
-    fi
+        || fail "screen $round of the $name crew read the crew state $(grep -c . "$reads") times, not once"
+      ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge screen $round of the $name crew"
+    done
+    unset FM_FAKE_CREW_STATE
   done
-  unset FM_FAKE_CREW_STATE
-  pass "a parked crew under a working: line wakes firstmate first, is absorbed while unchanged, and wakes on a new fact or in away mode, one state read per new screen"
+  pass "a done or parked crew under a working: line wakes firstmate on every new screen, one state read each"
 }
 
-# Settling a resting crew's unchanged redraw drops only that redraw's own wake:
-# the no-progress escalation that follows its surfaced first sighting keeps the
-# FM_STALE_ESCALATE_SECS schedule (8 seconds here), even while redraws keep
-# arriving every 6 seconds and each is settled before the escalation is due. A
-# redraw that restarted the timer would hold the escalation off indefinitely.
-test_resting_redraws_keep_the_escalation_schedule() {
-  local dir state fakebin out capture window pid redraw_pid before
-  dir=$(make_case resting-redraw-schedule); state="$dir/state"; fakebin="$dir/fakebin"
-  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-idlegate"
-  printf 'window=%s\nkind=ship\n' "$window" > "$state/idlegate.meta"
-  printf 'working: validating the branch\n' > "$state/idlegate.status"
-  prime_status_seen "$state" "$state/idlegate.status"
-  export FM_FAKE_CREW_STATE='state: parked · source: run-step · awaiting approval at review'
-  printf 'gate pane 0' > "$capture"
-  prime_stale_hash "$state" "$window" 'gate pane 0'
-  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_STALE_ESCALATE_SECS=8
-  pid=$!
-  wait_for_exit "$pid" 40 || fail "the first sighting of a parked crew did not wake firstmate"
-  grep -Fx "stale: $window" "$out" >/dev/null || fail "the first sighting did not print its reason: $(cat "$out")"
-  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the first sighting"
+# record_pi_state <state-dir> <id> <busy|idle>: the Pi extension's busy verdict
+# for <id>, as its agent_start and agent_settled events record it.
+record_pi_state() {
+  local state=$1 id=$2 to=$3 gen
+  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$state" "$id")
+  "$ROOT/bin/fm-busy-event.sh" apply "$state" "$id" "$to" --gen "$gen" \
+    --source pi-ext --event "agent-$to"
+}
 
-  before=$(grep -c . "$state/.watch-triage.log" 2>/dev/null || echo 0)
-  (
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-      sleep 3
-      printf 'gate pane redraw %s' "$i" > "$capture.tmp" && mv "$capture.tmp" "$capture"
-      sleep 3
-    done
-  ) &
-  redraw_pid=$!
-  : > "$out"
-  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_STALE_ESCALATE_SECS=8
+# busy_turn_case <name>: a Pi crew in a busy turn past FM_BUSY_TURN_MAX_SECS (no
+# completed turn, spawn record aged) under away mode. Echoes the case dir.
+busy_turn_case() {
+  local dir state
+  dir=$(make_case "$1"); state="$dir/state"
+  printf 'window=test:fm-longbusy\nkind=ship\nharness=pi\n' > "$state/longbusy.meta"
+  printf 'working: long refactor\n' > "$state/longbusy.status"
+  prime_status_seen "$state" "$state/longbusy.status"
+  touch -t 200001010000 "$state/longbusy.meta"
+  date '+%s' > "$state/.afk"
+  printf '%s\n' "$dir"
+}
+
+# Away mode keeps main's busy-turn wedge timer: when a long busy turn's busy
+# verdict drops for one poll while its screen moves, that move restarts the
+# timer, so the first busy poll after it starts a fresh FM_STALE_ESCALATE_SECS
+# wait instead of escalating on the timer from before the move.
+test_away_mode_moved_idle_screen_restarts_busy_turn_timer() {
+  local dir state fakebin out capture window key pid i moved since
+  dir=$(busy_turn_case afk-busy-turn-move); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-longbusy"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  prime_stale_hash "$state" "$window" 'turn screen 1'
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  record_pi_state "$state" longbusy idle
+  printf 'turn screen 2' > "$capture"
+  moved=$(hash_text 'turn screen 2')
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240
   pid=$!
-  if ! wait_for_exit "$pid" 400; then
-    kill "$redraw_pid" 2>/dev/null; wait "$redraw_pid" 2>/dev/null
-    fail "the no-progress escalation never reached firstmate while unchanged redraws kept being settled"
+  i=0
+  while [ "$(cat "$state/.hash-$key" 2>/dev/null || true)" != "$moved" ] && [ "$i" -lt 100 ]; do
+    sleep 0.1; i=$((i + 1))
+  done
+  reap "$pid"
+  [ "$i" -lt 100 ] || fail "the watcher never polled the moved screen"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the moved-screen poll"
+
+  record_pi_busy "$state" longbusy
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "the first busy poll after the screen moved escalated on the timer from before the move: $(cat "$out")"
   fi
-  kill "$redraw_pid" 2>/dev/null; wait "$redraw_pid" 2>/dev/null
-  grep -F "stale: $window (idle" "$out" | grep -F 'possible wedge, escalation 1' >/dev/null \
-    || fail "the parked crew's wake was not its no-progress escalation: $(cat "$out")"
-  tail -n +"$((before + 1))" "$state/.watch-triage.log" \
-    | grep -F "absorbed non-terminal stale redraw (parked, unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $window" >/dev/null \
-    || fail "no unchanged redraw was settled before the escalation came due"
-  unset FM_FAKE_CREW_STATE
-  pass "a resting crew's settled redraws leave its no-progress escalation on schedule"
+  reap "$pid"
+  since=$(cat "$state/.stale-since-$key" 2>/dev/null || echo 0)
+  [ "$since" -ge $(( $(date +%s) - 60 )) ] || fail "the busy-turn wedge timer was not restarted after the screen moved (since=$since)"
+  pass "away mode: a long busy turn whose verdict drops for one poll while its screen moves restarts its wedge timer"
+}
+
+# Away mode keeps main's busy-turn wedge timer through a stably idle screen: the
+# stale path hands that screen to the daemon without touching the running timer.
+test_away_mode_idle_screen_keeps_busy_turn_timer() {
+  local dir state fakebin out capture window key pid since
+  dir=$(busy_turn_case afk-busy-turn-idle); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-longbusy"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  record_pi_state "$state" longbusy idle
+  printf 'turn screen' > "$capture"
+  prime_stale_hash "$state" "$window" 'turn screen'
+  since=$(( $(date +%s) - 100 ))
+  printf '%s\n' "$since" > "$state/.stale-since-$key"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "away mode did not hand the idle screen to the daemon"
+  grep -Fx "stale: $window" "$out" >/dev/null || fail "the idle screen did not print its stale reason: $(cat "$out")"
+  [ "$(cat "$state/.stale-since-$key" 2>/dev/null || true)" = "$since" ] \
+    || fail "a stably idle screen in away mode dropped the running busy-turn wedge timer"
+  pass "away mode: a stably idle screen does not drop a running busy-turn wedge timer"
 }
 
 test_captain_verbs_wake_despite_resting_crew() {
@@ -3246,8 +3264,9 @@ test_afk_present_reverts_watcher_to_one_shot
 test_afk_paused_changed_pane_hands_off_plain_stale
 test_resting_stale_repeat_absorbed
 test_resting_stale_with_new_facts_surfaced
-test_resting_nonterminal_stale_repeat
-test_resting_redraws_keep_the_escalation_schedule
+test_resting_crew_under_working_line_wakes_on_every_new_screen
+test_away_mode_moved_idle_screen_restarts_busy_turn_timer
+test_away_mode_idle_screen_keeps_busy_turn_timer
 test_paused_worker_signals_wake
 test_reengaged_resting_task_wakes_after_busy
 test_captain_verbs_wake_despite_resting_crew

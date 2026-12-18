@@ -25,12 +25,12 @@
 #                          re-surface cadence, never as a wedge. Only when neither
 #                          absorb class applies does the log's last line decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
-#                          both surfaced at once unless a repeat proof absorbs a
-#                          resting crew's redrawn pane. A provably-working stale
-#                          past the wedge threshold also surfaces, unless a repeat
-#                          proof shows progress since the previous check, with an
-#                          "escalation N" count in the reason; at
-#                          FM_WEDGE_DEMAND_INSPECT_COUNT
+#                          both surfaced at once unless, under a terminal line, a
+#                          repeat proof absorbs a resting crew's redrawn pane. A
+#                          provably-working stale past the wedge threshold also
+#                          surfaces, unless a repeat proof shows progress since
+#                          the previous check, with an "escalation N" count in
+#                          the reason; at FM_WEDGE_DEMAND_INSPECT_COUNT
 #                          consecutive escalations on the SAME pane, the reason
 #                          also carries a "demand-deep-inspection" marker so the
 #                          wake payload itself, not just repetition, forces a
@@ -483,13 +483,9 @@ clear_pause_tracking() {  # <window>
 }
 
 # Reconcile a declared pause or captain-held status with authoritative crew state.
-# Sets PAUSE_STATE_CLASS to working, paused, or none, and PAUSE_STATE_VERDICT to the
-# one current-state verdict line it read (empty when it read none, as on a cached
-# replay), so a caller that also needs the verdict never reads crew state again.
-# crew_absorb_class remains the one owner of the working/paused/none decision,
-# applied here to that read line through crew_absorb_class_of_line; this wrapper
-# adds only what that reader cannot see - a bounded per-window recheck cache and
-# dead-agent recovery - and never second-guesses a verdict it did return.
+# crew_absorb_class remains the one owner of the working/paused/none decision; this
+# wrapper adds only what that reader cannot see - a bounded per-window recheck cache
+# and dead-agent recovery - and never second-guesses a verdict it did return.
 #
 # An authoritative absorbing verdict absorbs whether or not the agent is still
 # alive. AGENTS.md section 8 defines a declared `paused:` as a bounded external wait
@@ -517,8 +513,6 @@ clear_pause_tracking() {  # <window>
 # classified none again once the recheck cache below expires.
 pause_state_class() {  # <window> <task>
   local win=$1 task=$2 key last recheck_file class agent_alive
-  PAUSE_STATE_CLASS=
-  PAUSE_STATE_VERDICT=
   key=${win//:/_}
   key=${key//\//_}
   key=${key//./_}
@@ -526,8 +520,7 @@ pause_state_class() {  # <window> <task>
   recheck_file="$STATE/.paused-rechecked-$key"
   if ! status_is_paused_or_captain_held "$last"; then
     rm -f "$recheck_file"
-    PAUSE_STATE_VERDICT=$(crew_state_line "$task")
-    PAUSE_STATE_CLASS=$(crew_absorb_class_of_line "$PAUSE_STATE_VERDICT")
+    crew_absorb_class "$task"
     return
   fi
   # Bounded reuse of a paused verdict this window already earned, so a churny idle
@@ -540,11 +533,10 @@ pause_state_class() {  # <window> <task>
   # per STALE_ESCALATE_SECS, the same cadence as the wedge timer. Either way the entry
   # expires into a fresh read at that age.
   if [ -e "$STATE/.paused-$key" ] && [ "$(age_of "$recheck_file")" -lt "$STALE_ESCALATE_SECS" ]; then
-    PAUSE_STATE_CLASS=paused
+    printf 'paused'
     return
   fi
-  PAUSE_STATE_VERDICT=$(crew_state_line "$task")
-  class=$(crew_absorb_class_of_line "$PAUSE_STATE_VERDICT" "$last")
+  class=$(crew_absorb_class "$task" "$last")
   if [ "$class" = none ] && [ "$(window_kind "$win")" != secondmate ]; then
     agent_alive=$(fm_task_agent_alive "$STATE/$task.meta" "$(window_backend "$win")" "$win" 2>/dev/null) || agent_alive=unknown
     [ "$agent_alive" = dead ] && class=paused
@@ -553,20 +545,16 @@ pause_state_class() {  # <window> <task>
     paused) date +%s > "$recheck_file" ;;
     *) rm -f "$recheck_file" ;;
   esac
-  PAUSE_STATE_CLASS=$class
+  printf '%s' "$class"
 }
 
-# Surface a non-terminal stale pane and record the facts its wake carries
-# (fm-classify-lib.sh surfaced_facts_record) with the current-state verdict the
-# caller read, so a later unchanged redraw of a resting crew can be absorbed.
-surface_nonterminal_stale() {  # <window> <hash> <verdict-line>
-  local win=$1 h=$2 verdict=$3 key task last
+surface_nonterminal_stale() {  # <window> <hash>
+  local win=$1 h=$2 key task last
   key=$(printf '%s' "$win" | tr ':/.' '___')
   fm_wake_append stale "$win" "stale: $win" || exit 1
   printf '%s' "$h" > "$STATE/.stale-$key"
   rm -f "$STATE/.stale-since-$key"
   task=$(window_to_task "$win" "$STATE")
-  surfaced_facts_record "$STATE" "$task" stale "$verdict"
   last=$(last_status_line "$STATE/$task.status")
   if status_is_paused_or_captain_held "$last"; then
     : > "$STATE/.paused-$key"
@@ -1241,17 +1229,8 @@ EOF
       if [ "$n" -ge 2 ] && [ "$busy_now" -ne 0 ]; then
         # The pane is idle/stale at hash $h. Triage decides whether this wakes
         # firstmate. Detection itself is unchanged from above.
-        # A pane that moved while not busy kept its stale-since timer until now:
-        # the first stable poll of the new screen clears it, and only a resting
-        # redraw settled below puts the running timer back.
-        moved_since=
-        if [ "$n" -eq 2 ]; then
-          moved_since=$(cat "$ssf" 2>/dev/null || true)
-          rm -f "$ssf"
-        fi
         if [ "$kind" = secondmate ]; then
-          pause_state_class "$w" "$task"
-          case "$PAUSE_STATE_CLASS" in
+          case "$(pause_state_class "$w" "$task")" in
             paused) handle_paused_stale "$w" "$task" "$h" ;;
             *)      clear_pause_tracking "$w" ;;
           esac
@@ -1310,7 +1289,7 @@ EOF
         else
           # Non-terminal stale: a crew gone quiet without a captain-relevant status.
           # Decided once per distinct stale hash (the costly state reads run only
-          # on first sight, never every poll) via pause_state_class, which classes it:
+          # on first sight, never every poll) via pause_state_class, which returns:
           #   - working: an actively-running pipeline legitimately sits on a static
           #     pane (e.g. waiting on CI), so absorb and start the wedge timer so a
           #     genuinely frozen run still escalates past STALE_ESCALATE_SECS;
@@ -1321,16 +1300,10 @@ EOF
           #     Surface immediately so firstmate inspects the inconclusive state
           #     (it may be done via an interactive menu that wrote no done: status,
           #     waiting on a decision, or wedged) instead of leaving the finish to
-          #     wait out the timer - unless the crew rests (done or parked, say a
-          #     run step's verdict under a working: line) and its facts all match
-          #     its last surfaced wake, which makes this pane only a redraw.
-          #     Settling a redraw drops only that redraw's own wake: the running
-          #     stale-since timer stays, so the no-progress escalation that
-          #     follows the surfaced first sighting continues on its schedule.
+          #     wait out the timer.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             task=$(window_to_task "$w" "$STATE")
-            pause_state_class "$w" "$task"
-            case "$PAUSE_STATE_CLASS" in
+            case "$(pause_state_class "$w" "$task")" in
               working)
                 clear_pause_tracking "$w"
                 printf '%s' "$h" > "$sf"
@@ -1341,20 +1314,13 @@ EOF
                 handle_paused_stale "$w" "$task" "$h"
                 ;;
               *)
-                if stale_repeats_resting_facts "$STATE" "$task" "$PAUSE_STATE_VERDICT"; then
-                  printf '%s' "$h" > "$sf"
-                  [ -z "$moved_since" ] || printf '%s\n' "$moved_since" > "$ssf"
-                  triage_log "absorbed non-terminal stale redraw ($(crew_state_field "$PAUSE_STATE_VERDICT" state), unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $w"
-                else
-                  surface_nonterminal_stale "$w" "$h" "$PAUSE_STATE_VERDICT"
-                fi
+                surface_nonterminal_stale "$w" "$h"
                 ;;
             esac
           else
             task=$(window_to_task "$w" "$STATE")
             if [ -e "$pf" ] || status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")"; then
-              pause_state_class "$w" "$task"
-              case "$PAUSE_STATE_CLASS" in
+              case "$(pause_state_class "$w" "$task")" in
                 paused)  handle_paused_stale "$w" "$task" "$h" ;;
                 working) clear_pause_state "$w"
                          printf '%s' "$h" > "$sf"
@@ -1370,14 +1336,11 @@ EOF
       else
         # Pane busy or not yet stably stale: reset pending escalation bookkeeping,
         # unless a genuinely busy pane has gone too long with no completed turn -
-        # then route it through the same wedge timer instead of erasing it. A pane
-        # that is not busy keeps its stale-since timer until its screen settles.
+        # then route it through the same wedge timer instead of erasing it.
         if [ "$busy_now" -eq 0 ] && busy_turn_over_age "$task"; then
           wedge_timer_check "$w" "$ssf" "busy (no completed turn)" "$ewf"
-        elif [ "$busy_now" -eq 0 ]; then
-          rm -f "$ssf" "$ewf"
         else
-          rm -f "$ewf"
+          rm -f "$ssf" "$ewf"
         fi
         if [ -e "$pf" ] && { [ "$n" -ge 2 ] || ! status_is_paused_or_captain_held "$(last_status_line "$STATE/$(window_to_task "$w" "$STATE").status")"; }; then
           clear_pause_tracking "$w"
@@ -1388,15 +1351,12 @@ EOF
       echo 0 > "$cf"
       if [ "$busy_now" -eq 0 ] && busy_turn_over_age "$task"; then
         wedge_timer_check "$w" "$ssf" "busy (no completed turn)" "$ewf"
-      elif [ "$busy_now" -eq 0 ]; then
-        rm -f "$ssf" "$ewf"
       else
-        rm -f "$ewf"
+        rm -f "$ssf" "$ewf"
       fi
       task=$(window_to_task "$w" "$STATE")
       if ! afk_present && status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")" && [ "$busy_now" -ne 0 ]; then
-        pause_state_class "$w" "$task"
-        case "$PAUSE_STATE_CLASS" in
+        case "$(pause_state_class "$w" "$task")" in
           paused) handle_paused_stale "$w" "$task" "$h" ;;
           *)      clear_pause_tracking "$w" ;;
         esac
