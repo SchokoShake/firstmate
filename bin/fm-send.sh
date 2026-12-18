@@ -153,6 +153,13 @@ fm_send_clear_after_interrupt() {  # <key>
   fi
 }
 
+# A confirmed delivery re-engages the task, so its surfaced facts no longer
+# describe a resting worker (bin/fm-classify-lib.sh surfaced_facts_forget).
+fm_send_forget_surfaced_facts() {
+  [ -n "$TARGET_META" ] || return 0
+  surfaced_facts_forget "$STATE" "$(fm_send_id_from_meta "$TARGET_META")"
+}
+
 fm_send_normalize_key() {  # <key>
   case "$1" in
     Escape|escape|Esc|esc) printf '%s' Escape ;;
@@ -510,6 +517,7 @@ if [ "${1:-}" = "--key" ]; then
     echo "error: key '$key' not sent to $T ($TARGET_BACKEND send failed; tried $RESOLUTION_TRIED)" >&2
     exit 1
   fi
+  fm_send_forget_surfaced_facts
   fm_send_clear_after_interrupt "$semantic_key" || exit 1
   fm_send_record_interrupt "$semantic_key" || exit 1
 else
@@ -611,6 +619,7 @@ else
       exit 1
       ;;
   esac
+  fm_send_forget_surfaced_facts
   # Delivery confirmed. Mark the pending expectation delivered without resolving
   # it: only a correlated parent report acknowledges the request.
   if [ -n "$PENDING_REPLY_CORR" ]; then

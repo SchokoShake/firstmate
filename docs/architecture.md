@@ -32,7 +32,7 @@ The watcher's per-window recheck cache is a separate and wider bound: once a win
 An authoritative `working` verdict returns the window to the `FM_STALE_ESCALATE_SECS` wedge timer.
 A backend that confidently reports the agent dead restores the declared-wait cadence for an unchanged `paused:` or durable `captain-held` endpoint once `bin/fm-crew-state.sh` reports a state that absorbs nothing on its own, typically `unknown`, or `exited` on Herdr, after the endpoint reads as a bare shell.
 The secondmate idle-endpoint exemption is unchanged.
-Its initial normal-mode status signal still surfaces through the no-verb path, while away mode self-handles that routine signal and owns the later recheck.
+A secondmate's own `paused:` status signal still surfaces in normal mode through the no-verb path, while away mode self-handles that routine signal and owns the later recheck.
 Fresh stale panes use the same current-state read before trusting the status log, so an active run or a proven busy worker outranks an old captain-relevant status-log line left behind before validation.
 No-change heartbeats are also benign.
 Separately from heartbeat backoff and wedge handling, the watcher poll runs `bin/fm-inactive-reconcile.sh` on its own bounded cadence, while locked session start performs the same bounded local scan immediately.
@@ -42,8 +42,11 @@ The watcher poll also runs the Herdr waiting-space placement pass, `bin/fm-herdr
 Absorbed wakes advance their suppression markers, log to `state/.watch-triage.log`, and keep the watcher blocking without a queue record or LLM turn.
 Outside away mode, the watcher also absorbs wakes that would only repeat what firstmate already saw, using the repeat proofs in `bin/fm-classify-lib.sh`, which own the exact rules.
 Each task-specific wake records the facts it carried in `state/.surfaced-facts-<task>`, which teardown retires with the task.
+The watcher drops that record whenever it sees the task's pane busy, and `bin/fm-send.sh` drops it after a confirmed delivery to the task, so a worker firstmate re-engaged never reads as a resting repeat, even when it stops mid-turn without a new status line or turn end.
 A fresh stale pane is absorbed when the task's current state rests (done, parked, or paused) and its status content, turn-end mark, and current state all match that record.
-A no-verb signal is absorbed when every task it names rests on a declared external wait, and a declared-pause recheck when its status, turn end, current state, and PR activity all match the recheck it last presented; the first recheck of every pause still surfaces.
+A no-verb signal is absorbed as a declared pause only when, for every task it names that is not provably working, the same batch carries that task's own status-log change whose newest line is the `paused:` declaration.
+A paused task's later bare turn-end carries no such declaration, so it wakes firstmate at once, because firstmate may have re-engaged that worker and it may have stopped on a question.
+A declared-pause recheck is absorbed when its status, turn end, current state, and PR activity all match the recheck it last presented; the first recheck of every pause still surfaces.
 A repeated wedge check is absorbed when structural progress is proven since the previous check: a new commit, a changed worktree file, a new status line, or a turn end, never pane or spinner movement.
 The first check of a streak always surfaces, and proven progress resets the consecutive count, so `demand-deep-inspection` still means that many checks in a row without proven progress.
 A no-verb signal is never absorbed while any status line past the drain's presentation cursor is captain-relevant, so a routine line cannot shadow an unread decision.

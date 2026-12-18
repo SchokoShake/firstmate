@@ -344,27 +344,36 @@ test_crew_absorb_class_classifier() {
   pass "crew_absorb_class: working/paused/none from one read, done absorbing only under a declared wait"
 }
 
-# signal_crew_provably_working: a no-verb "signal:" wake is benign ONLY when EVERY
-# task it references is provably working; if any crew has stopped, or no task can be
+# signal_crew_absorb_class: a no-verb "signal:" wake is benign ONLY when EVERY
+# task it references is provably working or declares a pause in that same batch;
+# if any crew has stopped, a paused crew only ended a turn, or no task can be
 # resolved, it surfaces. Files map to ids by stripping .status / .turn-ended.
-test_signal_crew_provably_working_classifier() {
+test_signal_crew_absorb_class_classifier() {
   local dir fakebin state
-  dir=$(make_case signal-provably-working); fakebin="$dir/fakebin"; state="$dir/state"
+  dir=$(make_case signal-absorb-class); fakebin="$dir/fakebin"; state="$dir/state"
   export FM_CREW_STATE_BIN="$fakebin/fm-crew-state.sh"
   export FM_FAKE_CREW_STATE_a='state: working · source: run-step · running'
   export FM_FAKE_CREW_STATE_b='state: done · source: run-step · run passed'
-  signal_crew_provably_working "$state/a.status" "$state/a.turn-ended" \
+  export FM_FAKE_CREW_STATE_p='state: paused · source: status-log · waiting on upstream'
+  printf 'paused: waiting on upstream\n' > "$state/p.status"
+  [ "$(signal_crew_absorb_class "$state/a.status" "$state/a.turn-ended")" = working ] \
     || fail "a single provably-working crew (status+turn-end) was not benign"
-  ! signal_crew_provably_working "$state/a.status" "$state/b.turn-ended" \
+  [ "$(signal_crew_absorb_class "$state/a.status" "$state/b.turn-ended")" = none ] \
     || fail "a coalesced batch including a stopped crew was treated as benign"
-  ! signal_crew_provably_working "$state/b.turn-ended" \
+  [ "$(signal_crew_absorb_class "$state/b.turn-ended")" = none ] \
     || fail "a stopped crew's bare turn-end was treated as benign"
-  ! signal_crew_provably_working "$state/a.meta" \
+  [ "$(signal_crew_absorb_class "$state/a.meta")" = none ] \
     || fail "a non-signal file resolved to a benign verdict"
-  ! signal_crew_provably_working \
+  [ "$(signal_crew_absorb_class)" = none ] \
     || fail "an empty signal file list was treated as benign"
-  unset FM_FAKE_CREW_STATE_a FM_FAKE_CREW_STATE_b
-  pass "signal_crew_provably_working: benign only when every referenced crew is provably working"
+  [ "$(signal_crew_absorb_class "$state/p.status" "$state/p.turn-ended")" = paused ] \
+    || fail "a batch carrying the crew's own new paused: line was not read as a declared pause"
+  [ "$(signal_crew_absorb_class "$state/a.turn-ended" "$state/p.status")" = paused ] \
+    || fail "a working crew beside a new paused: declaration was not read as a declared pause"
+  [ "$(signal_crew_absorb_class "$state/p.turn-ended")" = none ] \
+    || fail "a paused crew's lone turn-end was read as a declared pause"
+  unset FM_FAKE_CREW_STATE_a FM_FAKE_CREW_STATE_b FM_FAKE_CREW_STATE_p
+  pass "signal_crew_absorb_class: benign only when every crew is provably working or declares its pause in the batch"
 }
 
 test_secondmate_status_signal_never_absorbed_classifier() {
@@ -376,16 +385,16 @@ test_secondmate_status_signal_never_absorbed_classifier() {
   export FM_FAKE_CREW_STATE_sm='state: working · source: run-step · running'
   printf 'kind=secondmate\n' > "$state/sm.meta"
   printf 'working: routed reply for the parent\n' > "$state/sm.status"
-  ! signal_crew_provably_working "$state/sm.status" \
+  [ "$(signal_crew_absorb_class "$state/sm.status")" = none ] \
     || fail "a working secondmate's status signal was treated as absorbable"
-  signal_crew_provably_working "$state/sm.turn-ended" \
+  [ "$(signal_crew_absorb_class "$state/sm.turn-ended")" = working ] \
     || fail "a working secondmate's bare turn-end lost its ordinary absorb"
   # An ordinary crewmate with the same verdict stays absorbable: the rule is
   # keyed on recorded kind, not on task naming or content guessing.
   export FM_FAKE_CREW_STATE_crew='state: working · source: run-step · running'
   printf 'kind=ship\n' > "$state/crew.meta"
   printf 'working: progress\n' > "$state/crew.status"
-  signal_crew_provably_working "$state/crew.status" \
+  [ "$(signal_crew_absorb_class "$state/crew.status")" = working ] \
     || fail "the secondmate rule leaked onto an ordinary crewmate status"
   unset FM_FAKE_CREW_STATE_sm FM_FAKE_CREW_STATE_crew
   pass "a secondmate's status signal is never absorbed as provably working; crewmates are unaffected"
@@ -2614,6 +2623,78 @@ test_declared_pause_signal_absorbed() {
   pass "a declared-pause line is absorbed as progress-only, and away mode still hands it to its daemon"
 }
 
+# A paused worker that firstmate re-engaged can end a later turn with a prose
+# question and no status line. That lone turn-end carries no new declaration, so
+# it wakes firstmate at once although the last status line still declares the
+# wait.
+test_paused_worker_lone_turn_end_wakes() {
+  local dir state fakebin out pid
+  dir=$(make_case paused-lone-turn-end); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+  printf 'window=test:fm-waiter\nkind=ship\n' > "$state/waiter.meta"
+  printf 'paused: waiting on the upstream release\n' > "$state/waiter.status"
+  prime_status_seen "$state" "$state/waiter.status"
+  : > "$state/waiter.turn-ended"
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the upstream release' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a paused worker's lone turn-end was absorbed as a declared pause"
+  grep -F "signal: $state/waiter.turn-ended" "$out" >/dev/null || fail "the lone turn-end did not print its signal: $(cat "$out")"
+  grep -F "$(printf '\tsignal\t')waiter.turn-ended" "$state/.wake-queue" >/dev/null || fail "the lone turn-end was not enqueued"
+  pass "a paused worker's later turn-end with no new status line wakes firstmate at once"
+}
+
+# A worker firstmate re-engages after its finish was surfaced can stop mid-turn,
+# at an interactive menu say, with no new status line and no turn end, so its
+# recorded facts still match. Seeing its pane busy drops that record, so the idle
+# pane that follows wakes firstmate. The same fixture never seen busy is
+# absorbed, so the wake comes from the busy sighting alone.
+test_reengaged_resting_task_wakes_after_busy() {
+  local dir state fakebin out capture window gen pid
+  dir=$(make_case reengaged-resting); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-rework"
+  surface_done_signal "$dir" rework "$window" 'done: PR https://example.test/pr/11'
+  printf 'harness=pi\n' >> "$state/rework.meta"
+  export FM_FAKE_CREW_STATE='state: done · source: status-log · PR https://example.test/pr/11'
+
+  printf 'finished pane redrawn' > "$capture"
+  prime_stale_hash "$state" "$window" 'finished pane redrawn'
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "the redrawn pane of a finished task woke firstmate: $(cat "$out")"
+  fi
+  reap "$pid"
+  grep -F "absorbed stale (done, unchanged since its last surfaced wake): $window" "$state/.watch-triage.log" >/dev/null \
+    || fail "the redrawn pane of a finished task was not absorbed as a resting repeat"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the absorbed redraw's stop"
+
+  # Firstmate re-engages the worker, and the watcher sees its pane busy.
+  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$state" rework) || fail "could not record the worker busy"
+  printf 'Working on the rework' > "$capture"
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_BUSY_TURN_MAX_SECS=999
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "a busy re-engaged worker woke firstmate: $(cat "$out")"
+  fi
+  reap "$pid"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the busy round's stop"
+
+  # It stops mid-turn on a new screen: same status, no turn end, same verdict.
+  "$ROOT/bin/fm-busy-event.sh" apply "$state" rework idle --gen "$gen" --source pi-ext --event agent-end \
+    || fail "could not record the worker idle"
+  printf 'Pick one: 1. keep the old API  2. migrate the callers' > "$capture"
+  prime_stale_hash "$state" "$window" 'Pick one: 1. keep the old API  2. migrate the callers'
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a re-engaged worker that stopped mid-turn was absorbed as a resting repeat"
+  grep -Fx "stale: $window" "$out" >/dev/null || fail "the stopped re-engaged worker did not print its stale reason: $(cat "$out")"
+  grep -F "$(printf '\tstale\t')$window" "$state/.wake-queue" >/dev/null || fail "the stopped re-engaged worker was not enqueued"
+  unset FM_FAKE_CREW_STATE
+  pass "a finished task's worker seen busy again, then idle on a new screen with unchanged facts, wakes firstmate"
+}
+
 test_captain_verbs_wake_despite_resting_crew() {
   local dir state fakebin out pid line verb
   for line in 'done: PR https://example.test/pr/9' 'needs-decision: pick A or B' \
@@ -2745,28 +2826,69 @@ test_paused_recheck_repeat_absorbed_until_facts_move() {
   pass "a declared-pause recheck reaches firstmate first, is absorbed while nothing moves, and wakes again on PR activity or an unreadable PR"
 }
 
+# A paused secondmate is the one paused path the watcher still runs in away mode.
+# Outside away mode a real first recheck records the facts it presented, and the
+# unchanged second recheck is absorbed; the same unchanged recheck in away mode
+# still reaches firstmate.
 test_paused_recheck_afk_unchanged() {
-  local dir state fakebin out capture window key pid
+  local dir state fakebin out capture window key pid mode
   dir=$(make_case paused-recheck-afk); state="$dir/state"; fakebin="$dir/fakebin"
   out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-mate"
   key=$(printf '%s' "$window" | tr ':/.' '___')
-  # A paused secondmate is the one paused path the watcher still runs in away mode.
   printf 'window=%s\nkind=secondmate\n' "$window" > "$state/mate.meta"
   printf 'paused: waiting on the captain\n' > "$state/mate.status"
   age_file 600 "$state/mate.status"
   prime_status_seen "$state" "$state/mate.status"
-  # Facts identical to this recheck's, which outside away mode would absorb it.
-  { printf 'at=1\n'; paused_recheck_facts_render "$state" mate \
-      'state: paused · source: status-log · waiting on the captain' '' ''; } > "$state/.paused-presented-$key"
-  date '+%s' > "$state/.afk"
   printf 'idle mate' > "$capture"
-  prime_stale_hash "$state" "$window" 'idle mate'
-  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the captain' \
+  export FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the captain'
+  for mode in first repeat afk; do
+    prime_stale_hash "$state" "$window" 'idle mate'
+    [ ! -e "$state/.paused-resurfaced-$key" ] || age_file 600 "$state/.paused-resurfaced-$key"
+    [ "$mode" != afk ] || date '+%s' > "$state/.afk"
+    : > "$out"
     run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_PAUSE_RESURFACE_SECS=240
+    pid=$!
+    if [ "$mode" = repeat ]; then
+      if ! wait_live "$pid" 30; then
+        reap "$pid"; fail "outside away mode an unchanged paused recheck woke firstmate: $(cat "$out")"
+      fi
+      reap "$pid"
+      grep -F "absorbed paused recheck (nothing changed since the recheck it last presented" "$state/.watch-triage.log" >/dev/null \
+        || fail "outside away mode the unchanged recheck was not absorbed"
+    else
+      wait_for_exit "$pid" 40 || fail "the $mode paused recheck did not reach firstmate"
+      grep -F "awaiting external" "$out" >/dev/null || fail "the $mode paused recheck was not delivered: $(cat "$out")"
+    fi
+    [ "$mode" = afk ] || ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the $mode recheck"
+  done
+  unset FM_FAKE_CREW_STATE
+  pass "away mode delivers a due declared-pause recheck that outside away mode is absorbed as unchanged"
+}
+
+# A hung PR read must not stall the watcher's poll loop: the activity read is
+# bounded by FM_PR_ACTIVITY_TIMEOUT, so a due recheck whose gh never answers
+# surfaces promptly with its PR activity unreadable.
+test_paused_recheck_hung_pr_read_surfaces_promptly() {
+  local dir state fakebin out capture window key pid
+  dir=$(make_case paused-recheck-hung-gh); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-prhang"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf '#!/usr/bin/env bash\nsleep 60\n' > "$fakebin/gh"
+  chmod +x "$fakebin/gh"
+  printf 'window=%s\nkind=ship\npr=https://github.com/example/repo/pull/43\n' "$window" > "$state/prhang.meta"
+  printf 'paused: PR https://github.com/example/repo/pull/43 waits on the captain review\n' > "$state/prhang.status"
+  age_file 600 "$state/prhang.status"
+  prime_status_seen "$state" "$state/prhang.status"
+  printf 'idle pane' > "$capture"
+  prime_stale_hash "$state" "$window" 'idle pane'
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · PR waits on the captain review' \
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_PAUSE_RESURFACE_SECS=240 \
+    FM_PR_ACTIVITY_TIMEOUT=1 FM_FAKE_TMUX_CURRENT_COMMAND=zsh
   pid=$!
-  wait_for_exit "$pid" 40 || fail "away mode absorbed a due paused recheck"
-  grep -F "awaiting external" "$out" >/dev/null || fail "away mode did not deliver the paused recheck: $(cat "$out")"
-  pass "away mode delivers every due declared-pause recheck, exactly as before"
+  wait_for_exit "$pid" 150 || fail "a hung PR activity read stalled the watcher past its bound"
+  grep -F "awaiting external" "$out" >/dev/null || fail "the recheck behind a hung PR read was not surfaced: $(cat "$out")"
+  [ ! -e "$state/.paused-presented-$key" ] || fail "a recheck whose PR read hung kept a presented-facts record"
+  pass "a declared-pause recheck whose PR read hangs surfaces within the bound, with its PR activity unreadable"
 }
 
 # wedge_progress_case <name>: a provably-working crew on a static pane whose
@@ -2897,7 +3019,7 @@ test_classifier_primitives
 test_crew_is_provably_working_classifier
 test_status_is_paused_classifier
 test_crew_absorb_class_classifier
-test_signal_crew_provably_working_classifier
+test_signal_crew_absorb_class_classifier
 test_secondmate_status_signal_never_absorbed_classifier
 test_provably_working_signal_absorbed
 test_turn_ended_provably_working_absorbed
@@ -2950,10 +3072,13 @@ test_afk_paused_changed_pane_hands_off_plain_stale
 test_resting_stale_repeat_absorbed
 test_resting_stale_with_new_facts_surfaced
 test_declared_pause_signal_absorbed
+test_paused_worker_lone_turn_end_wakes
+test_reengaged_resting_task_wakes_after_busy
 test_captain_verbs_wake_despite_resting_crew
 test_unread_captain_line_never_shadowed
 test_paused_recheck_repeat_absorbed_until_facts_move
 test_paused_recheck_afk_unchanged
+test_paused_recheck_hung_pr_read_surfaces_promptly
 test_wedge_check_absorbed_on_proven_progress
 test_wedge_check_without_worktree_proof_escalates
 test_busy_wedge_check_progress_absorbed_except_in_away_mode

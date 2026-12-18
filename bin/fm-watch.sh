@@ -2,18 +2,19 @@
 # Firstmate watcher.
 # Classifies supervision wakes in bash. In normal mode it absorbs benign wakes
 # and keeps blocking; it queues and exits only for actionable wakes.
-# The no-verb signal and stale path is absorb-only-when-provably-working: a wake
-# is absorbed only when the crew shows POSITIVE evidence it is still working (an
-# actively-running no-mistakes step, or a backend busy signal), and surfaced
-# otherwise, so a crew that finishes (or stops and waits) without a current
-# working signal is never silently swallowed. A declared external-wait pause is
-# the separate idle absorb case and re-surfaces only on its long bounded cadence,
-# although its initial no-verb status signal still surfaces in normal mode.
+# The no-verb signal and stale path absorbs a wake only on POSITIVE evidence: the
+# crew is still working (an actively-running no-mistakes step, or a backend busy
+# signal), the signal batch carries its own new paused: declaration, or the wake
+# only repeats facts firstmate already saw (the repeat proofs in
+# fm-classify-lib.sh own those rules). Anything else surfaces, so a crew that
+# finishes (or stops and waits) without such evidence is never silently
+# swallowed. A declared external-wait pause is the separate idle absorb case and
+# re-surfaces only on its long bounded cadence.
 # While state/.afk exists, the daemon owns triage and this watcher queues and exits
 # on every wake. Printed reason lines:
 #   signal: <file>...      status/turn-end signals, surfaced when a listed status
-#                          has a captain-relevant verb OR a no-verb signal's crew
-#                          is not provably working, unless afk is active
+#                          has a captain-relevant verb, OR signal_crew_absorb_class
+#                          reads a no-verb batch as `none`, OR afk is active
 #   stale: <window>        a provably-working stale is ALWAYS absorbed (with a wedge
 #                          timer) regardless of what the status log says - an active
 #                          run-step or busy pane outranks even a captain-relevant log
@@ -23,9 +24,12 @@
 #                          re-surface cadence, never as a wedge. Only when neither
 #                          absorb class applies does the log's last line decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
-#                          both surfaced at once. A provably-working stale past the
-#                          wedge threshold also surfaces, with an "escalation N"
-#                          count in the reason; at FM_WEDGE_DEMAND_INSPECT_COUNT
+#                          both surfaced at once unless a repeat proof absorbs a
+#                          resting crew's redrawn pane. A provably-working stale
+#                          past the wedge threshold also surfaces, unless a repeat
+#                          proof shows progress since the previous check, with an
+#                          "escalation N" count in the reason; at
+#                          FM_WEDGE_DEMAND_INSPECT_COUNT
 #                          consecutive escalations on the SAME pane, the reason
 #                          also carries a "demand-deep-inspection" marker so the
 #                          wake payload itself, not just repetition, forces a
@@ -88,6 +92,9 @@ mkdir -p "$STATE"
 . "$SCRIPT_DIR/fm-pending-reply-lib.sh"
 # shellcheck source=bin/fm-busy-lib.sh
 . "$SCRIPT_DIR/fm-busy-lib.sh"
+# fm_run_timed bounds the repeat proofs' git reads and the PR activity read.
+# shellcheck source=bin/fm-timeout-lib.sh
+. "$SCRIPT_DIR/fm-timeout-lib.sh"
 
 WATCH_LOCK="$STATE/.watch.lock"
 WATCH_PATH="$SCRIPT_DIR/fm-watch.sh"
@@ -134,16 +141,19 @@ SIGNAL_GRACE=${FM_SIGNAL_GRACE:-30}   # seconds to linger after a signal so trai
 # than wake firstmate's LLM for each, this watcher classifies every wake in bash
 # and ABSORBS the benign majority - it advances the suppression marker, logs to a
 # debug log, and keeps blocking WITHOUT enqueuing or exiting. The no-verb signal
-# / stale path is absorb-only-when-provably-working: such a wake is absorbed ONLY
-# while the crew shows positive evidence it is still working (an actively-running
-# no-mistakes step, or a busy pane, via crew_is_provably_working over
-# fm-crew-state.sh); a crew that stopped its turn with no running pipeline and no
-# busy pane is SURFACED, so a finish reported only through interactive pane menus
+# / stale path absorbs such a wake ONLY on positive evidence: the crew is still
+# working (an actively-running no-mistakes step, or a busy pane, via
+# crew_absorb_class over fm-crew-state.sh), the signal batch carries its own new
+# paused: declaration (signal_crew_absorb_class), or the wake only repeats facts
+# firstmate already saw (the repeat proofs in fm-classify-lib.sh own those rules;
+# seeing a pane busy drops its task's surfaced-facts record, so a re-engaged
+# worker never reads as a repeat). A crew that stopped its turn with none of that
+# evidence is SURFACED, so a finish reported only through interactive pane menus
 # (no done: status) is never swallowed. An ACTIONABLE wake (a captain-relevant
-# signal, a no-verb signal whose crew is not provably working, any check, a stale
-# pane whose crew is not provably working, a provably-working stale past the
-# threshold, or anything unknown) is written to the durable queue and exits, which
-# is what wakes the LLM through the background-task completion. The same classifier
+# signal, any other no-verb signal, any check, a stale pane none of that evidence
+# absorbs, a wedge check with no proven progress, or anything unknown) is written
+# to the durable queue and exits, which is what wakes the LLM through the
+# background-task completion. The same classifier
 # (fm-classify-lib.sh) backs the away-mode daemon; while state/.afk exists the
 # daemon owns triage, so this watcher reverts to one-shot (enqueue + exit on every
 # wake) and never double-triages - and never runs the costly provably-working read.
@@ -1129,9 +1139,10 @@ EOF
     # will not re-fire, log, and keep blocking without enqueuing. The provably-working
     # check is the only costly one (it may run a bounded no-mistakes call), so the ||
     # ordering evaluates it ONLY for a non-afk, no-captain-verb signal.
-    # A no-verb wake whose every crew instead rests on a declared external wait
-    # (paused:) is progress-only too: the declared-pause recheck cadence below
-    # re-surfaces it if the wait does not clear.
+    # A no-verb wake that carries each non-working crew's own new paused:
+    # declaration is progress-only too (signal_crew_absorb_class owns the rule):
+    # the declared-pause recheck cadence below re-surfaces it if the wait does not
+    # clear. A paused crew's later bare turn-end carries no declaration and surfaces.
     signal_class=none
     # shellcheck disable=SC2086  # $files is a space-separated status-path list (ids carry no spaces)
     if ! afk_present && ! signal_reason_is_actionable $files; then
@@ -1200,7 +1211,12 @@ EOF
     # harness renders its busy indicator) so busy-looking strings in displayed
     # content cannot suppress stale detection. Read once per window per poll and
     # reused below so a busy verdict is consistent within one cycle.
-    if window_is_busy "$w" "$tail40"; then busy_now=0; else busy_now=1; fi
+    if window_is_busy "$w" "$tail40"; then
+      busy_now=0
+      surfaced_facts_forget "$STATE" "$task"
+    else
+      busy_now=1
+    fi
     if [ "$h" = "$prev" ]; then
       n=$(( $(cat "$cf" 2>/dev/null || echo 0) + 1 ))
       echo "$n" > "$cf"
