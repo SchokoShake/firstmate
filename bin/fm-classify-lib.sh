@@ -1078,8 +1078,8 @@ window_to_task() {
 # captain-relevant last line; 1 otherwise. Pass the space-separated file list that
 # follows the "signal:" prefix. Non-.status arguments (e.g. .turn-ended markers,
 # which never carry a verb) are skipped. A 1 here is NOT "benign" on its own: a
-# no-verb signal (a bare turn-end, a working: note) is only benign when
-# signal_crew_absorb_class below places its crew; otherwise it surfaces.
+# no-verb signal (a bare turn-end, a working: note) is only benign when the crew is
+# also provably working (signal_crew_provably_working below); otherwise it surfaces.
 signal_reason_is_actionable() {  # <file> ...
   local f last
   for f in "$@"; do
@@ -1206,20 +1206,11 @@ EOF
   return 1
 }
 
-# The always-on watcher's absorb class for a no-verb "signal:" batch. Pass the
-# same space-separated file list as signal_reason_is_actionable. Files are mapped
-# to task ids by stripping the .status / .turn-ended suffix. Prints `working` when
-# every task it names is provably working, `paused` when every task is provably
-# working or has just declared an external wait, and `none` otherwise - including
-# an empty or unresolvable list, so a no-verb wake with nothing proven surfaces.
-# A task counts as having just declared a wait only when crew_absorb_class reads
-# `paused` (given the task's last status line as its declaration) AND this batch
-# carries the task's own .status change whose newest line is the paused:
-# declaration. A declared pause is progress-only by contract (AGENTS.md section
-# 8), and the declared-pause recheck cadence re-surfaces it if the wait does not
-# clear. A later bare turn-end from a paused task carries no such declaration -
-# firstmate may have re-engaged it, and it may have stopped on a question - so it
-# reads `none` and surfaces.
+# 0 (benign/absorb) if EVERY task referenced by a no-verb "signal:" wake is provably
+# working; 1 (actionable/surface) if any is not, or no task can be resolved. Pass the
+# same space-separated file list as signal_reason_is_actionable. Files are mapped to
+# task ids by stripping the .status / .turn-ended suffix; a no-verb wake with nothing
+# provably working must surface, so an empty/unresolvable list returns 1.
 # A kind=secondmate task's .status signal is never absorbable here regardless of
 # busy evidence: that stream is the mate's routed-reply channel, so every append
 # is parent-directed content the supervisor must read (a routed reply, a newly
@@ -1229,8 +1220,8 @@ EOF
 # A task whose status log holds a captain-relevant line firstmate has not been
 # shown (status_unread_captain_relevant) is never absorbable, so a routine line
 # landing in the same grace window cannot shadow it.
-signal_crew_absorb_class() {  # <file> ...
-  local f base dir task last seen="" result=working
+signal_crew_provably_working() {  # <file> ...
+  local f base dir task seen=""
   for f in "$@"; do
     base=${f##*/}
     dir=${f%/*}
@@ -1244,30 +1235,17 @@ signal_crew_absorb_class() {  # <file> ...
     case "$base" in
       *.status)
         if [ "$(grep '^kind=' "$dir/$task.meta" 2>/dev/null | tail -1 | cut -d= -f2-)" = secondmate ]; then
-          printf 'none'
-          return 0
+          return 1
         fi
         ;;
     esac
     case " $seen " in *" $task "*) continue ;; esac
     seen="$seen $task"
-    if status_unread_captain_relevant "$dir/$task.status"; then
-      printf 'none'
-      return 0
-    fi
-    last=$(last_status_line "$dir/$task.status")
-    case "$(crew_absorb_class "$task" "$last")" in
-      working) ;;
-      paused)
-        case " $* " in *" $dir/$task.status "*) ;; *) printf 'none'; return 0 ;; esac
-        status_is_paused "$last" || { printf 'none'; return 0; }
-        result=paused
-        ;;
-      *) printf 'none'; return 0 ;;
-    esac
+    status_unread_captain_relevant "$dir/$task.status" && return 1
+    crew_is_provably_working "$task" || return 1
   done
-  [ -n "$seen" ] || { printf 'none'; return 0; }
-  printf '%s' "$result"
+  [ -n "$seen" ] || return 1
+  return 0
 }
 
 # 0 (terminal/actionable) if a stale window's last status line is
@@ -1374,14 +1352,17 @@ surfaced_facts_record() {  # <state> <task> <via> [<verdict-line>]
   return 0
 }
 
-# Drop <task>'s surfaced-facts record once firstmate re-engages the worker - its
-# pane is seen busy, or a steer to it is confirmed delivered - because a worker
-# that resumes and then stops mid-turn writes no status line and ends no turn,
-# so the recorded facts would otherwise still match. Without a record every
-# repeat proof reads as new facts, so the next wake reaches firstmate.
-surfaced_facts_forget() {  # <state> <task>
-  [ -n "$2" ] || return 0
-  rm -f "$(surfaced_facts_path "$1" "$2")" 2>/dev/null
+# Drop what firstmate was last shown for <task> once it re-engages the worker -
+# the watcher sees its pane busy, a steer or key to it is confirmed delivered, or
+# its agent is relaunched or revived: the task's surfaced-facts record and the
+# declared-pause recheck record of its <window> (.paused-presented-<key>, keyed
+# as bin/fm-wake-lib.sh fm_watch_window_marker_paths keys every window marker).
+# A worker that resumes and then stops mid-turn writes no status line and ends no
+# turn, so both records would otherwise still match. Without them every repeat
+# proof reads as new facts, so the next wake reaches firstmate.
+task_reengaged() {  # <state> <task> <window>
+  [ -z "$2" ] || rm -f "$(surfaced_facts_path "$1" "$2")" 2>/dev/null
+  [ -z "$3" ] || rm -f "$1/.paused-presented-$(printf '%s' "$3" | tr ':/.' '___')" 2>/dev/null
   return 0
 }
 

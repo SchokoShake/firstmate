@@ -12,10 +12,9 @@
 #     delivery mode, and window, its current state from bin/fm-crew-state.sh,
 #     its last three worker status lines, its recorded PR, the PR activity its
 #     last declared-pause recheck carried, its consecutive wedge escalations,
-#     and, for a signal or stale record, the last FM_WAKE_HANDLE_PANE_LINES
-#     (default 12) non-blank lines of its pane through bin/fm-peek.sh, bounded by
-#     FM_WAKE_HANDLE_PANE_TIMEOUT seconds (default 10). The pane tail is shown
-#     as captured and never interpreted.
+#     and, for a signal or stale record, the last 12 non-blank lines of its pane
+#     through bin/fm-peek.sh, bounded by 10 seconds. The pane tail is shown as
+#     captured and never interpreted.
 #
 #   SETTLED: printed instead of WAKE_ACK_REQUIRED when the whole presentation is
 #     routine, after this script ran that exact generation-bound acknowledgement
@@ -57,10 +56,8 @@ esac
 
 TAB=$(printf '\t')
 LINE_CAP=300
-PANE_LINES=${FM_WAKE_HANDLE_PANE_LINES:-12}
-PANE_TIMEOUT=${FM_WAKE_HANDLE_PANE_TIMEOUT:-10}
-case "$PANE_LINES" in ''|*[!0-9]*) PANE_LINES=12 ;; esac
-case "$PANE_TIMEOUT" in ''|*[!0-9]*|0) PANE_TIMEOUT=10 ;; esac
+PANE_LINES=12
+PANE_TIMEOUT=10
 
 handle_tmp=$(mktemp "${TMPDIR:-/tmp}/fm-wake-handle.XXXXXX") || exit 1
 trap 'rm -f "$handle_tmp"' EXIT
@@ -173,7 +170,7 @@ print_context() {  # <task> <show-pane:0|1>
     ''|*[!0-9]*|0) ;;
     *) printf '  wedge: %s consecutive escalation(s) with no proven progress\n' "$escalations" ;;
   esac
-  [ "$show_pane" -eq 1 ] && [ "$PANE_LINES" -gt 0 ] || return 0
+  [ "$show_pane" -eq 1 ] || return 0
   # Read-only guard: the drain above already ran the liveness guard and its
   # output was re-printed, so this pane read must not claim or clear its
   # watcher-down episode and swallow that banner.

@@ -32,7 +32,7 @@ The watcher's per-window recheck cache is a separate and wider bound: once a win
 An authoritative `working` verdict returns the window to the `FM_STALE_ESCALATE_SECS` wedge timer.
 A backend that confidently reports the agent dead restores the declared-wait cadence for an unchanged `paused:` or durable `captain-held` endpoint once `bin/fm-crew-state.sh` reports a state that absorbs nothing on its own, typically `unknown`, or `exited` on Herdr, after the endpoint reads as a bare shell.
 The secondmate idle-endpoint exemption is unchanged.
-A secondmate's own `paused:` status signal still surfaces in normal mode through the no-verb path, while away mode self-handles that routine signal and owns the later recheck.
+Its initial normal-mode status signal still surfaces through the no-verb path, while away mode self-handles that routine signal and owns the later recheck.
 Fresh stale panes use the same current-state read before trusting the status log, so an active run or a proven busy worker outranks an old captain-relevant status-log line left behind before validation.
 No-change heartbeats are also benign.
 Separately from heartbeat backoff and wedge handling, the watcher poll runs `bin/fm-inactive-reconcile.sh` on its own bounded cadence, while locked session start performs the same bounded local scan immediately.
@@ -42,11 +42,11 @@ The watcher poll also runs the Herdr waiting-space placement pass, `bin/fm-herdr
 Absorbed wakes advance their suppression markers, log to `state/.watch-triage.log`, and keep the watcher blocking without a queue record or LLM turn.
 Outside away mode, the watcher also absorbs wakes that would only repeat what firstmate already saw, using the repeat proofs in `bin/fm-classify-lib.sh`, which own the exact rules.
 Each task-specific wake records the facts it carried in `state/.surfaced-facts-<task>`, which teardown retires with the task.
-The watcher drops that record whenever it sees the task's pane busy, and `bin/fm-send.sh` drops it after a confirmed delivery to the task, so a worker firstmate re-engaged never reads as a resting repeat, even when it stops mid-turn without a new status line or turn end.
-A fresh stale pane is absorbed when the task's current state rests (done, parked, or paused) and its status content, turn-end mark, and current state all match that record.
-A no-verb signal is absorbed as a declared pause only when, for every task it names that is not provably working, the same batch carries that task's own status-log change whose newest line is the `paused:` declaration.
-A paused task's later bare turn-end carries no such declaration, so it wakes firstmate at once, because firstmate may have re-engaged that worker and it may have stopped on a question.
-A declared-pause recheck is absorbed when its status, turn end, current state, and PR activity all match the recheck it last presented; the first recheck of every pause still surfaces.
+Re-engaging a worker drops both that record and its window's last presented declared-pause recheck, through `task_reengaged` in `bin/fm-classify-lib.sh`.
+The watcher does so whenever it sees the task's pane busy, `bin/fm-send.sh` after every confirmed steer or key, and `bin/fm-control.sh` once a relaunch or revive has published the new agent, so a re-engaged worker never reads as a resting repeat, even when it stops mid-turn without a new status line or turn end.
+A fresh stale pane is absorbed when the task's current state rests (done, parked, or paused) and its status content, turn-end mark, and current state all match that record, whether or not its last status line is captain-relevant; a stale pane that surfaces records its facts, so only a later unchanged redraw is absorbed.
+No-verb signals have no repeat proof: a `paused:` line, or a bare turn-end after one, surfaces like any other no-verb signal whose crew is not provably working.
+A declared-pause recheck is absorbed when its status, turn end, current state, and PR activity all match the recheck it last presented, and only while that presented recheck is under a day old; the first recheck of every pause still surfaces, and once the presented recheck is a day old the next due recheck surfaces and becomes the new presented record.
 A repeated wedge check is absorbed when structural progress is proven since the previous check: a new commit, a changed worktree file, a new status line, or a turn end, never pane or spinner movement.
 The first check of a streak always surfaces, and proven progress resets the consecutive count, so `demand-deep-inspection` still means that many checks in a row without proven progress.
 A no-verb signal is never absorbed while any status line past the drain's presentation cursor is captain-relevant, so a routine line cannot shadow an unread decision.
@@ -55,7 +55,7 @@ A fact these proofs cannot read counts as changed, so uncertainty still wakes fi
 `bin/fm-wake-handle.sh` is the supervising session's one call per wake: it runs the drain, adds each drained record's current task context, and runs the acknowledgement itself only when nothing presented needs a decision.
 Each `fm-wake-drain.sh` presentation runs the same liveness guard as the supervision scripts, so a lapsed watcher chain surfaces even on a turn that only handles queued wakes.
 Routine watcher polling, supervision no-ops, elapsed waiting time, and absorbed benign wakes stay silent.
-A declared external wait trades that silence for one bounded recheck per pause window, so a forgotten pause cannot remain invisible indefinitely.
+A declared external wait trades that silence for a bounded recheck: one per pause window in away mode, and outside it one whenever the facts moved and at least once a day while they do not, so a forgotten pause cannot remain invisible indefinitely.
 Crew status files are append-only wake-event logs, not current-state fields.
 Because of that, a per-wake read of only the latest line can bury an earlier still-open `needs-decision`/`blocked` under later unrelated appends; `fm-wake-drain.sh` prints a separate, fleet-wide OPEN DECISIONS section on every presentation (including the empty-queue path session-start relies on), built through `fm-classify-lib.sh`'s cursor-backed incremental scan using the authoritative `status_open_decisions` fold semantics so the buried decision keeps surfacing until it is explicitly resolved while each presentation folds only new status-log appends.
 The drain coordinates that fold and its annotations through a locked fleet-wide snapshot whose `.status-presentation-cursor` manifest records each status file's identity and last-presented byte offset.
