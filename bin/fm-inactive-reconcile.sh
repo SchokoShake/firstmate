@@ -37,9 +37,10 @@
 # incarnation, state, outcome_key, origin, phase, pr, created_epoch, and
 # notice_emitted; the fingerprint binds the spawn incarnation, task id, terminal
 # state, PR text, and sanitized last status.
-# Pending atomically becomes reported after parent append or presented after
-# main-home acknowledgement. The atomic epoch/cursor marker's mtime gates scans,
-# and its cursor records the last child visited within the aggregate budget.
+# Pending atomically becomes reported after parent append, or presented after
+# main-home acknowledgement or a settled repeat as above. The atomic epoch/cursor
+# marker's mtime gates scans, and its cursor records the last child visited
+# within the aggregate budget.
 #
 # The scan reads only durable local state and fm-crew-state.sh; it never invokes
 # gh, gh-axi, curl, fm-pr-check.sh, fm-pr-poll.sh, or a state *.check.sh.
