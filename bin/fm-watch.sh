@@ -1241,6 +1241,14 @@ EOF
       if [ "$n" -ge 2 ] && [ "$busy_now" -ne 0 ]; then
         # The pane is idle/stale at hash $h. Triage decides whether this wakes
         # firstmate. Detection itself is unchanged from above.
+        # A pane that moved while not busy kept its stale-since timer until now:
+        # the first stable poll of the new screen clears it, and only a resting
+        # redraw settled below puts the running timer back.
+        moved_since=
+        if [ "$n" -eq 2 ]; then
+          moved_since=$(cat "$ssf" 2>/dev/null || true)
+          rm -f "$ssf"
+        fi
         if [ "$kind" = secondmate ]; then
           pause_state_class "$w" "$task"
           case "$PAUSE_STATE_CLASS" in
@@ -1316,6 +1324,9 @@ EOF
           #     wait out the timer - unless the crew rests (done or parked, say a
           #     run step's verdict under a working: line) and its facts all match
           #     its last surfaced wake, which makes this pane only a redraw.
+          #     Settling a redraw drops only that redraw's own wake: the running
+          #     stale-since timer stays, so the no-progress escalation that
+          #     follows the surfaced first sighting continues on its schedule.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             task=$(window_to_task "$w" "$STATE")
             pause_state_class "$w" "$task"
@@ -1332,8 +1343,8 @@ EOF
               *)
                 if stale_repeats_resting_facts "$STATE" "$task" "$PAUSE_STATE_VERDICT"; then
                   printf '%s' "$h" > "$sf"
-                  rm -f "$ssf"
-                  triage_log "absorbed non-terminal stale ($(crew_state_field "$PAUSE_STATE_VERDICT" state), unchanged since its last surfaced wake): $w"
+                  [ -z "$moved_since" ] || printf '%s\n' "$moved_since" > "$ssf"
+                  triage_log "absorbed non-terminal stale redraw ($(crew_state_field "$PAUSE_STATE_VERDICT" state), unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $w"
                 else
                   surface_nonterminal_stale "$w" "$h" "$PAUSE_STATE_VERDICT"
                 fi
@@ -1359,11 +1370,14 @@ EOF
       else
         # Pane busy or not yet stably stale: reset pending escalation bookkeeping,
         # unless a genuinely busy pane has gone too long with no completed turn -
-        # then route it through the same wedge timer instead of erasing it.
+        # then route it through the same wedge timer instead of erasing it. A pane
+        # that is not busy keeps its stale-since timer until its screen settles.
         if [ "$busy_now" -eq 0 ] && busy_turn_over_age "$task"; then
           wedge_timer_check "$w" "$ssf" "busy (no completed turn)" "$ewf"
-        else
+        elif [ "$busy_now" -eq 0 ]; then
           rm -f "$ssf" "$ewf"
+        else
+          rm -f "$ewf"
         fi
         if [ -e "$pf" ] && { [ "$n" -ge 2 ] || ! status_is_paused_or_captain_held "$(last_status_line "$STATE/$(window_to_task "$w" "$STATE").status")"; }; then
           clear_pause_tracking "$w"
@@ -1374,8 +1388,10 @@ EOF
       echo 0 > "$cf"
       if [ "$busy_now" -eq 0 ] && busy_turn_over_age "$task"; then
         wedge_timer_check "$w" "$ssf" "busy (no completed turn)" "$ewf"
-      else
+      elif [ "$busy_now" -eq 0 ]; then
         rm -f "$ssf" "$ewf"
+      else
+        rm -f "$ewf"
       fi
       task=$(window_to_task "$w" "$STATE")
       if ! afk_present && status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")" && [ "$busy_now" -ne 0 ]; then

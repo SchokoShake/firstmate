@@ -115,6 +115,30 @@ test_judgment_record_keeps_ack_and_shows_context() {
   pass "a record that needs judgment keeps the turn's acknowledgement and arrives with its task's current context"
 }
 
+# The watcher keys its per-window records on the task's backend target
+# (bin/fm-backend.sh fm_backend_target_of_meta), which for an Orca task is its
+# terminal, not its window: the context must read the presented recheck and the
+# escalation count under that key, while its header still names the window.
+test_orca_task_context_reads_its_backend_target_records() {
+  local dir state key
+  dir=$(make_case orca-context); state="$dir/state"
+  printf 'window=fm-sigma\nterminal=term-sigma\nbackend=orca\nkind=ship\nmode=direct-PR\n' > "$state/sigma.meta"
+  printf 'paused: waiting on the captain review\n' > "$state/sigma.status"
+  key=term-sigma
+  printf '2\n' > "$state/.wedge-escalations-$key"
+  printf 'at=1\nstatus=x\nturn=none\ncrew=y\npr=\npr_activity=OPEN 2026-12-01T00:00:00Z abc REVIEW_REQUIRED 0 0\n' > "$state/.paused-presented-$key"
+  append_wake "$state" check sigma.check.sh "check: sigma probe reported" || fail "could not queue the check record"
+  FM_FAKE_CREW_STATE_sigma='state: paused · source: status-log · waiting on the captain review' \
+    handle "$dir" "$dir/out" "$dir/err" || fail "the command failed: $(cat "$dir/err")"
+  grep -Fq 'CONTEXT sigma: ship · direct-PR · window fm-sigma' "$dir/out" || fail "no context block naming the window: $(cat "$dir/out")"
+  grep -Fq '  pr activity at this recheck: OPEN 2026-12-01T00:00:00Z abc REVIEW_REQUIRED 0 0' "$dir/out" \
+    || fail "the Orca task's context lacks the PR activity its recheck carried: $(cat "$dir/out")"
+  grep -Fq '  wedge: 2 consecutive escalation(s) with no proven progress' "$dir/out" \
+    || fail "the Orca task's context lacks its wedge count: $(cat "$dir/out")"
+  ack_drain_err "$state" "$dir/err" >/dev/null || fail "the kept acknowledgement did not work"
+  pass "an Orca task's context reads its records under its backend target and still names its window"
+}
+
 test_repeated_outcome_record_is_settled() {
   local dir state
   dir=$(outcome_case repeated-outcome 'done: PR https://example.test/owner/repo/pull/1 checks green'); state="$dir/state"
@@ -183,6 +207,7 @@ test_recovery_with_nothing_to_present_is_settled() {
 
 test_empty_queue_prints_nothing
 test_judgment_record_keeps_ack_and_shows_context
+test_orca_task_context_reads_its_backend_target_records
 test_repeated_outcome_record_is_settled
 test_unproven_outcome_record_needs_the_turn
 test_recovery_with_nothing_to_present_is_settled

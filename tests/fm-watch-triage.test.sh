@@ -2707,7 +2707,7 @@ SH
         reap "$pid"; fail "an unchanged redraw of a parked crew woke firstmate: $(cat "$out")"
       fi
       reap "$pid"
-      grep -F "absorbed non-terminal stale (parked, unchanged since its last surfaced wake): $window" \
+      grep -F "absorbed non-terminal stale redraw (parked, unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $window" \
         "$state/.watch-triage.log" >/dev/null || fail "the unchanged redraw left no triage record"
     else
       wait_for_exit "$pid" 40 || fail "the $phase stale of a parked crew did not wake firstmate"
@@ -2721,6 +2721,53 @@ SH
   done
   unset FM_FAKE_CREW_STATE
   pass "a parked crew under a working: line wakes firstmate first, is absorbed while unchanged, and wakes on a new fact or in away mode, one state read per new screen"
+}
+
+# Settling a resting crew's unchanged redraw drops only that redraw's own wake:
+# the no-progress escalation that follows its surfaced first sighting keeps the
+# FM_STALE_ESCALATE_SECS schedule (8 seconds here), even while redraws keep
+# arriving every 6 seconds and each is settled before the escalation is due. A
+# redraw that restarted the timer would hold the escalation off indefinitely.
+test_resting_redraws_keep_the_escalation_schedule() {
+  local dir state fakebin out capture window pid redraw_pid before
+  dir=$(make_case resting-redraw-schedule); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-idlegate"
+  printf 'window=%s\nkind=ship\n' "$window" > "$state/idlegate.meta"
+  printf 'working: validating the branch\n' > "$state/idlegate.status"
+  prime_status_seen "$state" "$state/idlegate.status"
+  export FM_FAKE_CREW_STATE='state: parked · source: run-step · awaiting approval at review'
+  printf 'gate pane 0' > "$capture"
+  prime_stale_hash "$state" "$window" 'gate pane 0'
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_STALE_ESCALATE_SECS=8
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "the first sighting of a parked crew did not wake firstmate"
+  grep -Fx "stale: $window" "$out" >/dev/null || fail "the first sighting did not print its reason: $(cat "$out")"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the first sighting"
+
+  before=$(grep -c . "$state/.watch-triage.log" 2>/dev/null || echo 0)
+  (
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      sleep 3
+      printf 'gate pane redraw %s' "$i" > "$capture.tmp" && mv "$capture.tmp" "$capture"
+      sleep 3
+    done
+  ) &
+  redraw_pid=$!
+  : > "$out"
+  run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_STALE_ESCALATE_SECS=8
+  pid=$!
+  if ! wait_for_exit "$pid" 400; then
+    kill "$redraw_pid" 2>/dev/null; wait "$redraw_pid" 2>/dev/null
+    fail "the no-progress escalation never reached firstmate while unchanged redraws kept being settled"
+  fi
+  kill "$redraw_pid" 2>/dev/null; wait "$redraw_pid" 2>/dev/null
+  grep -F "stale: $window (idle" "$out" | grep -F 'possible wedge, escalation 1' >/dev/null \
+    || fail "the parked crew's wake was not its no-progress escalation: $(cat "$out")"
+  tail -n +"$((before + 1))" "$state/.watch-triage.log" \
+    | grep -F "absorbed non-terminal stale redraw (parked, unchanged since its last surfaced wake; its no-progress escalation continues on schedule): $window" >/dev/null \
+    || fail "no unchanged redraw was settled before the escalation came due"
+  unset FM_FAKE_CREW_STATE
+  pass "a resting crew's settled redraws leave its no-progress escalation on schedule"
 }
 
 test_captain_verbs_wake_despite_resting_crew() {
@@ -3200,6 +3247,7 @@ test_afk_paused_changed_pane_hands_off_plain_stale
 test_resting_stale_repeat_absorbed
 test_resting_stale_with_new_facts_surfaced
 test_resting_nonterminal_stale_repeat
+test_resting_redraws_keep_the_escalation_schedule
 test_paused_worker_signals_wake
 test_reengaged_resting_task_wakes_after_busy
 test_captain_verbs_wake_despite_resting_crew

@@ -144,7 +144,7 @@ valid_task() {
 }
 
 print_context() {  # <task> <show-pane:0|1>
-  local task=$1 show_pane=$2 kind mode win verdict pr key line presented escalations pane
+  local task=$1 show_pane=$2 kind mode win target verdict pr key line presented escalations pane
   valid_task "$task" || return 0
   [ -f "$STATE/$task.meta" ] || [ -f "$STATE/$task.status" ] || return 0
   kind=$(meta_field "$task" kind)
@@ -161,8 +161,9 @@ print_context() {  # <task> <show-pane:0|1>
   fi
   pr=$(meta_field "$task" pr)
   [ -z "$pr" ] || printf '  pr: %s\n' "$(cap "$pr")"
-  [ -n "$win" ] || return 0
-  key=$(window_key "$win")
+  target=$(fm_backend_target_of_meta "$STATE/$task.meta")
+  [ -n "$target" ] || return 0
+  key=$(window_key "$target")
   presented=$(grep '^pr_activity=' "$STATE/.paused-presented-$key" 2>/dev/null | tail -1 | cut -d= -f2-)
   [ -z "$presented" ] || printf '  pr activity at this recheck: %s\n' "$(cap "$presented")"
   escalations=$(cat "$STATE/.wedge-escalations-$key" 2>/dev/null || true)
