@@ -25,6 +25,9 @@
 #     live captain-hold rows listed with capped fields, lapsed holds listed by
 #     id, other held rows counted, the dispatchable queued listing bounded with
 #     an exact disclosed remainder, and the busy-fixture digest's byte bound
+#   - the lean context re-emit on the busy fixture: the read-all instruction in
+#     its first 2 KB, everything the turn after a context reset acts on printed
+#     whole, every other source one line with its fetch command, and its bound
 #   - orphan status logs whose task meta has already disappeared
 #   - per-task endpoint-liveness lines for a live and a dead recorded target,
 #     tmux and herdr both
@@ -1586,6 +1589,85 @@ EOF
   pass "the digest of a busy home with budget-sized memory stays under 25k tokens and keeps what the first turn needs"
 }
 
+# After a compaction the re-emit is the one copy of the digest the model gets
+# back, and Claude Code delivers a hook output over its inline limit as a saved
+# file plus a short preview. So the re-emit reprints only what the turn after a
+# context reset acts on, puts the instruction to read all of it in its first
+# lines, and leaves every other source as one line with its fetch command. The
+# fixture's uncurated memory is the realistic worst case for its size.
+test_reemit_stays_lean_on_a_busy_fixture_home() {
+  local rec root home fakebin out out_absent bytes captain_bytes rest file label learned
+  rec=$(new_world busy-reemit)
+  IFS='|' read -r root home fakebin <<EOF
+$rec
+EOF
+  make_fake_toolchain "$fakebin"
+  make_fake_ps_claude "$fakebin"
+  make_fake_tmux "$fakebin" "no-such:window"
+  fm_ssfix_build "$ROOT" "$home" || fail "the busy fixture home could not be built"
+  printf 'note: the captain chose the coastal route\n' >> "$home/state/harbor-flight-f1.status"
+  printf '# Shared\n\n- shared preference: keep replies short\n' > "$home/data/captain-shared.md"
+  : > "$home/data/secondmates.md"
+
+  out=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$root" FM_FAKE_HARNESS_PID=$$ PATH="$fakebin:$BASE_PATH" \
+    env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
+    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID \
+    "$SESSION_START" --reemit)
+
+  # The instruction to read all of it survives a 2 KB preview.
+  printf '%s\n' "$out" | head -c 2048 | grep -q 'READ ALL OF THIS RE-EMIT BEFORE ACTING' \
+    || fail "the re-emit's first 2 KB do not tell the model to read all of it"
+  printf '%s\n' "$out" | head -c 2048 | grep -q 'read that whole file first' \
+    || fail "the re-emit's first 2 KB do not say to read the saved file when only a preview arrived"
+
+  # Everything the turn after a context reset acts on is still printed whole.
+  assert_contains "$out" "lock acquired" "the re-emit lost its lock result"
+  assert_contains "$out" "WAKE_ACK_REQUIRED:" "the re-emit lost its wake queue acknowledgement"
+  assert_contains "$out" "harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate]" "the re-emit lost a queued wake"
+  assert_contains "$out" "OPEN DECISIONS" "the re-emit lost its open decisions"
+  assert_contains "$out" "UNREAD STATUS" "the re-emit lost its unread status"
+  assert_contains "$out" "harbor-flight-f1 note: the captain chose the coastal route" "the re-emit lost an unread status line"
+  assert_contains "$out" "SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude" "the re-emit lost its supervision block"
+  assert_contains "$out" "$(tail -n 1 "$home/data/captain.md")" "the re-emit did not print data/captain.md in full"
+  assert_contains "$out" "shared preference: keep replies short" "the re-emit did not print data/captain-shared.md"
+  assert_contains "$out" "NETWORK CHECKS" "the re-emit lost its network checks"
+  assert_contains "$out" "NEXT STEP" "the re-emit lost its closing reminder"
+
+  # What a context reset leaves unchanged is one line with its exact command.
+  assert_contains "$out" "work under way: 32 task(s) recorded in $home/state/*.meta" "the re-emit did not count the recorded work"
+  assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-bearings-snapshot.sh" "the re-emit did not point at the fleet and backlog"
+  assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-crew-state.sh <id>" "the re-emit did not point at a task's current state"
+  assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-ready.sh" "the re-emit did not point at the dispatchable set"
+  for file in projects.md learnings.md; do
+    label="data/$file: $(LC_ALL=C wc -c < "$home/data/$file" | tr -d ' ') bytes - cat $home/data/$file"
+    assert_contains "$out" "$label" "the re-emit did not point at data/$file with its size and command"
+  done
+  assert_contains "$out" "data/secondmates.md: (present, empty)" "the re-emit lost an empty file's marker"
+  learned=$(tail -n 1 "$home/data/learnings.md")
+  rm -f "$home/data/learnings.md"
+  out_absent=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$root" FM_FAKE_HARNESS_PID=$$ PATH="$fakebin:$BASE_PATH" \
+    env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
+    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID \
+    "$SESSION_START" --reemit)
+  assert_contains "$out_absent" "data/learnings.md: ABSENT" "the re-emit lost an absent file's marker"
+
+  # And none of it is reprinted.
+  assert_not_contains "$out" "bounded backlog projection" "the re-emit reprinted the backlog projection"
+  assert_not_contains "$out" "in_flight[" "the re-emit reprinted backlog rows"
+  printf '%s\n' "$out" | grep -q '^endpoint: ' && fail "the re-emit probed task endpoints"
+  printf '%s\n' "$out" | grep -q '^--- harbor-flight-f1 ---$' && fail "the re-emit reprinted the per-task inventory"
+  assert_not_contains "$out" "$(tail -n 1 "$home/data/projects.md")" "the re-emit reprinted data/projects.md"
+  assert_not_contains "$out" "$learned" "the re-emit reprinted data/learnings.md"
+
+  bytes=$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')
+  captain_bytes=$(cat "$home/data/captain.md" "$home/data/captain-shared.md" | LC_ALL=C wc -c | tr -d ' ')
+  rest=$((bytes - captain_bytes))
+  printf '# busy-fixture re-emit: %s bytes, %s of them captain preferences, %s everything else\n' "$bytes" "$captain_bytes" "$rest"
+  [ "$rest" -le 14000 ] || fail "the re-emit's part outside the captain's preferences ran $rest bytes, past 14000"
+
+  pass "the re-emit of a busy home reprints only what the turn after a context reset acts on and says to read all of it"
+}
+
 # --- session-start secondmate recovery boundary -----------------------------
 
 test_session_start_relaunches_missing_pi_secondmate() {
@@ -2999,6 +3081,7 @@ test_orphan_status_logs_are_printed
 test_work_under_way_prints_recovery_fields_and_fetches_the_rest
 test_context_projects_one_line_per_project
 test_digest_stays_bounded_on_a_busy_fixture_home
+test_reemit_stays_lean_on_a_busy_fixture_home
 test_endpoint_liveness_tmux
 test_endpoint_liveness_herdr
 test_composition_invokes_real_scripts
