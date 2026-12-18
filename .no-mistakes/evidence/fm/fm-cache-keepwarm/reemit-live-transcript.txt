@@ -1,0 +1,70 @@
+registered SessionStart command: [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-sessionstart-run.sh
+home A runs HEAD bin/fm-session-start.sh; home B runs 679f80abb94060d1941ef6a97555928ad36c9511's
+
+== R0 startup digest is unchanged by the refactor (full digest, HEAD vs base) ==
+PASS: R0 startup digest identical between base and HEAD (85006 bytes)
+
+== R1 compaction re-emit through the SessionStart hook (source=compact) ==
+re-emit bytes: base=85725 head=30537 (est. tokens at 2.7 B/token: base=31750 head=11310)
+--- per-section bytes (base | head):
+0                                                             1      1
+CONTEXT                                                       51519  20465
+FLEET STATE                                                   24635  917
+NETWORK CHECKS                                                91     91
+NEXT STEP                                                     271    271
+READ-ONCE CONTRACT                                            1410   679
+SESSION START (CONTEXT RE-EMIT) - <HOME>                      2488   2803
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude  3993   3993
+PASS: R1 read-all instruction inside the first 2 KB (survives the preview)
+PASS: R1 safety-critical content kept: lock, wake queue + ack, open decisions, unread status, supervision block, captain.md, captain-shared.md
+PASS: R1 section 'SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude' byte-identical to base re-emit
+PASS: R1 wake queue and OPEN DECISIONS block identical to base re-emit
+PASS: R1 data/captain.md block identical to base re-emit
+
+== R2 what was cut is gone, and each pointer's exact command prints it ==
+PASS: R2 backlog projection not reprinted
+PASS: R2 no per-task endpoint inventory
+PASS: R2 learnings not reprinted
+88:The fleet inventory, the backlog, data/projects.md, data/secondmates.md, and
+97:work under way: 32 task(s) recorded in <WORK>/hA/state/*.meta, plus 1 status log(s) without a meta: stray-o00
+98:Not reprinted after a compaction; run one only when this turn needs it:
+99:  fleet and backlog, bounded and local:  FM_HOME=<WORK>/hA <WORK>/hA/bin/fm-bearings-snapshot.sh
+100:  one task's current state:            FM_HOME=<WORK>/hA <WORK>/hA/bin/fm-crew-state.sh <id>
+101:  dispatchable now:                     FM_HOME=<WORK>/hA <WORK>/hA/bin/fm-ready.sh
+102:  one task's record and wake events:   cat <WORK>/hA/state/<id>.meta; tail -n 20 <WORK>/hA/state/<id>.status
+103:Full task bodies remain available on demand: tasks-axi show <id> --full when compatible tasks-axi is available, or data/backlog.md.
+118:Not reprinted after a compaction; each is one command away:
+119:data/projects.md: 12735 bytes - cat <WORK>/hA/data/projects.md
+120:data/secondmates.md: ABSENT
+121:data/learnings.md: 28223 bytes - cat <WORK>/hA/data/learnings.md
+PASS: R2 pointer for data/projects.md (12735 bytes): its command prints the whole file
+PASS: R2 pointer for data/learnings.md (28223 bytes): its command prints the whole file
+PASS: R2 data/secondmates.md has a pointer line
+bearings snapshot pointer -> exit=0, 10961 bytes; first lines:
+schema: fm-bearings.v1
+home: re/hA
+generated: "2026-12-18T16:41:38Z"
+prs: "not_requested (run: /bearings include PRs)"
+in_flight[20]{id,kind,state,doing}:
+PASS: R2 fleet-and-backlog pointer runs and lists the fleet
+crew-state pointer -> exit=0; head:
+state: unknown · source: none · worktree gone (torn down?)
+PASS: R2 one-task state pointer runs (exit 0)
+ready pointer -> exit=0, 27 lines
+PASS: R2 dispatchable pointer runs
+PASS: R2 task record pointer prints the meta and the status tail
+
+== R3 status logs without a meta: named by id, and past ten the printed command lists all ==
+PASS: R3 single orphan named by id
+work under way: 32 task(s) recorded in <WORK>/hA/state/*.meta, plus 14 status log(s) without a meta: stray-o00 stray-o01 stray-o02 stray-o03 stray-o04 stray-o05 stray-o06 stray-o07 stray-o08 stray-o09 (4 more; list all: for s in <WORK>/hA/state/*.status; do [ -f "${s%.status}.meta" ] || basename "$s" .status; done)
+PASS: R3 14 orphans: 10 named, 4 more disclosed, and the printed list command returns all 14
+
+== R4 /clear re-emit keeps the full fleet and context (source=clear) ==
+clear re-emit bytes: 85917
+PASS: R4 /clear reprints backlog, 32 task endpoints, learnings, orphans; no pointer form
+
+== R5 bare --reemit (no source) is lean; unknown startup still full ==
+PASS: R5 bare --reemit is lean
+
+TOTAL pass=20 fail=0
+driver exit=0

@@ -1,0 +1,79 @@
+registered Stop command: [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-claude-keepwarm.sh
+registered asyncRewake=true timeout=3600
+Stop hook entries registered (same Stop array): fm-claude-stop-autoarm.sh, fm-claude-keepwarm.sh
+
+== K1 idle one-hour-tier session, default interval (TTL*5/6 = 10s of a 12s hour) ==
+exit=2 elapsed=10s
+--- stderr (delivered to the model as Stop hook feedback):
+firstmate keep-warm - not a wake and no event: this turn only re-reads the prompt cache before its one-hour lifetime ends.
+If it arrived alone, reply exactly "Captain, shipshape." with no tool calls; anything that arrived with it is handled as usual.
+--- stdout bytes: 0
+--- state/.claude-keepwarm.log:
+2026-12-18T16:39:20Z fired count=1 idle=10s interval=10s
+--- chain:
+session=sess-live chain_start=1797611950 fired_at=1797611960 count=1
+--- state files: .claude-keepwarm-chain .claude-keepwarm.log .claude-keepwarm-owner .lock 
+PASS: K1 fired once at ~10s with the 2-line banner
+
+== K2 work flowing: a real turn starts before the deadline ==
+exit=0 stderr_bytes=0 chain=absent log=none
+PASS: K2 no-op while work flows
+
+== K3 cap: CAP=24s of a 12s hour at the default 10s interval -> 2 keep-warm turns, then capped ==
+round 1 exit=2
+round 2 exit=2
+round 3 exit=0
+--- log:
+2026-12-18T16:39:41Z fired count=1 idle=10s interval=10s
+2026-12-18T16:39:51Z fired count=2 idle=20s interval=10s
+2026-12-18T16:39:52Z capped idle=20s fired=2 cap=24s interval=10s
+PASS: K3 stretch stops at the cap after 2 turns
+
+== K4 away mode: state/.afk present at the Stop, and .afk appearing mid-sleep ==
+afk-at-stop exit=0 elapsed=0s stderr_bytes=0
+afk-mid-sleep exit=0 stderr_bytes=0 chain=absent
+PASS: K4 away mode stands down
+
+== K5 config/claude-keepwarm.env: switch off written as the docs show it (comment, quotes, export) ==
+line [FM_CLAUDE_KEEPWARM=off # Claude prompt-cache keep-warm switch; overrides config/claude-keepwarm.env] -> exit=0 elapsed=0s stderr_bytes=0
+PASS: K5 off via [FM_CLAUDE_KEEPWARM=off # Claude prompt-cache keep-warm switch; overrides config/claude-keepwarm.env]
+line [FM_CLAUDE_KEEPWARM="off"] -> exit=0 elapsed=0s stderr_bytes=0
+PASS: K5 off via [FM_CLAUDE_KEEPWARM="off"]
+line [export FM_CLAUDE_KEEPWARM='off'   # quiet] -> exit=0 elapsed=0s stderr_bytes=0
+PASS: K5 off via [export FM_CLAUDE_KEEPWARM='off'   # quiet]
+line [FM_CLAUDE_KEEPWARM=OFF] -> exit=0 elapsed=1s stderr_bytes=0
+PASS: K5 off via [FM_CLAUDE_KEEPWARM=OFF]
+interval=3 from file -> exit=2 elapsed=3s log: 2026-12-18T16:39:59Z fired count=1 idle=3s interval=3s
+PASS: K5 interval from config file honored
+env on overrides file off -> exit=2
+PASS: K5 environment overrides the file
+out-of-range interval and cap -> exit=2 elapsed=11s log: 2026-12-18T16:40:12Z fired count=1 idle=11s interval=10s
+PASS: K5 out-of-range values fall back to defaults (10s interval, 144s cap)
+
+== K6 non-interactive and five-minute-tier sessions stand down within seconds ==
+claude -p transcript (entrypoint sdk-cli) -> exit=0 elapsed=0s log: 2026-12-18T16:40:12Z standdown reason=not-interactive
+PASS: K6 print-mode transcript stands down
+CLAUDE_CODE_ENTRYPOINT=sdk-cli -> exit=0 elapsed=0s
+PASS: K6 sdk entrypoint env exits at once
+five-minute tier -> exit=0 elapsed=0s log: 2026-12-18T16:40:12Z standdown reason=cache-5m
+PASS: K6 five-minute tier stands down
+
+== K7 non-Claude harnesses: the registered command is inert under Grok, and under a Cursor payload ==
+GROK_HOOK_EVENT set -> exit=0 owner=untouched
+PASS: K7 Grok inert
+Cursor payload -> exit=0 output_bytes=0 owner=untouched
+PASS: K7 Cursor payload inert
+other harness registrations mentioning keepwarm: 0
+
+== K8 session that does not hold the lock stays inert ==
+lock held by pid 1 -> exit=0 owner=untouched
+PASS: K8 inert without lock
+
+TOTAL pass=17 fail=0
+driver exit=0
+
+== K9 production defaults, no TTL seam: a continuing stretch that began 11h55m ago (chain record), so the next keep-warm at +3000s would pass the 43200s cap ==
+chain before: session=sess-live chain_start=1797569128 fired_at=1797612008 count=14
+exit=0 elapsed=0s output_bytes=0
+log: 2026-12-18T16:40:28Z capped idle=42900s fired=14 cap=43200s interval=3000s
+PASS: K9 production interval 3000s (50 min) and cap 43200s (12 h) in force; capped stretch exits at once

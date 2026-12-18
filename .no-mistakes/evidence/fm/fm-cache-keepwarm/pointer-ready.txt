@@ -1,0 +1,27 @@
+count: 21
+ready[21]{id,state,kind,repo,title}:
+  keel-ready-r1,queued,ship,compass,"While version --file private every timeout tile report retry, while anchor panel\n... (truncated, 168 chars total - use show keel-ready-r1 --full to see complete text)"
+  quarry-ready-r2,queued,ship,quarry,"Schema, step, migration, schema v1.62.0 audio badge second and, --file toggle. F\n... (truncated, 242 chars total - use show quarry-ready-r2 --full to see complete text)"
+  anvil-ready-r3,queued,scout,vellum,"Opens, in token, build audio, the and shared photo preview before, row row priva\n... (truncated, 299 chars total - use show anvil-ready-r3 --full to see complete text)"
+  mast-ready-r4,queued,ship,keel,"/fixture/pool/slot-7/repo, import moves harbor audio view signal row and config \n... (truncated, 180 chars total - use show mast-ready-r4 --full to see complete text)"
+  foundry-ready-r5,queued,ship,foundry,"Every, 13:13 captain remote build clears, review stops while, schema check, sign\n... (truncated, 181 chars total - use show foundry-ready-r5 --full to see complete text)"
+  prism-ready-r6,queued,scout,prism,"To worker signal branch signal, toggle holds, layout deploy to UTC before stop w\n... (truncated, 108 chars total - use show prism-ready-r6 --full to see complete text)"
+  keel-ready-r7,queued,ship,keel,"Of waits only window label next clone reads badge decision keeps marker while ru\n... (truncated, 183 chars total - use show keel-ready-r7 --full to see complete text)"
+  kiln-ready-r8,queued,ship,foundry,"Https://example.invalid/fleet/pull/412 --file now, gate board only board step mo\n... (truncated, 147 chars total - use show kiln-ready-r8 --full to see complete text)"
+  quill-ready-r9,queued,scout,harbor,"Step migration, --file for, branch opens step-9 tile, clone clears label. Last l\n... (truncated, 197 chars total - use show quill-ready-r9 --full to see complete text)"
+  mast-ready-r10,queued,ship,beacon,"Toggle migration now, export summary gate field last closes writes staging, 2026\n... (truncated, 173 chars total - use show mast-ready-r10 --full to see complete text)"
+  kiln-ready-r11,queued,ship,kiln,"Every on version, key=alpha-gate review photo only third default now step summar\n... (truncated, 251 chars total - use show kiln-ready-r11 --full to see complete text)"
+  harbor-ready-r12,queued,scout,harbor,"Runs marker text filter layer stop preview UTC, private 13:13 and cache, release\n... (truncated, 182 chars total - use show harbor-ready-r12 --full to see complete text)"
+  ledger-ready-r13,queued,ship,tiller,"Version tasks-axi anchor private map review the import keeps remote writes opens\n... (truncated, 126 chars total - use show ledger-ready-r13 --full to see complete text)"
+  kiln-ready-r14,queued,ship,loom,"Now branch of, stops, token map 0a94b21f public preview default rollout. Import \n... (truncated, 125 chars total - use show kiln-ready-r14 --full to see complete text)"
+  lantern-ready-r15,queued,scout,lantern,"Private UTC holds layer preview no-mistakes closes with. Https://example.invalid\n... (truncated, 311 chars total - use show lantern-ready-r15 --full to see complete text)"
+  ledger-ready-r16,queued,ship,ledger,"--file preview captain tour timeout shared version and the row worker queue, clo\n... (truncated, 278 chars total - use show ledger-ready-r16 --full to see complete text)"
+  anvil-ready-r17,queued,ship,loom,"Shared refresh runs step stop next worker clears 2026-10-28. Private single rend\n... (truncated, 268 chars total - use show anvil-ready-r17 --full to see complete text)"
+  rigging-ready-r18,queued,scout,rigging,"Holds moves runs summary with while for last summary cache lands, reads. Branch \n... (truncated, 245 chars total - use show rigging-ready-r18 --full to see complete text)"
+  ledger-ready-r19,queued,ship,orchard,"To /fixture/pool/slot-7/repo keeps clears on schema photo lands still after opti\n... (truncated, 259 chars total - use show ledger-ready-r19 --full to see complete text)"
+  prism-ready-r20,queued,ship,spindle,"Captain UTC marker last public second check rollout staging.example.invalid sign\n... (truncated, 276 chars total - use show prism-ready-r20 --full to see complete text)"
+  keel-ready-r21,queued,scout,rigging,"On board, to retry ci-2 signal no-mistakes column worker with layout route stops\n... (truncated, 264 chars total - use show keel-ready-r21 --full to see complete text)"
+(20 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold, listed by id in session start's backlog projection and by tasks-axi list --file <WORK>/re/hA/data/backlog.md --state queued --fields hold_kind,hold_until,held)
+ready_public_followups: 0 delivery-ready obligations
+help[1]:
+  - Run `tasks-axi start <id> --file=<WORK>/re/hA/data/backlog.md` to dispatch one of these

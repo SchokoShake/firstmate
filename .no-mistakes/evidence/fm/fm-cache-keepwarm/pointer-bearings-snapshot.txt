@@ -1,0 +1,132 @@
+schema: fm-bearings.v1
+home: re/hA
+generated: "2026-12-18T16:41:38Z"
+prs: "not_requested (run: /bearings include PRs)"
+in_flight[20]{id,kind,state,doing}:
+  anvil-flight-f17,ship,unknown,worktree gone (torn down?)
+  beacon-done-z12,scout,unknown,worktree gone (torn down?)
+  foundry-flight-f13,ship,unknown,worktree gone (torn down?)
+  kiln-flight-f14,ship,unknown,worktree gone (torn down?)
+  ledger-flight-f9,ship,unknown,worktree gone (torn down?)
+  loom-flight-f15,ship,unknown,worktree gone (torn down?)
+  meadow-done-z7,ship,unknown,worktree gone (torn down?)
+  meadow-flight-f12,scout,unknown,worktree gone (torn down?)
+  orchard-done-z10,ship,unknown,worktree gone (torn down?)
+  orchard-done-z4,scout,unknown,worktree gone (torn down?)
+  orchard-flight-f11,ship,unknown,worktree gone (torn down?)
+  prism-done-z11,ship,unknown,worktree gone (torn down?)
+  prism-done-z8,scout,unknown,worktree gone (torn down?)
+  prism-flight-f18,ship,unknown,worktree gone (torn down?)
+  quarry-flight-f10,ship,unknown,worktree gone (torn down?)
+  quill-flight-f20,scout,unknown,worktree gone (torn down?)
+  rigging-done-z3,ship,unknown,worktree gone (torn down?)
+  rigging-done-z6,ship,unknown,worktree gone (torn down?)
+  rigging-done-z9,ship,unknown,worktree gone (torn down?)
+  spindle-done-z2,ship,unknown,worktree gone (torn down?)
+secondmates: []
+decisions_open[20]{id,key,verb,summary,owner}:
+  ledger-decision-d1,ledger-decision-d1,captain-hold,"One or two export opens?: Step-9 public 13:13 config to branch harbor",(main)
+  loom-decision-d2,loom-decision-d2,captain-hold,"Keep or drop the column config?: Before badge from shared version keeps waits while",(main)
+  rigging-decision-d3,rigging-decision-d3,captain-hold,"Keep or drop the public in?: Layout of captain public step-9 import column now fixture imp…",(main)
+  ledger-decision-d4,ledger-decision-d4,captain-hold,"Ship now or wait on the local report?: Captain deploy keeps when config runs route audio k…",(main)
+  prism-decision-d5,prism-decision-d5,captain-hold,"Ship now or wait on the default worker?: Opens ledger step audio audio audio badge",(main)
+  rigging-decision-d6,rigging-decision-d6,captain-hold,"Where should the to fixture?: From in worker release cache closes board",(main)
+  orchard-decision-d7,orchard-decision-d7,captain-hold,"Merge or split the check runs?: Text of public still board build photo writes",(main)
+  vellum-decision-d8,vellum-decision-d8,captain-hold,"Keep or drop the tour to?: Queue token no-mistakes 2026-10-28 remote with harbor build que…",(main)
+  mast-decision-d9,mast-decision-d9,captain-hold,"One or two layer keeps?: Map no-mistakes for last sync reads staging queue now 0a94b21f de…",(main)
+  orchard-decision-d10,orchard-decision-d10,captain-hold,"Merge or split the runs cache?: Migration first",(main)
+  prism-decision-d11,prism-decision-d11,captain-hold,"One or two toggle summary?: Ships",(main)
+  keel-decision-d12,keel-decision-d12,captain-hold,"Ship now or wait on the schema for?: Stops after config worker next worker key=alpha-gate …",(main)
+  kiln-decision-d13,kiln-decision-d13,captain-hold,"Ship now or wait on the clears queue?: When refresh ships /fixture/pool/slot-7/repo --file",(main)
+  harbor-decision-d14,harbor-decision-d14,captain-hold,"Which way for the version first?: Preview section stop release label route",(main)
+  tiller-decision-d15,tiller-decision-d15,captain-hold,"Ship now or wait on the worker keeps?: Toggle from badge",(main)
+  ledger-lapsed-l1,ledger-lapsed-l1,captain-hold,"Ship now or wait on the build public?: Route",(main)
+  anvil-lapsed-l2,anvil-lapsed-l2,captain-hold,"Where should the when cache?: From import summary 13:13 13:13 local signal section row pip…",(main)
+  rigging-lapsed-l3,rigging-lapsed-l3,captain-hold,"Ship now or wait on the release public?: Reads S3 last ledger",(main)
+  quarry-lapsed-l4,quarry-lapsed-l4,captain-hold,"Where should the moves view?: --file reads with queue key=alpha-gate",(main)
+  anvil-lapsed-l5,anvil-lapsed-l5,captain-hold,"Merge or split the runs route?: Tasks-axi pipeline last first still public key=alpha-gate …",(main)
+landed[6]{id,what,artifact,owner}:
+  spindle-done-z5,"Ships clone review check toggle local closes --file fixture toggle, cl…","-",(main)
+  rigging-done-z3,"Next audio moves option option, photo only badge stops audio. Tasks-ax…","-",(main)
+  quarry-done-z4,"The retry opens tour rollout report config, worker, --file for layer c…","-",(main)
+  quarry-done-z1,"Release pipeline opens on keeps lands remote cache, to ledger export r…","https://example.invalid/fleet/pull/412",(main)
+  orchard-done-z10,"With second render section deploy branch, moves column. Single lands l…","-",(main)
+  meadow-done-z7,"Branch rollout first in from, moves, panel, and release, while and pan…","-",(main)
+gates[20]{id,title,blocked_by,reason,owner}:
+  harbor-flight-f1,"Lands remote --file timeout a gate, lands default, closes th…","-",Gate PR board only when,(main)
+  lantern-flight-f2,"Next tour 13:13 staging.example.invalid sync map, reads fixt…","-",Step-9 staging.example.invalid migration,(main)
+  compass-flight-f3,Export option render signal summary check local opens branch…,"-",Reads,(main)
+  rigging-flight-f4,"And shared S3 filter from #4471 to, stop with with. Waits mo…","-",Layout signal now shared field,(main)
+  keel-flight-f5,"Label, in view, step import version, --file step window layo…","-",Ledger when to,(main)
+  mast-flight-f6,"Shared captain fixture map config map audio retry. Field, lo…","-",Closes window token view layer stop work…,(main)
+  beacon-flight-f7,"Refresh, layout, option, shared local build for, of row anch…","-",Window toggle v1.62.0 captain signal sig…,(main)
+  tiller-flight-f8,"Only refresh default /fixture/pool/slot-7/repo, with sync ha…","-",Signal waits step-9 2026-10-28 timeout S…,(main)
+  harbor-parked-p1,"Staging option before token and private clears 13:13 v1.62.0…","-",Worker,(main)
+  harbor-parked-p2,"Step-9 the schema to column staging single check, sync token…","-",Queue still decision private audio 2026-…,(main)
+  harbor-parked-p3,"Gate row section, while photo digest before layer photo bran…","-",While now,(main)
+  harbor-parked-p4,"Opens first only build check now, token v1.62.0 after. Text …","-",Label first 0a94b21f clone ledger and #4…,(main)
+  harbor-parked-p5,"From option, audio reads, of, when tile window cache when wa…","-",Refresh digest,(main)
+  harbor-parked-p6,"13:13 closes panel writes while S3 worker for while text bra…","-",#4471 deploy 2026-10-28 now tile S3 ship…,(main)
+  harbor-parked-p7,"Export, a digest release clears summary version refresh layo…","-",Signal S3 public a token second closes t…,(main)
+  harbor-parked-p8,"Toggle audio review photo branch, of, branch window waits th…","-",Text third layout waits text worker queu…,(main)
+  harbor-parked-p9,"Label, view staging clone, local panel anchor 13:13 now tour…","-",Preview audio version before before rout…,(main)
+  harbor-parked-p10,"Option tour next PR map text, digest deploy, third PR, repor…","-",Marker private waits deploy worker schem…,(main)
+  harbor-parked-p11,"Branch build, branch tasks-axi anchor pipeline fixture when …","-",Branch map ships,(main)
+  harbor-parked-p12,"Tile filter, harbor, default, tour column ships remote, work…","-",Second in build route in first report,(main)
+reports: []
+recorded_prs[20]{id,url}:
+  anvil-flight-f17,"https://example.invalid/fleet/anvil/pull/417"
+  beacon-done-z12,"https://example.invalid/fleet/keel/pull/432"
+  beacon-flight-f7,"https://example.invalid/fleet/beacon/pull/407"
+  compass-flight-f3,"https://example.invalid/fleet/compass/pull/403"
+  foundry-flight-f13,"https://example.invalid/fleet/foundry/pull/413"
+  harbor-flight-f1,"https://example.invalid/fleet/harbor/pull/401"
+  keel-flight-f5,"https://example.invalid/fleet/keel/pull/405"
+  kiln-flight-f14,"https://example.invalid/fleet/kiln/pull/414"
+  lantern-flight-f2,"https://example.invalid/fleet/lantern/pull/402"
+  loom-flight-f15,"https://example.invalid/fleet/loom/pull/415"
+  mast-flight-f6,"https://example.invalid/fleet/mast/pull/406"
+  meadow-flight-f12,"https://example.invalid/fleet/meadow/pull/412"
+  orchard-done-z10,"https://example.invalid/fleet/foundry/pull/430"
+  orchard-done-z4,"https://example.invalid/fleet/quarry/pull/424"
+  orchard-flight-f11,"https://example.invalid/fleet/orchard/pull/411"
+  prism-done-z11,"https://example.invalid/fleet/quill/pull/431"
+  prism-done-z8,"https://example.invalid/fleet/vellum/pull/428"
+  quarry-flight-f10,"https://example.invalid/fleet/quarry/pull/410"
+  quill-flight-f20,"https://example.invalid/fleet/quill/pull/420"
+  rigging-done-z3,"https://example.invalid/fleet/rigging/pull/423"
+unhealthy_endpoints[20]{id,backend,target,exists,agent}:
+  anvil-flight-f17,tmux,"firstmate:fm-anvil-flight-f17",false,not_checked
+  beacon-done-z12,tmux,"firstmate:fm-beacon-done-z12",false,not_checked
+  beacon-flight-f7,tmux,"firstmate:fm-beacon-flight-f7",false,not_checked
+  compass-flight-f3,tmux,"firstmate:fm-compass-flight-f3",false,not_checked
+  foundry-flight-f13,tmux,"firstmate:fm-foundry-flight-f13",false,not_checked
+  harbor-flight-f1,tmux,"firstmate:fm-harbor-flight-f1",false,not_checked
+  keel-flight-f5,tmux,"firstmate:fm-keel-flight-f5",false,not_checked
+  kiln-flight-f14,tmux,"firstmate:fm-kiln-flight-f14",false,not_checked
+  lantern-flight-f2,tmux,"firstmate:fm-lantern-flight-f2",false,not_checked
+  ledger-flight-f9,tmux,"firstmate:fm-ledger-flight-f9",false,not_checked
+  loom-flight-f15,tmux,"firstmate:fm-loom-flight-f15",false,not_checked
+  mast-flight-f6,tmux,"firstmate:fm-mast-flight-f6",false,not_checked
+  meadow-done-z7,tmux,"firstmate:fm-meadow-done-z7",false,not_checked
+  meadow-flight-f12,tmux,"firstmate:fm-meadow-flight-f12",false,not_checked
+  orchard-done-z10,tmux,"firstmate:fm-orchard-done-z10",false,not_checked
+  orchard-done-z4,tmux,"firstmate:fm-orchard-done-z4",false,not_checked
+  orchard-flight-f11,tmux,"firstmate:fm-orchard-flight-f11",false,not_checked
+  prism-done-z11,tmux,"firstmate:fm-prism-done-z11",false,not_checked
+  prism-done-z8,tmux,"firstmate:fm-prism-done-z8",false,not_checked
+  prism-flight-f18,tmux,"firstmate:fm-prism-flight-f18",false,not_checked
+omitted[13]{surface,reveal}:
+  backlog item bodies,"--fields bodies"
+  task paths,"--fields paths"
+  watch/steer actions,"--fields actions"
+  healthy endpoint detail,"--fields endpoints"
+  full scout-report inventory,"--all-reports"
+  superseded queued items,"--all-queued"
+  landed per-home capped at 6 for 1 home(s),"--all-landed"
+  in_flight showing 20 of 24,"--all-in-flight"
+  decisions_open showing 20 of 35,"--all-decisions"
+  gates showing 20 of 111,"--all-queued"
+  recorded_prs showing 20 of 29,"--all-recorded-prs"
+  unhealthy_endpoints showing 20 of 32,"--all-unhealthy"
+  live PR discovery + checks,"--include-prs"

@@ -1,0 +1,8 @@
+0                                                             1      1
+CONTEXT                                                       51519  20465
+FLEET STATE                                                   24635  917
+NETWORK CHECKS                                                91     91
+NEXT STEP                                                     271    271
+READ-ONCE CONTRACT                                            1410   679
+SESSION START (CONTEXT RE-EMIT) - <HOME>                      2488   2803
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude  3993   3993

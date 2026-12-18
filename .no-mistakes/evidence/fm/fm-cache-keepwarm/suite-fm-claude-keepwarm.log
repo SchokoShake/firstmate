@@ -1,0 +1,14 @@
+ok - keep-warm: an idle one-hour-tier session gets one fixed two-line banner after the interval, and only its own records change
+ok - keep-warm: a turn that starts before the deadline cancels it silently
+ok - keep-warm: the newest Stop owns the one pending keep-warm and an older one yields
+ok - keep-warm: consecutive keep-warm turns form one stretch that stops at the cap
+ok - keep-warm: a real turn starts a new stretch, a keep-warm turn's own Stop continues it, and sessions never share one
+ok - keep-warm: out-of-range interval and cap values fall back to their defaults
+ok - keep-warm: config/claude-keepwarm.env sets the switch and interval by pattern, and the environment overrides it
+ok - keep-warm: config values may be quoted and carry a trailing comment, and mismatched quotes leave the default
+ok - keep-warm: only a session whose latest main-thread cache write is on the one-hour tier is kept warm
+ok - keep-warm: print-mode and unmarked sessions stand down at once; only an interactive transcript mark allows it
+ok - keep-warm: inert while away mode owns supervision, including when it starts mid-sleep
+ok - keep-warm: a wake-up after the cache lifetime has passed does not fire, because the cache is already cold
+ok - keep-warm: inert without lock ownership and in a crew worktree
+exit=0
