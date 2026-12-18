@@ -483,9 +483,13 @@ clear_pause_tracking() {  # <window>
 }
 
 # Reconcile a declared pause or captain-held status with authoritative crew state.
-# crew_absorb_class remains the one owner of the working/paused/none decision; this
-# wrapper adds only what that reader cannot see - a bounded per-window recheck cache
-# and dead-agent recovery - and never second-guesses a verdict it did return.
+# Sets PAUSE_STATE_CLASS to working, paused, or none, and PAUSE_STATE_VERDICT to the
+# one current-state verdict line it read (empty when it read none, as on a cached
+# replay), so a caller that also needs the verdict never reads crew state again.
+# crew_absorb_class remains the one owner of the working/paused/none decision,
+# applied here to that read line through crew_absorb_class_of_line; this wrapper
+# adds only what that reader cannot see - a bounded per-window recheck cache and
+# dead-agent recovery - and never second-guesses a verdict it did return.
 #
 # An authoritative absorbing verdict absorbs whether or not the agent is still
 # alive. AGENTS.md section 8 defines a declared `paused:` as a bounded external wait
@@ -513,6 +517,8 @@ clear_pause_tracking() {  # <window>
 # classified none again once the recheck cache below expires.
 pause_state_class() {  # <window> <task>
   local win=$1 task=$2 key last recheck_file class agent_alive
+  PAUSE_STATE_CLASS=
+  PAUSE_STATE_VERDICT=
   key=${win//:/_}
   key=${key//\//_}
   key=${key//./_}
@@ -520,7 +526,8 @@ pause_state_class() {  # <window> <task>
   recheck_file="$STATE/.paused-rechecked-$key"
   if ! status_is_paused_or_captain_held "$last"; then
     rm -f "$recheck_file"
-    crew_absorb_class "$task"
+    PAUSE_STATE_VERDICT=$(crew_state_line "$task")
+    PAUSE_STATE_CLASS=$(crew_absorb_class_of_line "$PAUSE_STATE_VERDICT")
     return
   fi
   # Bounded reuse of a paused verdict this window already earned, so a churny idle
@@ -533,10 +540,11 @@ pause_state_class() {  # <window> <task>
   # per STALE_ESCALATE_SECS, the same cadence as the wedge timer. Either way the entry
   # expires into a fresh read at that age.
   if [ -e "$STATE/.paused-$key" ] && [ "$(age_of "$recheck_file")" -lt "$STALE_ESCALATE_SECS" ]; then
-    printf 'paused'
+    PAUSE_STATE_CLASS=paused
     return
   fi
-  class=$(crew_absorb_class "$task" "$last")
+  PAUSE_STATE_VERDICT=$(crew_state_line "$task")
+  class=$(crew_absorb_class_of_line "$PAUSE_STATE_VERDICT" "$last")
   if [ "$class" = none ] && [ "$(window_kind "$win")" != secondmate ]; then
     agent_alive=$(fm_task_agent_alive "$STATE/$task.meta" "$(window_backend "$win")" "$win" 2>/dev/null) || agent_alive=unknown
     [ "$agent_alive" = dead ] && class=paused
@@ -545,7 +553,7 @@ pause_state_class() {  # <window> <task>
     paused) date +%s > "$recheck_file" ;;
     *) rm -f "$recheck_file" ;;
   esac
-  printf '%s' "$class"
+  PAUSE_STATE_CLASS=$class
 }
 
 # Surface a non-terminal stale pane and record the facts its wake carries
@@ -1234,7 +1242,8 @@ EOF
         # The pane is idle/stale at hash $h. Triage decides whether this wakes
         # firstmate. Detection itself is unchanged from above.
         if [ "$kind" = secondmate ]; then
-          case "$(pause_state_class "$w" "$task")" in
+          pause_state_class "$w" "$task"
+          case "$PAUSE_STATE_CLASS" in
             paused) handle_paused_stale "$w" "$task" "$h" ;;
             *)      clear_pause_tracking "$w" ;;
           esac
@@ -1293,7 +1302,7 @@ EOF
         else
           # Non-terminal stale: a crew gone quiet without a captain-relevant status.
           # Decided once per distinct stale hash (the costly state reads run only
-          # on first sight, never every poll) via pause_state_class, which returns:
+          # on first sight, never every poll) via pause_state_class, which classes it:
           #   - working: an actively-running pipeline legitimately sits on a static
           #     pane (e.g. waiting on CI), so absorb and start the wedge timer so a
           #     genuinely frozen run still escalates past STALE_ESCALATE_SECS;
@@ -1309,7 +1318,8 @@ EOF
           #     its last surfaced wake, which makes this pane only a redraw.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             task=$(window_to_task "$w" "$STATE")
-            case "$(pause_state_class "$w" "$task")" in
+            pause_state_class "$w" "$task"
+            case "$PAUSE_STATE_CLASS" in
               working)
                 clear_pause_tracking "$w"
                 printf '%s' "$h" > "$sf"
@@ -1320,20 +1330,20 @@ EOF
                 handle_paused_stale "$w" "$task" "$h"
                 ;;
               *)
-                crew_line=$(crew_state_line "$task")
-                if stale_repeats_resting_facts "$STATE" "$task" "$crew_line"; then
+                if stale_repeats_resting_facts "$STATE" "$task" "$PAUSE_STATE_VERDICT"; then
                   printf '%s' "$h" > "$sf"
                   rm -f "$ssf"
-                  triage_log "absorbed non-terminal stale ($(crew_state_field "$crew_line" state), unchanged since its last surfaced wake): $w"
+                  triage_log "absorbed non-terminal stale ($(crew_state_field "$PAUSE_STATE_VERDICT" state), unchanged since its last surfaced wake): $w"
                 else
-                  surface_nonterminal_stale "$w" "$h" "$crew_line"
+                  surface_nonterminal_stale "$w" "$h" "$PAUSE_STATE_VERDICT"
                 fi
                 ;;
             esac
           else
             task=$(window_to_task "$w" "$STATE")
             if [ -e "$pf" ] || status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")"; then
-              case "$(pause_state_class "$w" "$task")" in
+              pause_state_class "$w" "$task"
+              case "$PAUSE_STATE_CLASS" in
                 paused)  handle_paused_stale "$w" "$task" "$h" ;;
                 working) clear_pause_state "$w"
                          printf '%s' "$h" > "$sf"
@@ -1369,7 +1379,8 @@ EOF
       fi
       task=$(window_to_task "$w" "$STATE")
       if ! afk_present && status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")" && [ "$busy_now" -ne 0 ]; then
-        case "$(pause_state_class "$w" "$task")" in
+        pause_state_class "$w" "$task"
+        case "$PAUSE_STATE_CLASS" in
           paused) handle_paused_stale "$w" "$task" "$h" ;;
           *)      clear_pause_tracking "$w" ;;
         esac

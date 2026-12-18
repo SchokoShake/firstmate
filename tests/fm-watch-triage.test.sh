@@ -2674,9 +2674,15 @@ test_reengaged_resting_task_wakes_after_busy() {
 # its facts, an unchanged redraw is then absorbed, a changed fact wakes firstmate
 # again, and away mode still hands every fresh pane to its daemon.
 test_resting_nonterminal_stale_repeat() {
-  local dir state fakebin out capture window pid round
+  local dir state fakebin out capture window pid round reads
   dir=$(make_case resting-nonterminal); state="$dir/state"; fakebin="$dir/fakebin"
-  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-gated"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-gated"; reads="$dir/crew-reads"
+  cat > "$fakebin/fm-crew-state.sh" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "${1:-}" >> "$FM_TEST_CREW_READS"
+printf '%s\n' "$FM_FAKE_CREW_STATE"
+SH
+  chmod +x "$fakebin/fm-crew-state.sh"
   printf 'window=%s\nkind=ship\n' "$window" > "$state/gated.meta"
   printf 'working: validating the branch\n' > "$state/gated.status"
   prime_status_seen "$state" "$state/gated.status"
@@ -2693,8 +2699,8 @@ test_resting_nonterminal_stale_repeat() {
         ;;
       afk) date '+%s' > "$state/.afk" ;;
     esac
-    : > "$out"
-    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+    : > "$out"; : > "$reads"
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_TEST_CREW_READS="$reads"
     pid=$!
     if [ "$phase" = redraw ]; then
       if ! wait_live "$pid" 30; then
@@ -2707,10 +2713,14 @@ test_resting_nonterminal_stale_repeat() {
       wait_for_exit "$pid" 40 || fail "the $phase stale of a parked crew did not wake firstmate"
       grep -Fx "stale: $window" "$out" >/dev/null || fail "the $phase stale did not print its reason: $(cat "$out")"
     fi
-    [ "$phase" = afk ] || ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the $phase round"
+    if [ "$phase" != afk ]; then
+      [ "$(grep -c . "$reads")" -eq 1 ] \
+        || fail "the $phase screen read the crew state $(grep -c . "$reads") times, not once"
+      ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the $phase round"
+    fi
   done
   unset FM_FAKE_CREW_STATE
-  pass "a parked crew under a working: line wakes firstmate first, is absorbed while unchanged, and wakes on a new fact or in away mode"
+  pass "a parked crew under a working: line wakes firstmate first, is absorbed while unchanged, and wakes on a new fact or in away mode, one state read per new screen"
 }
 
 test_captain_verbs_wake_despite_resting_crew() {
@@ -2973,9 +2983,9 @@ test_steer_reengages_paused_recheck() {
   pass "a due declared-pause recheck still wakes firstmate after a delivered steer the watcher never saw start"
 }
 
-# A hung PR read must not stall the watcher's poll loop: the activity read is
-# bounded by FM_PR_ACTIVITY_TIMEOUT, so a due recheck whose gh never answers
-# surfaces promptly with its PR activity unreadable.
+# A hung PR read must not stall the watcher's poll loop: the activity read has a
+# fixed 20-second bound, so a due recheck whose gh never answers (it sleeps a
+# minute here) surfaces well inside that minute with its PR activity unreadable.
 test_paused_recheck_hung_pr_read_surfaces_promptly() {
   local dir state fakebin out capture window key pid
   dir=$(make_case paused-recheck-hung-gh); state="$dir/state"; fakebin="$dir/fakebin"
@@ -2991,9 +3001,9 @@ test_paused_recheck_hung_pr_read_surfaces_promptly() {
   prime_stale_hash "$state" "$window" 'idle pane'
   FM_FAKE_CREW_STATE='state: paused · source: status-log · PR waits on the captain review' \
     run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_PAUSE_RESURFACE_SECS=240 \
-    FM_PR_ACTIVITY_TIMEOUT=1 FM_FAKE_TMUX_CURRENT_COMMAND=zsh
+    FM_FAKE_TMUX_CURRENT_COMMAND=zsh
   pid=$!
-  wait_for_exit "$pid" 150 || fail "a hung PR activity read stalled the watcher past its bound"
+  wait_for_exit "$pid" 400 || fail "a hung PR activity read stalled the watcher past its bound"
   grep -F "awaiting external" "$out" >/dev/null || fail "the recheck behind a hung PR read was not surfaced: $(cat "$out")"
   [ ! -e "$state/.paused-presented-$key" ] || fail "a recheck whose PR read hung kept a presented-facts record"
   pass "a declared-pause recheck whose PR read hangs surfaces within the bound, with its PR activity unreadable"

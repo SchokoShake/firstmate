@@ -373,19 +373,18 @@ EOF
 # last update, head commit, review decision, and the review and comment counts,
 # so a new review, comment, push, or state change reads as new activity. The
 # always-on watcher compares it across declared-pause rechecks. GitHub only, read
-# through gh under a FM_PR_ACTIVITY_TIMEOUT bound (default 20 seconds) by
-# fm_run_timed, so the caller sources bin/fm-timeout-lib.sh; any other forge, an
+# through gh under a fixed 20-second bound by fm_run_timed, so the caller
+# sources bin/fm-timeout-lib.sh; any other forge, an
 # unparseable URL, or a failed or slow read prints nothing and returns 1, so the
 # caller treats the activity as unknown rather than unchanged.
 fm_pr_activity_fingerprint() {  # <pr-url>
-  local url=${1-} bound=${FM_PR_ACTIVITY_TIMEOUT:-20} out
+  local url=${1-} out
   fm_pr_url_parse "$url" || return 1
   [ "$FM_PR_PROVIDER" = github ] || return 1
-  case "$bound" in ''|*[!0-9]*|0) bound=20 ;; esac
   command -v gh >/dev/null 2>&1 || return 1
   set -- gh pr view "$url" --json state,updatedAt,headRefOid,reviewDecision,reviews,comments \
     --jq '[.state, .updatedAt, .headRefOid, (.reviewDecision // ""), (.reviews | length), (.comments | length)] | map(tostring) | join(" ")'
-  out=$(fm_run_timed "$bound" "$@" 2>/dev/null) || return 1
+  out=$(fm_run_timed 20 "$@" 2>/dev/null) || return 1
   out=$(printf '%s' "$out" | tr '\t\r\n' '   ')
   [ -n "${out// /}" ] || return 1
   printf '%s' "$out"
