@@ -48,7 +48,7 @@ A fresh stale pane whose last status line is captain-relevant, such as `done:`, 
 A stale pane under a last status line that is not captain-relevant has no repeat proof: unless its crew is provably working or on a declared pause, every new screen wakes firstmate, even when its run step reports done or parked.
 No-verb signals have no repeat proof: a `paused:` line, or a bare turn-end after one, surfaces like any other no-verb signal whose crew is not provably working.
 A declared-pause recheck is absorbed when its status, turn end, current state, and PR activity all match the recheck it last presented, and only while that presented recheck is under a day old; the first recheck of every pause still surfaces, and once the presented recheck is a day old the next due recheck surfaces and becomes the new presented record.
-A repeated wedge check is absorbed when structural progress is proven since the previous check: a new commit, a changed worktree file, a new status line, or a turn end, never pane or spinner movement.
+A repeated wedge check is absorbed when structural progress is proven since the previous check: a new commit, a changed worktree file, a new worker status line, or a turn end, never pane or spinner movement.
 The first check of a streak always surfaces, and proven progress resets the consecutive count, so `demand-deep-inspection` still means that many checks in a row without proven progress.
 A no-verb signal is never absorbed while any status line past the drain's presentation cursor is captain-relevant, so a routine line cannot shadow an unread decision.
 `bin/fm-inactive-reconcile.sh` likewise marks an inactive terminal outcome presented, with a receipt naming the earlier wake, when that wake already carried the exact terminal line.

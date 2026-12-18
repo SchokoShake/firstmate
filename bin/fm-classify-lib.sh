@@ -1304,6 +1304,22 @@ status_content_digest() {  # <status-file>
   grep -v -e '^[[:space:]]*$' -e '^note: firstmate:' "$1" 2>/dev/null | cksum | awk '{ printf "%s.%s", $1, $2 }'
 }
 
+# Digest of only the status lines the worker itself wrote: status_content_digest
+# without the lines firstmate appends to a task's log - an answered decision's
+# close (bin/fm-send.sh --resolve-key), a by-hand close (bin/fm-status-note.sh
+# --resolve), a pending-reply close (bin/fm-pending-reply-lib.sh), and a
+# captain-held transfer (bin/fm-decision-hold.sh). "none" for a missing log.
+status_worker_digest() {  # <status-file>
+  local resolve held
+  [ -f "$1" ] || { printf 'none'; return 0; }
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
+  grep -v -E -e '^[[:space:]]*$' -e '^note: firstmate:' \
+    -e "^[[:space:]]*${held}[[:space:]]*\\[key=[^]]*\\][[:space:]]*:" \
+    -e "^[[:space:]]*${resolve}[[:space:]]*\\[key=[^]]*\\][[:space:]]*:[[:space:]]*(answered|firstmate|pending-reply-resolved):" \
+    "$1" 2>/dev/null | cksum | awk '{ printf "%s.%s", $1, $2 }'
+}
+
 # The task's turn-end mark: the mtime of the harness-neutral turn-ended marker
 # every verified harness's turn-end hook touches, or "none".
 task_turn_mark() {  # <state> <task>
@@ -1429,7 +1445,8 @@ paused_recheck_facts_render() {  # <state> <task> <verdict-line> <pr-url> <pr-ac
 }
 
 # Structural proof that a worker moved: its worktree's HEAD commit, the size and
-# mtime of every path git reports as changed, its status content, and its
+# mtime of every path git reports as changed, its own status lines
+# (status_worker_digest, so a line firstmate writes is never progress), and its
 # turn-end mark, as one line of named fields. Harness-neutral by construction:
 # nothing here reads a pane, a spinner, or vendor-rendered text, because a busy
 # pane's spinner keeps moving while its call is hung. Prints nothing when the
@@ -1460,7 +1477,7 @@ task_progress_fingerprint() {  # <state> <task>
   )
   printf 'head=%s files=%s status=%s turn=%s' "$head" \
     "$(printf '%s\n%s' "$porcelain" "$changed" | cksum | awk '{ printf "%s.%s", $1, $2 }')" \
-    "$(status_content_digest "$state/$task.status")" "$(task_turn_mark "$state" "$task")"
+    "$(status_worker_digest "$state/$task.status")" "$(task_turn_mark "$state" "$task")"
 }
 
 # Which named fields of two task_progress_fingerprint lines differ, e.g.

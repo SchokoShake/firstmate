@@ -3155,6 +3155,34 @@ test_wedge_check_without_worktree_proof_escalates() {
   pass "a wedge check with no readable progress proof escalates exactly as before"
 }
 
+# The wedge progress proof counts only the worker's own status lines. A line
+# firstmate writes into the task's status log - an answered decision's close
+# (bin/fm-send.sh --resolve-key), a by-hand close or memo (bin/fm-status-note.sh),
+# a pending-reply close (bin/fm-pending-reply-lib.sh), or a captain-held transfer
+# (bin/fm-decision-hold.sh), each in its writer's exact shape - is no progress, so
+# a worker with no commit, no worktree change, and no line of its own still
+# escalates on every check and keeps its consecutive count.
+test_wedge_check_ignores_firstmate_status_lines() {
+  local dir state out n line
+  dir=$(wedge_progress_case wedge-firstmate-lines); state="$dir/state"; out="$dir/watch.out"
+  wedge_round "$dir" || fail "the first wedge check of a streak was absorbed"
+  n=1
+  for line in \
+    'resolved [key=pick-db]: answered: use postgres' \
+    'resolved [key=pick-cache]: firstmate: closed by hand, the captain chose redis' \
+    'resolved [key=pending-reply-q1]: pending-reply-resolved: task=longturn pending-reply-id=q1 via=reply' \
+    'note: firstmate: checked the CI run, still queued' \
+    'captain-held [key=pick-ui]: tracked by longturn/pick-ui'; do
+    printf '%s\n' "$line" >> "$state/longturn.status"
+    prime_status_seen "$state" "$state/longturn.status"
+    n=$((n + 1))
+    wedge_round "$dir" || fail "a wedge check whose only status change was firstmate's line was absorbed as progress: $line"
+    grep -F "escalation $n" "$out" >/dev/null \
+      || fail "firstmate's line broke the consecutive escalation count ($line): $(cat "$out")"
+  done
+  pass "a firstmate-written status line is no wedge progress: the worker still escalates and keeps its consecutive count"
+}
+
 # The busy-turn wedge timer runs in away mode too. There a repeated check must
 # escalate as before even when outside away mode the same facts would prove
 # progress and absorb it.
@@ -3277,4 +3305,5 @@ test_steer_reengages_paused_recheck
 test_paused_recheck_hung_pr_read_surfaces_promptly
 test_wedge_check_absorbed_on_proven_progress
 test_wedge_check_without_worktree_proof_escalates
+test_wedge_check_ignores_firstmate_status_lines
 test_busy_wedge_check_progress_absorbed_except_in_away_mode
