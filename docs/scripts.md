@@ -100,8 +100,9 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-quota-axi-lib.sh`    | Shared `quota-axi` compatibility floors: bootstrap's, and the one per-subscription quota reads need |
 | `fm-vendor-auth-probe.sh`| Run one hard-bounded, non-destructive authentication probe of a named vendor CLI and report the fact |
 | `fm-wake-drain.sh`       | Present durable watcher wakes, unread informational status lines, and OPEN DECISIONS, consume acknowledged rows through their sequence, retire only the matching recovery generation, then assert supervision health |
+| `fm-wake-handle.sh`      | The supervising session's one call per wake: run the drain, add each drained record's current task context, and run the acknowledgement itself only when nothing presented needs a decision |
 | `fm-wake-lib.sh`         | Shared durable wake queue, recovery generations, portable locks, and watcher identity/health helpers |
-| `fm-classify-lib.sh`     | Shared wake-classification vocabulary, durable keyed-decision folds and scans, and unread informational status-line selection |
+| `fm-classify-lib.sh`     | Shared wake-classification vocabulary, durable keyed-decision folds and scans, unread informational status-line selection, and the repeat proofs behind always-on triage |
 | `fm-send.sh`             | Send one verified literal line or supported key through the target's recorded backend |
 | `fm-status-note.sh`      | Append firstmate's own memo or by-hand decision close to a task's status log without waking firstmate |
 | `fm-control.sh`          | Agent lifecycle control plane: allowlisted `interrupt`, `exit`, and transactional `relaunch` and `revive` verbs for an exact task id ([agent-control.md](agent-control.md)) |

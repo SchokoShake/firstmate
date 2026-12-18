@@ -567,6 +567,62 @@ test_reconciliation_never_calls_forge() {
   pass "reconciliation makes zero forge or PR API calls"
 }
 
+# Records the facts a task-specific watcher wake carried for <id>, exactly as
+# the watcher records them when it enqueues a signal wake.
+record_surfaced_signal() { # <home> <id>
+  ( . "$ROOT/bin/fm-classify-lib.sh"; surfaced_facts_record "$1/state" "$2" signal )
+}
+
+# Outside away mode, an inactive terminal outcome whose exact terminal line an
+# earlier task-specific wake already carried is settled at once: its receipt
+# names that wake, and nothing is queued or printed for presentation.
+test_already_surfaced_outcome_settles_without_wake() {
+  local out record
+  make_world surfaced; write_child "$MAIN" child 'done: PR https://example.test/owner/repo/pull/1 checks green'
+  record_surfaced_signal "$MAIN" child
+  out=$(FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup)
+  [ -z "$out" ] || fail "a settled outcome still printed for presentation: $out"
+  grep -q 'inactive-outcome:' "$MAIN/state/.wake-queue" 2>/dev/null && fail "an already surfaced outcome was queued"
+  [ "$(outcome_count "$MAIN" pending)" = 0 ] || fail "an already surfaced outcome kept a pending receipt"
+  [ "$(outcome_count "$MAIN" presented)" = 1 ] || fail "an already surfaced outcome received no presented receipt"
+  record=$(find "$MAIN/state/terminal-outcomes" -type f -name '*.presented')
+  grep -q '^presented_by=signal wake at [0-9][0-9]*$' "$record" \
+    || fail "the receipt does not name the wake that carried the outcome: $(cat "$record")"
+  FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup >/dev/null
+  grep -q 'inactive-outcome:' "$MAIN/state/.wake-queue" 2>/dev/null && fail "a settled outcome was queued on the next scan"
+  pass "an inactive outcome an earlier wake already carried is settled with a receipt naming that wake"
+}
+
+# A status line written after that wake, an outcome with no matching terminal
+# line, or away mode keeps today's presentation path.
+test_unsurfaced_outcome_variants_still_queue() {
+  local variant
+  for variant in changed-status run-step-only afk; do
+    make_world "unsurfaced-$variant"
+    case "$variant" in
+      changed-status)
+        write_child "$MAIN" child 'working: validating'
+        record_surfaced_signal "$MAIN" child
+        printf 'done: PR https://example.test/owner/repo/pull/1 checks green\n' >> "$MAIN/state/child.status"
+        age "$MAIN/state/child.status"
+        ;;
+      run-step-only)
+        write_child "$MAIN" child 'working: validating'
+        record_surfaced_signal "$MAIN" child
+        ;;
+      afk)
+        write_child "$MAIN" child 'done: PR https://example.test/owner/repo/pull/1 checks green'
+        record_surfaced_signal "$MAIN" child
+        date '+%s' > "$MAIN/state/.afk"
+        ;;
+    esac
+    FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup >/dev/null
+    [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 1 ] || fail "$variant: the outcome was not queued for presentation"
+    [ "$(outcome_count "$MAIN" pending)" = 1 ] || fail "$variant: the outcome lost its pending receipt"
+  done
+  pass "an outcome with a newer status line, no matching terminal line, or in away mode is still queued"
+}
+
 test_main_direct_terminal_presentation_receipt
 test_local_secondmate_reports_terminal_child
 test_local_secondmate_rejects_relative_parent_home
@@ -584,5 +640,7 @@ test_full_scan_budget_includes_wake_lock_wait
 test_notice_recovery_does_not_duplicate_wake
 test_real_state_resumed_validation_raises_no_terminal_outcome
 test_reconciliation_never_calls_forge
+test_already_surfaced_outcome_settles_without_wake
+test_unsurfaced_outcome_variants_still_queue
 
 echo "all inactive reconciliation tests passed"

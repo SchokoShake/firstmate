@@ -1965,21 +1965,25 @@ test_nonterminal_stale_repairs_missing_or_corrupt_timer() {
 # --- triage debug log stays size capped -------------------------------------
 
 test_triage_log_size_cap_accepts_spaced_wc_counts() {
-  local dir state fakebin out status_file pid lines i
+  local dir state fakebin out status_file pid lines i real_wc
   dir=$(make_case triage-log-spaced-wc); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
   i=1
   while [ "$i" -le 3000 ]; do
     printf 'old line %04d\n' "$i" >> "$state/.watch-triage.log"
     i=$((i + 1))
   done
-  cat > "$fakebin/wc" <<'SH'
+  # A wc whose byte count carries leading spaces, as BSD wc prints it; every other
+  # read of a file size (the status presentation cursor's, too) stays correct.
+  real_wc=$(command -v wc) || fail "could not locate wc for the spaced-count fixture"
+  cat > "$fakebin/wc" <<SH
 #!/usr/bin/env bash
 set -u
-if [ "${1:-}" = "-c" ]; then
-  printf '   999999\n'
+if [ "\${1:-}" = "-c" ]; then
+  n=\$("$real_wc" "\$@" | awk '{ print \$1 }') || exit 1
+  printf '   %s\\n' "\$n"
   exit 0
 fi
-exit 127
+exec "$real_wc" "\$@"
 SH
   chmod +x "$fakebin/wc"
   status_file="$state/task.status"
@@ -2484,6 +2488,408 @@ test_afk_paused_changed_pane_hands_off_plain_stale() {
   pass "AFK changed paused panes hand off plain stale identities for daemon-owned pause triage"
 }
 
+# --- repeat proofs: routine wakes settled in bash, captain-relevant ones kept ---
+# The always-on watcher settles a wake that only repeats what firstmate already
+# saw (fm-classify-lib.sh "Repeat proofs"), logs what it absorbed and why, and
+# still wakes for every captain-relevant verb and every fact it cannot prove
+# unchanged. Away mode keeps its one-shot hand-off.
+
+# run_watch_case <state> <fakebin> <out> <window> <capture-file> [env...]: one
+# watcher cycle against <window>'s fake pane, in the background.
+run_watch_case() {
+  local state=$1 fakebin=$2 out=$3 window=$4 capture=$5
+  shift 5
+  env PATH="$fakebin:$PATH" FM_FAKE_TMUX_WINDOW="$window" FM_FAKE_TMUX_CAPTURE="$capture" \
+    FM_STATE_OVERRIDE="$state" FM_CREW_STATE_BIN="$fakebin/fm-crew-state.sh" FM_POLL=1 FM_SIGNAL_GRACE=1 \
+    FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 "$@" "$WATCH" > "$out" &
+}
+
+# prime_stale_hash <state> <window> <pane-text>: record <pane-text> as already
+# seen once, so the next poll of an unchanged pane is a fresh stale sighting.
+prime_stale_hash() {
+  local state=$1 window=$2 text=$3 key
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf '%s' "$(hash_text "$text")" > "$state/.hash-$key"
+  printf '1\n' > "$state/.count-$key"
+}
+
+# surface_done_signal <dir> <task> <window> <status-text>: let a real watcher
+# cycle surface <task>'s captain-relevant status as a signal wake, then
+# acknowledge it, so its surfaced facts are on record exactly as in production.
+surface_done_signal() {
+  local dir=$1 task=$2 window=$3 text=$4 state fakebin out pid
+  state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/surface.out"
+  printf 'window=%s\nkind=ship\n' "$window" > "$state/$task.meta"
+  printf '%s\n' "$text" > "$state/$task.status"
+  watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "watcher did not surface $task's captain-relevant line: $(cat "$out")"
+  grep -F "signal: $state/$task.status" "$out" >/dev/null || fail "the captain-relevant line was not surfaced as a signal"
+  [ -s "$(surfaced_facts_path "$state" "$task")" ] || fail "surfacing $task's line recorded no surfaced facts"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge $task's surfaced signal"
+}
+
+test_resting_stale_repeat_absorbed() {
+  local dir state fakebin out capture window key pid
+  dir=$(make_case resting-stale-repeat); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-shipped"
+  surface_done_signal "$dir" shipped "$window" 'done: PR https://example.test/pr/7'
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf 'pane redrawn after the finish' > "$capture"
+  prime_stale_hash "$state" "$window" 'pane redrawn after the finish'
+  FM_FAKE_CREW_STATE='state: done · source: status-log · PR https://example.test/pr/7' \
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "a redrawn pane of a finished task whose facts already reached firstmate woke it: $(cat "$out")"
+  fi
+  reap "$pid"
+  [ ! -s "$out" ] || fail "the repeated resting stale printed a wake reason"
+  grep -F "$(printf '\tstale\t')" "$state/.wake-queue" >/dev/null 2>&1 && fail "the repeated resting stale was enqueued"
+  [ "$(cat "$state/.stale-$key" 2>/dev/null || true)" = "$(hash_text 'pane redrawn after the finish')" ] \
+    || fail "the absorbed hash was not recorded as classified"
+  grep -F "absorbed stale (done, unchanged since its last surfaced wake): $window" "$state/.watch-triage.log" >/dev/null \
+    || fail "the absorbed resting stale left no triage record"
+  pass "a resting task's redrawn pane whose facts already reached firstmate is absorbed with a triage record"
+}
+
+test_resting_stale_with_new_facts_surfaced() {
+  local dir state fakebin out capture window pid case_name crew
+  for case_name in turn-ended run-step blocked afk; do
+    dir=$(make_case "resting-stale-new-$case_name"); state="$dir/state"; fakebin="$dir/fakebin"
+    out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-rest-$case_name"
+    if [ "$case_name" = blocked ]; then
+      surface_done_signal "$dir" rest "$window" 'blocked: need the staging credential'
+    else
+      surface_done_signal "$dir" rest "$window" 'done: PR https://example.test/pr/8'
+    fi
+    printf 'pane after %s' "$case_name" > "$capture"
+    prime_stale_hash "$state" "$window" "pane after $case_name"
+    crew='state: done · source: status-log · PR https://example.test/pr/8'
+    case "$case_name" in
+      turn-ended)
+        # A turn that ended after the surfaced wake is a fact firstmate has not seen.
+        : > "$state/rest.turn-ended"
+        prime_turnend_seen "$state/rest.turn-ended"
+        ;;
+      run-step) crew='state: parked · source: run-step · awaiting approval at review' ;;
+      blocked) crew='state: blocked · source: status-log · need the staging credential' ;;
+      afk) date '+%s' > "$state/.afk" ;;
+    esac
+    FM_FAKE_CREW_STATE="$crew" run_watch_case "$state" "$fakebin" "$out" "$window" "$capture"
+    pid=$!
+    wait_for_exit "$pid" 40 || fail "a resting stale with new facts ($case_name) did not wake firstmate"
+    grep -Fx "stale: $window" "$out" >/dev/null || fail "the $case_name stale did not print its wake reason: $(cat "$out")"
+    grep -F "$(printf '\tstale\t')$window" "$state/.wake-queue" >/dev/null || fail "the $case_name stale was not enqueued"
+  done
+  pass "a resting stale still wakes firstmate after a later turn end, a run-step verdict, a blocked state, or in away mode"
+}
+
+test_declared_pause_signal_absorbed() {
+  local dir state fakebin out pid
+  dir=$(make_case declared-pause-signal); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+  printf 'window=test:fm-waiter\nkind=ship\n' > "$state/waiter.meta"
+  printf 'working: suite started\npaused: waiting on the three smoke arms\n' > "$state/waiter.status"
+  : > "$state/waiter.turn-ended"
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the three smoke arms' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "a declared-pause status line woke firstmate: $(cat "$out")"
+  fi
+  reap "$pid"
+  grep -F "$(printf '\tsignal\t')" "$state/.wake-queue" >/dev/null 2>&1 && fail "the declared-pause signal was enqueued"
+  grep -F "absorbed declared pause signal:" "$state/.watch-triage.log" >/dev/null \
+    || fail "the absorbed declared pause left no triage record"
+
+  dir=$(make_case declared-pause-signal-afk); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+  printf 'window=test:fm-waiter\nkind=ship\n' > "$state/waiter.meta"
+  printf 'paused: waiting on the three smoke arms\n' > "$state/waiter.status"
+  date '+%s' > "$state/.afk"
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the three smoke arms' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "away mode did not hand the declared-pause signal to its daemon"
+  grep -F "$(printf '\tsignal\t')waiter.status" "$state/.wake-queue" >/dev/null || fail "away mode did not enqueue the declared-pause signal"
+  pass "a declared-pause line is absorbed as progress-only, and away mode still hands it to its daemon"
+}
+
+test_captain_verbs_wake_despite_resting_crew() {
+  local dir state fakebin out pid line verb
+  for line in 'done: PR https://example.test/pr/9' 'needs-decision: pick A or B' \
+    'blocked: need the staging credential' 'failed: build broke on main'; do
+    verb=${line%%:*}
+    dir=$(make_case "captain-verb-$verb"); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+    printf 'window=test:fm-verb\nkind=ship\n' > "$state/verb.meta"
+    printf 'paused: waiting on review\n%s\n' "$line" > "$state/verb.status"
+    FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on review' \
+      watch_bg "$state" "$fakebin" "$out"
+    pid=$!
+    wait_for_exit "$pid" 40 || fail "a $verb: line did not wake firstmate under a resting crew verdict"
+    grep -F "$(printf '\tsignal\t')verb.status" "$state/.wake-queue" >/dev/null || fail "the $verb: line was not enqueued"
+  done
+  pass "done:, needs-decision:, blocked:, and failed: lines wake firstmate even when the crew rests"
+}
+
+# A routine line landing in the same grace window as a captain-relevant one must
+# not shadow it: the signal classification reads only the newest line, so the
+# watcher also refuses to absorb while any line past the drain's presentation
+# cursor is captain-relevant. Once a drain presented that line, a later routine
+# line is absorbed again.
+test_unread_captain_line_never_shadowed() {
+  local dir state fakebin out pid
+  dir=$(make_case shadowed-decision-paused); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+  printf 'window=test:fm-shadow\nkind=ship\n' > "$state/shadow.meta"
+  printf 'needs-decision: pick A or B\npaused: waiting on the smoke arms\n' > "$state/shadow.status"
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the smoke arms' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a declared pause shadowed an unread needs-decision line"
+  grep -F "$(printf '\tsignal\t')shadow.status" "$state/.wake-queue" >/dev/null || fail "the shadowed decision was not enqueued"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the shadowed decision"
+
+  # The drain presented both lines, so the next declared pause is progress-only.
+  printf 'paused: waiting on the second smoke run\n' >> "$state/shadow.status"
+  : > "$out"
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the second smoke run' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "a declared pause after a presented decision woke firstmate: $(cat "$out")"
+  fi
+  reap "$pid"
+  grep -F "absorbed declared pause signal:" "$state/.watch-triage.log" >/dev/null \
+    || fail "the later declared pause was not absorbed"
+
+  dir=$(make_case shadowed-blocked-working); state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+  printf 'window=test:fm-shadow\nkind=ship\n' > "$state/shadow.meta"
+  printf 'blocked: need the staging credential\nworking: retrying with the cached one\n' > "$state/shadow.status"
+  FM_FAKE_CREW_STATE='state: working · source: run-step · validating (running)' \
+    watch_bg "$state" "$fakebin" "$out"
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "a provably-working line shadowed an unread blocked line"
+  grep -F "$(printf '\tsignal\t')shadow.status" "$state/.wake-queue" >/dev/null || fail "the shadowed blocker was not enqueued"
+  pass "an unread captain-relevant line wakes firstmate even when a later routine line would be absorbed"
+}
+
+# fake_gh <fakebin>: a gh stand-in for PR activity reads. It prints
+# $FM_FAKE_GH_ACTIVITY, or fails when FM_FAKE_GH_FAIL=1.
+fake_gh() {
+  cat > "$1/gh" <<'SH'
+#!/usr/bin/env bash
+[ "${FM_FAKE_GH_FAIL:-0}" = 1 ] && exit 1
+printf '%s\n' "${FM_FAKE_GH_ACTIVITY:-OPEN 2026-12-01T00:00:00Z abc123 REVIEW_REQUIRED 0 0}"
+SH
+  chmod +x "$1/gh"
+}
+
+# age_file <seconds> <file>: backdate <file>'s mtime.
+age_file() {
+  set_mtime $(( $(date +%s) - $1 )) "$2"
+}
+
+test_paused_recheck_repeat_absorbed_until_facts_move() {
+  local dir state fakebin out capture window key pid round
+  dir=$(make_case paused-recheck-repeat); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-prwait"
+  fake_gh "$fakebin"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf 'window=%s\nkind=ship\npr=https://github.com/example/repo/pull/42\n' "$window" > "$state/prwait.meta"
+  printf 'paused: PR https://github.com/example/repo/pull/42 waits on the captain review\n' > "$state/prwait.status"
+  age_file 600 "$state/prwait.status"
+  prime_status_seen "$state" "$state/prwait.status"
+  export FM_FAKE_CREW_STATE='state: paused · source: status-log · PR waits on the captain review'
+
+  # The first recheck of a pause always reaches firstmate and records its facts.
+  round=0
+  for phase in first repeat activity unreadable; do
+    round=$((round + 1))
+    printf 'idle pane %s' "$round" > "$capture"
+    prime_stale_hash "$state" "$window" "idle pane $round"
+    [ ! -e "$state/.paused-resurfaced-$key" ] || age_file 600 "$state/.paused-resurfaced-$key"
+    case "$phase" in
+      first|repeat) export FM_FAKE_GH_ACTIVITY='OPEN 2026-12-01T00:00:00Z abc123 REVIEW_REQUIRED 0 0'; unset FM_FAKE_GH_FAIL ;;
+      activity) export FM_FAKE_GH_ACTIVITY='OPEN 2026-12-02T09:00:00Z abc123 APPROVED 1 0' ;;
+      unreadable) export FM_FAKE_GH_FAIL=1 ;;
+    esac
+    : > "$out"
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_PAUSE_RESURFACE_SECS=240 \
+      FM_FAKE_TMUX_CURRENT_COMMAND=zsh
+    pid=$!
+    if [ "$phase" = repeat ]; then
+      if ! wait_live "$pid" 30; then
+        reap "$pid"; fail "an unchanged paused recheck woke firstmate again: $(cat "$out")"
+      fi
+      reap "$pid"
+      grep -F "$(printf '\tstale\t')$window" "$state/.wake-queue" >/dev/null 2>&1 \
+        && fail "the unchanged paused recheck was enqueued"
+      ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the absorbed recheck's stop"
+      grep -F "absorbed paused recheck (nothing changed since the recheck it last presented" "$state/.watch-triage.log" >/dev/null \
+        || fail "the absorbed recheck left no triage record"
+      continue
+    fi
+    wait_for_exit "$pid" 40 || fail "the $phase paused recheck did not wake firstmate: $(cat "$out")"
+    grep -F "awaiting external" "$out" >/dev/null || fail "the $phase recheck was not labeled a declared-pause recheck"
+    case "$phase" in
+      first)
+        grep -Fx 'pr_activity=OPEN 2026-12-01T00:00:00Z abc123 REVIEW_REQUIRED 0 0' "$state/.paused-presented-$key" >/dev/null \
+          || fail "the first recheck did not record the PR activity it presented"
+        ;;
+      unreadable)
+        [ ! -e "$state/.paused-presented-$key" ] || fail "a recheck with unreadable PR activity kept a presented-facts record"
+        ;;
+    esac
+    ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the $phase recheck"
+  done
+  unset FM_FAKE_CREW_STATE FM_FAKE_GH_ACTIVITY FM_FAKE_GH_FAIL
+  pass "a declared-pause recheck reaches firstmate first, is absorbed while nothing moves, and wakes again on PR activity or an unreadable PR"
+}
+
+test_paused_recheck_afk_unchanged() {
+  local dir state fakebin out capture window key pid
+  dir=$(make_case paused-recheck-afk); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-mate"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  # A paused secondmate is the one paused path the watcher still runs in away mode.
+  printf 'window=%s\nkind=secondmate\n' "$window" > "$state/mate.meta"
+  printf 'paused: waiting on the captain\n' > "$state/mate.status"
+  age_file 600 "$state/mate.status"
+  prime_status_seen "$state" "$state/mate.status"
+  # Facts identical to this recheck's, which outside away mode would absorb it.
+  { printf 'at=1\n'; paused_recheck_facts_render "$state" mate \
+      'state: paused · source: status-log · waiting on the captain' '' ''; } > "$state/.paused-presented-$key"
+  date '+%s' > "$state/.afk"
+  printf 'idle mate' > "$capture"
+  prime_stale_hash "$state" "$window" 'idle mate'
+  FM_FAKE_CREW_STATE='state: paused · source: status-log · waiting on the captain' \
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_PAUSE_RESURFACE_SECS=240
+  pid=$!
+  wait_for_exit "$pid" 40 || fail "away mode absorbed a due paused recheck"
+  grep -F "awaiting external" "$out" >/dev/null || fail "away mode did not deliver the paused recheck: $(cat "$out")"
+  pass "away mode delivers every due declared-pause recheck, exactly as before"
+}
+
+# wedge_progress_case <name>: a provably-working crew on a static pane whose
+# recorded worktree is a real git repository, primed so the next rounds reach
+# the wedge timer. Echoes the case dir.
+wedge_progress_case() {
+  local dir state fakebin out capture window pid
+  dir=$(make_case "$1"); state="$dir/state"; fakebin="$dir/fakebin"
+  out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-longturn"
+  fm_git_init_commit "$dir/wt" >/dev/null 2>&1 || fail "could not create the fixture worktree"
+  printf 'window=%s\nkind=ship\nworktree=%s\n' "$window" "$dir/wt" > "$state/longturn.meta"
+  printf 'working: long refactor\n' > "$state/longturn.status"
+  prime_status_seen "$state" "$state/longturn.status"
+  printf 'static building output' > "$capture"
+  prime_stale_hash "$state" "$window" 'static building output'
+  FM_FAKE_CREW_STATE='state: working · source: run-step · validating (running)' \
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_STALE_ESCALATE_SECS=999
+  pid=$!
+  if ! wait_live "$pid" 30; then
+    reap "$pid"; fail "the wedge priming round woke firstmate: $(cat "$out")"
+  fi
+  reap "$pid"
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge the wedge priming stop"
+  printf '%s\n' "$dir"
+}
+
+# wedge_round <dir>: one wedge check past the threshold; 0 when it escalated.
+wedge_round() {
+  local dir=$1 state fakebin out window key pid
+  state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"; window="test:fm-longturn"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  : > "$out"
+  FM_FAKE_CREW_STATE='state: working · source: run-step · validating (running)' \
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$dir/pane.txt" FM_STALE_ESCALATE_SECS=240
+  pid=$!
+  if wait_live "$pid" 30; then
+    reap "$pid"
+    ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge an absorbed wedge check's stop"
+    return 1
+  fi
+  wait "$pid" 2>/dev/null || true
+  ack_stopped_cycle "$state" >/dev/null || fail "could not acknowledge a wedge escalation"
+  return 0
+}
+
+test_wedge_check_absorbed_on_proven_progress() {
+  local dir state out key
+  dir=$(wedge_progress_case wedge-progress); state="$dir/state"; out="$dir/watch.out"
+  key=$(printf '%s' "test:fm-longturn" | tr ':/.' '___')
+  # The first check of a streak always reaches firstmate.
+  wedge_round "$dir" || fail "the first wedge check of a streak was absorbed"
+  grep -F "escalation 1" "$out" >/dev/null || fail "the first wedge check did not escalate as escalation 1: $(cat "$out")"
+  # A worktree edit since that check is proven progress: absorbed and logged.
+  printf 'more work\n' >> "$dir/wt/README.md"
+  wedge_round "$dir" && fail "a wedge check after a worktree edit still woke firstmate: $(cat "$out")"
+  grep -F "wedge check (progress proven since the last check: files)" "$state/.watch-triage.log" >/dev/null \
+    || fail "the absorbed wedge check left no triage record naming what moved"
+  [ "$(cat "$state/.wedge-escalations-$key")" = 0 ] || fail "proven progress did not reset the consecutive escalation count"
+  # A commit is progress too.
+  git -C "$dir/wt" commit -qam 'checkpoint' >/dev/null 2>&1 || fail "could not commit in the fixture worktree"
+  wedge_round "$dir" && fail "a wedge check after a commit still woke firstmate"
+  grep -F "progress proven since the last check: head files" "$state/.watch-triage.log" >/dev/null \
+    || fail "a commit was not reported as moving the head"
+  # No progress since the last check escalates again, counting afresh.
+  wedge_round "$dir" || fail "a wedge check with no progress since the last check was absorbed"
+  grep -F "escalation 1" "$out" >/dev/null || fail "the escalation after progress did not count afresh: $(cat "$out")"
+  wedge_round "$dir" || fail "a second check with no progress was absorbed"
+  grep -F "escalation 2" "$out" >/dev/null || fail "consecutive checks with no progress did not accumulate: $(cat "$out")"
+  pass "a repeated wedge check is absorbed only on proven worktree progress, and no progress still escalates and counts toward deep inspection"
+}
+
+test_wedge_check_without_worktree_proof_escalates() {
+  local dir out
+  dir=$(wedge_progress_case wedge-no-proof); out="$dir/watch.out"
+  wedge_round "$dir" || fail "the first wedge check was absorbed"
+  # An unreadable worktree is no proof, so the repeat escalates.
+  rm -rf "$dir/wt"
+  wedge_round "$dir" || fail "a wedge check with an unreadable worktree was absorbed"
+  grep -F "escalation 2" "$out" >/dev/null || fail "the unproven repeat did not escalate as escalation 2: $(cat "$out")"
+  pass "a wedge check with no readable progress proof escalates exactly as before"
+}
+
+# The busy-turn wedge timer runs in away mode too. There a repeated check must
+# escalate as before even when outside away mode the same facts would prove
+# progress and absorb it.
+test_busy_wedge_check_progress_absorbed_except_in_away_mode() {
+  local dir state fakebin out capture window key pid mode
+  for mode in normal afk; do
+    dir=$(make_case "busy-wedge-progress-$mode"); state="$dir/state"; fakebin="$dir/fakebin"
+    out="$dir/watch.out"; capture="$dir/pane.txt"; window="test:fm-busy-long"
+    fm_git_init_commit "$dir/wt" >/dev/null 2>&1 || fail "could not create the fixture worktree"
+    printf 'Working...' > "$capture"
+    printf 'window=%s\nkind=ship\nharness=pi\nworktree=%s\n' "$window" "$dir/wt" > "$state/busy-long.meta"
+    record_pi_busy "$state" busy-long
+    printf 'working: long refactor\n' > "$state/busy-long.status"
+    prime_status_seen "$state" "$state/busy-long.status"
+    prime_stale_hash "$state" "$window" 'Working...'
+    touch -t 200001010000 "$state/busy-long.meta"
+    key=$(printf '%s' "$window" | tr ':/.' '___')
+    # An earlier check of this streak already reached firstmate, and the worktree
+    # has moved since the baseline it recorded.
+    printf '1\n' > "$state/.wedge-escalations-$key"
+    printf 'head=earlier files=earlier status=earlier turn=none\n' > "$state/.wedge-progress-$key"
+    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    [ "$mode" = normal ] || date '+%s' > "$state/.afk"
+    run_watch_case "$state" "$fakebin" "$out" "$window" "$capture" FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240
+    pid=$!
+    if [ "$mode" = normal ]; then
+      if ! wait_live "$pid" 30; then
+        reap "$pid"; fail "a long busy turn with proven progress woke firstmate: $(cat "$out")"
+      fi
+      reap "$pid"
+      grep -F "absorbed busy (no completed turn) wedge check (progress proven since the last check: head files status)" \
+        "$state/.watch-triage.log" >/dev/null || fail "the absorbed busy wedge check left no triage record: $(cat "$state/.watch-triage.log" 2>/dev/null)"
+    else
+      wait_for_exit "$pid" 40 || fail "away mode absorbed a busy wedge check"
+      grep -F "escalation 2" "$out" >/dev/null || fail "away mode did not escalate the repeated busy wedge check: $(cat "$out")"
+    fi
+  done
+  pass "a long busy turn with proven worktree progress is absorbed, while away mode still escalates it"
+}
+
 test_signal_reason_is_actionable_classifier
 test_stale_is_terminal_classifier
 test_scan_captain_relevant_statuses_classifier
@@ -2541,3 +2947,13 @@ test_heartbeat_backstop_surfaces_unsurfaced_status
 test_beacon_stays_fresh_while_absorbing
 test_afk_present_reverts_watcher_to_one_shot
 test_afk_paused_changed_pane_hands_off_plain_stale
+test_resting_stale_repeat_absorbed
+test_resting_stale_with_new_facts_surfaced
+test_declared_pause_signal_absorbed
+test_captain_verbs_wake_despite_resting_crew
+test_unread_captain_line_never_shadowed
+test_paused_recheck_repeat_absorbed_until_facts_move
+test_paused_recheck_afk_unchanged
+test_wedge_check_absorbed_on_proven_progress
+test_wedge_check_without_worktree_proof_escalates
+test_busy_wedge_check_progress_absorbed_except_in_away_mode

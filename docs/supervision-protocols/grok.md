@@ -1,8 +1,9 @@
 Mode: Grok background-notify supervision.
 
 When this session owns supervision and away mode is not active:
-1. Drain first with `bin/fm-wake-drain.sh`.
+1. Drain first with `bin/fm-wake-handle.sh`, which runs `bin/fm-wake-drain.sh` and adds the current state each drained record's task needs.
    After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interruption.
+   When it prints `SETTLED` instead, nothing needed a decision and it already ran that acknowledgement.
 2. First cycle: arm with Grok's tracked background tool, as its own call:
 
    `run_terminal_command` with `background: true` on:
@@ -23,7 +24,7 @@ When this session owns supervision and away mode is not active:
 
 Grok injects a synthetic user message with `synthetic_reason: task_completed` when the background arm completes.
 When you see a background-task-completed system reminder for the arm:
-1. Run `bin/fm-wake-drain.sh` first.
+1. Run `bin/fm-wake-handle.sh` first.
 2. Optionally fetch arm output with `get_command_or_subagent_output(<task_id>)` for the reason line.
 3. Handle `signal`, `stale`, `check`, or `heartbeat` using the harness-neutral contract in `AGENTS.md`.
 4. Ordinary wake: re-arm the next cycle with the same background `bin/fm-watch-arm.sh` call if work remains in flight, Relay still needs polling, or a logbook board is still enabled.

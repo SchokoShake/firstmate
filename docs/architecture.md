@@ -40,6 +40,16 @@ In each home the scan considers only that home's long-inactive direct ordinary c
 A secondmate retains a durable receipt for its idempotent report through the established parent route, and main-home captain presentation retains a separate receipt; neither path performs a forge or PR check.
 The watcher poll also runs the Herdr waiting-space placement pass, `bin/fm-herdr-waiting.sh reconcile`, before its stale scan, so that scan never reads an endpoint in the middle of a move; it rewrites endpoints through their owners, never wakes firstmate, and [herdr-backend.md](herdr-backend.md#waiting-space) owns its behavior.
 Absorbed wakes advance their suppression markers, log to `state/.watch-triage.log`, and keep the watcher blocking without a queue record or LLM turn.
+Outside away mode, the watcher also absorbs wakes that would only repeat what firstmate already saw, using the repeat proofs in `bin/fm-classify-lib.sh`, which own the exact rules.
+Each task-specific wake records the facts it carried in `state/.surfaced-facts-<task>`, which teardown retires with the task.
+A fresh stale pane is absorbed when the task's current state rests (done, parked, or paused) and its status content, turn-end mark, and current state all match that record.
+A no-verb signal is absorbed when every task it names rests on a declared external wait, and a declared-pause recheck when its status, turn end, current state, and PR activity all match the recheck it last presented; the first recheck of every pause still surfaces.
+A repeated wedge check is absorbed when structural progress is proven since the previous check: a new commit, a changed worktree file, a new status line, or a turn end, never pane or spinner movement.
+The first check of a streak always surfaces, and proven progress resets the consecutive count, so `demand-deep-inspection` still means that many checks in a row without proven progress.
+A no-verb signal is never absorbed while any status line past the drain's presentation cursor is captain-relevant, so a routine line cannot shadow an unread decision.
+`bin/fm-inactive-reconcile.sh` likewise marks an inactive terminal outcome presented, with a receipt naming the earlier wake, when that wake already carried the exact terminal line.
+A fact these proofs cannot read counts as changed, so uncertainty still wakes firstmate, and away mode keeps its own daemon triage unchanged.
+`bin/fm-wake-handle.sh` is the supervising session's one call per wake: it runs the drain, adds each drained record's current task context, and runs the acknowledgement itself only when nothing presented needs a decision.
 Each `fm-wake-drain.sh` presentation runs the same liveness guard as the supervision scripts, so a lapsed watcher chain surfaces even on a turn that only handles queued wakes.
 Routine watcher polling, supervision no-ops, elapsed waiting time, and absorbed benign wakes stay silent.
 A declared external wait trades that silence for one bounded recheck per pause window, so a forgotten pause cannot remain invisible indefinitely.
