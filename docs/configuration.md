@@ -197,7 +197,7 @@ Other harnesses are untouched, because their cache lifetimes are not verified.
 
 The file is local and gitignored, read by pattern rather than executed, and an environment variable of the same name overrides each key:
 
-- `FM_CLAUDE_KEEPWARM=on|off` turns it on or off; the default is `on`.
+- `FM_CLAUDE_KEEPWARM=on|off` turns it on or off; the default is `on`; `off`, `OFF`, `Off`, `0`, `false`, and `no` turn it off, and any other value leaves it on.
 - `FM_CLAUDE_KEEPWARM_INTERVAL=<seconds>` is the quiet time after a turn before the keep-warm turn, from 300 to 3300; the default is 3000.
 - `FM_CLAUDE_KEEPWARM_CAP=<seconds>` is the idle stretch after which no keep-warm turn is scheduled, from 3600 to 172800; the default is 43200, twelve hours.
 

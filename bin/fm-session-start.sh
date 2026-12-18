@@ -166,8 +166,8 @@
 # OPEN DECISIONS, UNREAD STATUS, and supervision block print exactly as their
 # owners emit them, and data/secondmates.md, data/captain.md,
 # data/captain-shared.md, and data/learnings.md print in full
-# (config/startup-memory-budget and the /stow skill own their size). A context
-# re-emit is leaner still: see --reemit below.
+# (config/startup-memory-budget and the /stow skill own their size). A re-emit
+# after a compaction is leaner still: see --reemit below.
 #
 # BACKLOG DIGEST: the startup listing is a RECOVERY input, not a reporting
 # surface, so it carries what this turn can act on and nothing else.
@@ -284,17 +284,23 @@
 #             this session's own harness holds as its own, so the re-emit
 #             proceeds, while a lock another live session took meanwhile still
 #             produces the ordinary read-only path.
-#             A re-emit is also LEAN, because a context reset changes no durable
-#             record and the turn after it acts on very little: it reprints the
-#             lock, bootstrap, wake queue with its OPEN DECISIONS and UNREAD
-#             STATUS, the supervision block, any MACHINE RESTART section, the AFK
-#             line, public commitments, network checks, data/captain.md, and
-#             data/captain-shared.md, and nothing else. FLEET STATE becomes a
-#             count of the recorded work and the exact commands that show it,
-#             with no backlog listing and no endpoint probe, and CONTEXT prints
+#             A re-emit after a compaction (`--source compact`, or no --source)
+#             is also LEAN, because a compaction changes no durable record, its
+#             conversation summary still describes the fleet, and the turn after
+#             it acts on very little: it reprints the lock, bootstrap, wake queue
+#             with its OPEN DECISIONS and UNREAD STATUS, the supervision block,
+#             any MACHINE RESTART section, the AFK line, public commitments,
+#             network checks, data/captain.md, and data/captain-shared.md, and
+#             nothing else. FLEET STATE becomes a count of the recorded work, the
+#             ids of status logs without a meta (bounded, with the command that
+#             lists the rest), and the exact commands that show them, with no
+#             backlog listing and no endpoint probe, and CONTEXT prints
 #             data/projects.md, data/secondmates.md, and data/learnings.md as one
 #             line each: ABSENT, present but empty, or size and the exact command
-#             that prints it. Its first lines tell the model to read the whole
+#             that prints it. A re-emit after a /clear (`--source clear`)
+#             reprints the full FLEET STATE and CONTEXT sections and the startup
+#             read-once contract, because no conversation summary survives a
+#             /clear. Both forms' first lines tell the model to read the whole
 #             re-emit, and the saved file when only a preview arrived: Claude Code
 #             delivers a hook output over its inline limit as a saved file plus
 #             a short preview, and UNREAD STATUS lines are presented only once
@@ -469,6 +475,8 @@ TITLE_CAP=80
 DECISION_TITLE_CAP=60
 DECISION_ASK_CAP=160
 PROJECT_CLAUSE_CAP=100
+# Status logs without a meta named by id in the lean re-emit's FLEET STATE.
+ORPHAN_ID_LIMIT=10
 
 RULE='================================================================================'
 SUBRULE='--------------------------------------------------------------------------------'
@@ -496,8 +504,8 @@ print_file_or_absent() {
   fi
 }
 
-# print_file_pointer <path> <label>: the re-emit's one line for a file it does
-# not reprint, keeping absence as explicit as print_file_or_absent does.
+# print_file_pointer <path> <label>: the lean re-emit's one line for a file it
+# does not reprint, keeping absence as explicit as print_file_or_absent does.
 print_file_pointer() {
   local path=$1 label=$2 bytes
   if [ ! -f "$path" ]; then
@@ -864,28 +872,38 @@ print_work_heading() {  # <label>
     "$STATE" "$STATE"
 }
 
-# print_fleet_pointers: the re-emit's FLEET STATE. Startup printed the
-# inventory and the backlog projection, and a context reset changes neither, so
-# this counts the recorded work and prints the exact commands that show it,
-# without listing the backlog or probing an endpoint.
+# print_fleet_pointers: the lean re-emit's FLEET STATE. Startup printed the
+# inventory and the backlog projection, and a compaction changes neither, so
+# this counts the recorded work, names the status logs without a meta, and
+# prints the exact commands that show them, without listing the backlog or
+# probing an endpoint.
 print_fleet_pointers() {
-  local meta status id tasks=0 orphans=0 home
+  local meta status id tasks=0 orphans=0 orphan_ids='' home
   for meta in "$STATE"/*.meta; do
     [ -f "$meta" ] && tasks=$((tasks + 1))
   done
   for status in "$STATE"/*.status; do
     [ -f "$status" ] || continue
     id=$(basename "$status" .status)
-    [ -f "$STATE/$id.meta" ] || orphans=$((orphans + 1))
+    [ -f "$STATE/$id.meta" ] && continue
+    orphans=$((orphans + 1))
+    [ "$orphans" -gt "$ORPHAN_ID_LIMIT" ] || orphan_ids="$orphan_ids $id"
   done
   printf 'work under way: %s task(s) recorded in %s/*.meta' "$tasks" "$STATE"
-  [ "$orphans" -eq 0 ] || printf ', plus %s status log(s) without a meta' "$orphans"
-  printf '\nNot reprinted after a context reset; run one only when this turn needs it:\n'
+  if [ "$orphans" -gt 0 ]; then
+    printf ', plus %s status log(s) without a meta:%s' "$orphans" "$orphan_ids"
+    if [ "$orphans" -gt "$ORPHAN_ID_LIMIT" ]; then
+      # shellcheck disable=SC2016 # The printed command expands in the reader's shell, not here.
+      printf ' (%s more; list all: for s in %q/*.status; do [ -f "${s%%.status}.meta" ] || basename "$s" .status; done)' \
+        "$((orphans - ORPHAN_ID_LIMIT))" "$STATE"
+    fi
+  fi
+  printf '\nNot reprinted after a compaction; run one only when this turn needs it:\n'
   home=$(printf 'FM_HOME=%q' "$FM_HOME")
   printf '  fleet and backlog, bounded and local:  %s %q\n' "$home" "$SCRIPT_DIR/fm-bearings-snapshot.sh"
   printf '  one task'\''s current state:            %s %q <id>\n' "$home" "$SCRIPT_DIR/fm-crew-state.sh"
   printf '  dispatchable now:                     %s %q\n' "$home" "$SCRIPT_DIR/fm-ready.sh"
-  printf '  one task'\''s record and wake events:   cat %s/<id>.meta; tail -n 20 %s/<id>.status\n' "$STATE" "$STATE"
+  printf '  one task'\''s record and wake events:   cat %q/<id>.meta; tail -n 20 %q/<id>.status\n' "$STATE" "$STATE"
   print_backlog_pointer
 }
 
@@ -1127,6 +1145,11 @@ if [ "$REEMIT" -eq 0 ] && [ "$SESSION_SOURCE" = startup ]; then
   AGENTS_START_HASH=$(hash_file_sha256 "$FM_ROOT/AGENTS.md" 2>/dev/null || true)
 fi
 
+LEAN_REEMIT=0
+if [ "$REEMIT" -eq 1 ]; then
+  case "$SESSION_SOURCE" in ''|compact) LEAN_REEMIT=1 ;; esac
+fi
+
 if [ "$REEMIT" -eq 1 ]; then
   section "SESSION START (CONTEXT RE-EMIT) - $FM_HOME"
   # First, so it survives a preview: see --reemit in the header.
@@ -1140,9 +1163,13 @@ Lock ownership is re-verified below, but the sweeps startup already reconciled -
 project clone refresh, secondmate convergence and liveness, PR-check migration,
 pending remote handoff retry, X-mode artifact writes, and stale Herdr child
 cleanup - are NOT repeated. Queued wakes ARE still drained: they arrived after
-startup and are this turn's work. What a context reset leaves unchanged is a
-pointer here, with the command that prints it.
+startup and are this turn's work.
 EOF
+  if [ "$LEAN_REEMIT" -eq 1 ]; then
+    printf 'What a compaction leaves unchanged is a pointer here, with the command that\nprints it.\n'
+  else
+    printf 'No conversation summary survives a /clear, so the durable records below are\nreprinted as at startup.\n'
+  fi
 else
   section "SESSION START - $FM_HOME"
 fi
@@ -1309,9 +1336,9 @@ fi
 # a stage that never ran, which the truncation banner names by stage.
 stage read-once
 section "READ-ONCE CONTRACT"
-if [ "$REEMIT" -eq 1 ]; then
+if [ "$LEAN_REEMIT" -eq 1 ]; then
   cat <<'EOF'
-This re-emit prints in full only what the turn after a context reset acts on:
+This re-emit prints in full only what the turn after a compaction acts on:
 the lock, bootstrap, wake queue, supervision block, any machine-restart recovery,
 away mode, public commitments, network checks, data/captain.md, and
 data/captain-shared.md. Trust them and do NOT re-read those sources.
@@ -1354,7 +1381,7 @@ fi
 stage fleet-state
 print_restart_section
 section "FLEET STATE"
-if [ "$REEMIT" -eq 1 ]; then
+if [ "$LEAN_REEMIT" -eq 1 ]; then
   print_fleet_pointers
 else
   print_fleet_inventory
@@ -1410,8 +1437,8 @@ fi
 # take (see this file's ORDERING note).
 stage context
 section "CONTEXT"
-if [ "$REEMIT" -eq 1 ]; then
-  printf 'Not reprinted after a context reset; each is one command away:\n'
+if [ "$LEAN_REEMIT" -eq 1 ]; then
+  printf 'Not reprinted after a compaction; each is one command away:\n'
   print_file_pointer "$DATA/projects.md" "data/projects.md"
   print_file_pointer "$DATA/secondmates.md" "data/secondmates.md"
   print_file_pointer "$DATA/learnings.md" "data/learnings.md"
@@ -1421,7 +1448,7 @@ else
 fi
 print_file_or_absent "$DATA/captain.md" "data/captain.md"
 print_file_or_absent "$DATA/captain-shared.md" "data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)"
-[ "$REEMIT" -eq 1 ] || print_file_or_absent "$DATA/learnings.md" "data/learnings.md"
+[ "$LEAN_REEMIT" -eq 1 ] || print_file_or_absent "$DATA/learnings.md" "data/learnings.md"
 
 # --- 9. closing reminder -----------------------------------------------
 stage next-step

@@ -78,7 +78,8 @@
 #
 # CONFIGURATION: config/claude-keepwarm.env, local and gitignored, read by
 # pattern and never executed. Each key in the environment overrides the file.
-#   FM_CLAUDE_KEEPWARM=on|off            default on
+#   FM_CLAUDE_KEEPWARM=on|off            default on; off, OFF, Off, 0, false,
+#                                        or no turns it off, any other value on
 #   FM_CLAUDE_KEEPWARM_INTERVAL=<secs>   idle seconds after a Stop before the
 #                                        keep-warm turn; default 3000, accepted
 #                                        from TTL/12 to TTL-TTL/12 (300-3300)

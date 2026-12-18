@@ -175,7 +175,8 @@ Memory prints whole, so the 25k-token bound holds only while `data/captain.md` a
 # busy-fixture digest: 60024 bytes, 22225 of them memory files, 37799 everything else
 ```
 
-The context re-emit that follows a compaction or `/clear` is leaner than the startup digest: it reprints only what the turn after a context reset acts on and leaves the fleet inventory, backlog, project registry, secondmate table, and learnings as one line each with the command that prints it (`bin/fm-session-start.sh --reemit`).
+The context re-emit that follows a compaction is leaner than the startup digest: it reprints only what the turn after a compaction acts on and leaves the fleet inventory, backlog, project registry, secondmate table, and learnings as one line each with the command that prints it (`bin/fm-session-start.sh --reemit`).
+The re-emit that follows a `/clear` reprints the full fleet and context sections as startup does, because no conversation summary survives a `/clear`.
 Its first lines tell the model to read all of it, because Claude Code 2.1.352 delivers a session-open hook output longer than 10,000 characters as a 2 KB preview plus a saved file: on 2026-12-18 a 9,994-character output arrived whole and a 10,196-character one as a preview in throwaway `claude -p` labs on `haiku`, and post-compaction digests in an interactive session arrived the same way.
 Sizes were measured on 2026-12-18 with Claude Code 2.1.352's `/context` probe above, on the same fixture, against the re-emit of 679f80ab:
 
@@ -190,7 +191,7 @@ lean re-emit, budget memory                19839    7k
 `tests/fm-session-start.test.sh` bounds the lean re-emit at 14,000 bytes outside the captain's preferences, which it prints whole, and its last run printed:
 
 ```text
-# busy-fixture re-emit: 31673 bytes, 19957 of them captain preferences, 11716 everything else
+# busy-fixture re-emit: 31778 bytes, 19957 of them captain preferences, 11821 everything else
 ```
 
 The compaction scenario below replayed the lean re-emit on 2026-12-18 with Claude Code 2.1.352, model `claude-opus-5-5`, and tasks-axi 0.2.6:

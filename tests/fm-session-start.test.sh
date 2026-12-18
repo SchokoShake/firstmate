@@ -25,9 +25,12 @@
 #     live captain-hold rows listed with capped fields, lapsed holds listed by
 #     id, other held rows counted, the dispatchable queued listing bounded with
 #     an exact disclosed remainder, and the busy-fixture digest's byte bound
-#   - the lean context re-emit on the busy fixture: the read-all instruction in
-#     its first 2 KB, everything the turn after a context reset acts on printed
-#     whole, every other source one line with its fetch command, and its bound
+#   - the lean re-emit after a compaction on the busy fixture: the read-all
+#     instruction in its first 2 KB, everything the turn after a compaction acts
+#     on printed whole, every other source one line with its fetch command, the
+#     ids of status logs without a meta with a listing command past the bound,
+#     and its size bound; and the /clear re-emit on the same fixture, which
+#     reprints the full fleet inventory and context with no lean pointer
 #   - orphan status logs whose task meta has already disappeared
 #   - per-task endpoint-liveness lines for a live and a dead recorded target,
 #     tmux and herdr both
@@ -1589,14 +1592,25 @@ EOF
   pass "the digest of a busy home with budget-sized memory stays under 25k tokens and keeps what the first turn needs"
 }
 
+# A re-emit as the run wrapper delivers it, on a fixture home whose lock this
+# test process holds: <home> <root> <fakebin> [fm-session-start.sh args...].
+run_busy_reemit() {
+  local home=$1 root=$2 fakebin=$3
+  shift 3
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$root" FM_FAKE_HARNESS_PID=$$ PATH="$fakebin:$BASE_PATH" \
+    env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
+    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID \
+    "$SESSION_START" --reemit "$@"
+}
+
 # After a compaction the re-emit is the one copy of the digest the model gets
 # back, and Claude Code delivers a hook output over its inline limit as a saved
 # file plus a short preview. So the re-emit reprints only what the turn after a
-# context reset acts on, puts the instruction to read all of it in its first
+# compaction acts on, puts the instruction to read all of it in its first
 # lines, and leaves every other source as one line with its fetch command. The
 # fixture's uncurated memory is the realistic worst case for its size.
 test_reemit_stays_lean_on_a_busy_fixture_home() {
-  local rec root home fakebin out out_absent bytes captain_bytes rest file label learned
+  local rec root home fakebin out out_absent bytes captain_bytes rest file label learned n shown expected cmd listed
   rec=$(new_world busy-reemit)
   IFS='|' read -r root home fakebin <<EOF
 $rec
@@ -1606,13 +1620,11 @@ EOF
   make_fake_tmux "$fakebin" "no-such:window"
   fm_ssfix_build "$ROOT" "$home" || fail "the busy fixture home could not be built"
   printf 'note: the captain chose the coastal route\n' >> "$home/state/harbor-flight-f1.status"
+  printf 'done: a task whose meta is already gone\n' > "$home/state/stray-o00.status"
   printf '# Shared\n\n- shared preference: keep replies short\n' > "$home/data/captain-shared.md"
   : > "$home/data/secondmates.md"
 
-  out=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$root" FM_FAKE_HARNESS_PID=$$ PATH="$fakebin:$BASE_PATH" \
-    env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
-    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID \
-    "$SESSION_START" --reemit)
+  out=$(run_busy_reemit "$home" "$root" "$fakebin" --source compact)
 
   # The instruction to read all of it survives a 2 KB preview.
   printf '%s\n' "$out" | head -c 2048 | grep -q 'READ ALL OF THIS RE-EMIT BEFORE ACTING' \
@@ -1620,7 +1632,7 @@ EOF
   printf '%s\n' "$out" | head -c 2048 | grep -q 'read that whole file first' \
     || fail "the re-emit's first 2 KB do not say to read the saved file when only a preview arrived"
 
-  # Everything the turn after a context reset acts on is still printed whole.
+  # Everything the turn after a compaction acts on is still printed whole.
   assert_contains "$out" "lock acquired" "the re-emit lost its lock result"
   assert_contains "$out" "WAKE_ACK_REQUIRED:" "the re-emit lost its wake queue acknowledgement"
   assert_contains "$out" "harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate]" "the re-emit lost a queued wake"
@@ -1633,23 +1645,37 @@ EOF
   assert_contains "$out" "NETWORK CHECKS" "the re-emit lost its network checks"
   assert_contains "$out" "NEXT STEP" "the re-emit lost its closing reminder"
 
-  # What a context reset leaves unchanged is one line with its exact command.
-  assert_contains "$out" "work under way: 32 task(s) recorded in $home/state/*.meta" "the re-emit did not count the recorded work"
+  # What a compaction leaves unchanged is one line with its exact command.
+  assert_contains "$out" "work under way: 32 task(s) recorded in $home/state/*.meta, plus 1 status log(s) without a meta: stray-o00" \
+    "the re-emit did not count the recorded work and name the status log without a meta"
   assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-bearings-snapshot.sh" "the re-emit did not point at the fleet and backlog"
   assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-crew-state.sh <id>" "the re-emit did not point at a task's current state"
   assert_contains "$out" "FM_HOME=$home $ROOT/bin/fm-ready.sh" "the re-emit did not point at the dispatchable set"
+  assert_contains "$out" "cat $home/state/<id>.meta; tail -n 20 $home/state/<id>.status" \
+    "the re-emit did not point at a task's record and wake events"
   for file in projects.md learnings.md; do
     label="data/$file: $(LC_ALL=C wc -c < "$home/data/$file" | tr -d ' ') bytes - cat $home/data/$file"
     assert_contains "$out" "$label" "the re-emit did not point at data/$file with its size and command"
   done
   assert_contains "$out" "data/secondmates.md: (present, empty)" "the re-emit lost an empty file's marker"
+
+  # Past ten status logs without a meta the line names the first ten, counts the
+  # rest, and prints a command that lists every one of them.
+  for n in $(seq 1 11); do
+    printf 'done: another task whose meta is gone\n' > "$home/state/stray-o$(printf '%02d' "$n").status"
+  done
+  shown=$(for n in $(seq 0 9); do printf ' stray-o%02d' "$n"; done)
+  expected=$(for n in $(seq 0 11); do printf 'stray-o%02d\n' "$n"; done)
   learned=$(tail -n 1 "$home/data/learnings.md")
   rm -f "$home/data/learnings.md"
-  out_absent=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$root" FM_FAKE_HARNESS_PID=$$ PATH="$fakebin:$BASE_PATH" \
-    env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
-    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID \
-    "$SESSION_START" --reemit)
+  out_absent=$(run_busy_reemit "$home" "$root" "$fakebin" --source compact)
   assert_contains "$out_absent" "data/learnings.md: ABSENT" "the re-emit lost an absent file's marker"
+  assert_contains "$out_absent" "plus 12 status log(s) without a meta:$shown (2 more; list all: " \
+    "the re-emit did not bound the status logs without a meta and disclose the rest"
+  cmd=$(printf '%s\n' "$out_absent" | sed -n 's/^work under way: .*(2 more; list all: \(.*\))$/\1/p')
+  [ -n "$cmd" ] || fail "the re-emit printed no command that lists the status logs without a meta"
+  listed=$(bash -c "$cmd")
+  [ "$listed" = "$expected" ] || fail "the printed listing command did not list exactly the status logs without a meta: $listed"
 
   # And none of it is reprinted.
   assert_not_contains "$out" "bounded backlog projection" "the re-emit reprinted the backlog projection"
@@ -1665,7 +1691,63 @@ EOF
   printf '# busy-fixture re-emit: %s bytes, %s of them captain preferences, %s everything else\n' "$bytes" "$captain_bytes" "$rest"
   [ "$rest" -le 14000 ] || fail "the re-emit's part outside the captain's preferences ran $rest bytes, past 14000"
 
-  pass "the re-emit of a busy home reprints only what the turn after a context reset acts on and says to read all of it"
+  pass "the re-emit after a compaction reprints only what the next turn acts on and says to read all of it"
+}
+
+# A /clear keeps no conversation summary, so its re-emit is the model's only
+# picture of the fleet: it reprints the full FLEET STATE and CONTEXT sections as
+# startup does, keeps the read-all instruction in its first 2 KB, and prints
+# none of the compaction form's one-line pointers.
+test_clear_reemit_reprints_the_full_fleet_and_context() {
+  local rec root home fakebin out row
+  rec=$(new_world busy-clear-reemit)
+  IFS='|' read -r root home fakebin <<EOF
+$rec
+EOF
+  make_fake_toolchain "$fakebin"
+  make_fake_ps_claude "$fakebin"
+  make_fake_tmux "$fakebin" "no-such:window"
+  fm_ssfix_build "$ROOT" "$home" || fail "the busy fixture home could not be built"
+  printf 'done: a task whose meta is already gone\n' > "$home/state/stray-o00.status"
+
+  out=$(run_busy_reemit "$home" "$root" "$fakebin" --source clear)
+
+  printf '%s\n' "$out" | head -c 2048 | grep -q 'READ ALL OF THIS RE-EMIT BEFORE ACTING' \
+    || fail "the /clear re-emit's first 2 KB do not tell the model to read all of it"
+  printf '%s\n' "$out" | head -c 2048 | grep -q 'read that whole file first' \
+    || fail "the /clear re-emit's first 2 KB do not say to read the saved file when only a preview arrived"
+  assert_contains "$out" "SESSION START (CONTEXT RE-EMIT) - $home" "the /clear re-emit did not label itself"
+  assert_contains "$out" "WAKE_ACK_REQUIRED:" "the /clear re-emit lost its wake queue acknowledgement"
+  assert_contains "$out" "SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude" "the /clear re-emit lost its supervision block"
+  assert_contains "$out" "Everything below is printed for this session start" "the /clear re-emit did not carry the startup read-once contract"
+
+  # The full fleet inventory: the backlog projection, every task's recovery
+  # block with its endpoint line, and the status log without a meta.
+  row=$(sed -n 's/^- \[ \] \([^ ]*\) - .*blocked-by: .*/\1/p' "$home/data/backlog.md" | head -n 1)
+  [ -n "$row" ] && [ ! -e "$home/state/$row.meta" ] || fail "the fixture backlog has no blocked row without a task record"
+  assert_contains "$out" "$row" "the /clear re-emit did not print the backlog projection"
+  printf '%s\n' "$out" | grep -q '^--- harbor-flight-f1 ---$' || fail "the /clear re-emit did not print the per-task inventory"
+  [ "$(printf '%s\n' "$out" | grep -c '^endpoint: dead ')" -eq 32 ] \
+    || fail "the /clear re-emit did not report every one of the 32 task endpoints"
+  printf '%s\n' "$out" | grep -q '^--- stray-o00 ---$' || fail "the /clear re-emit did not print the status log without a meta"
+  assert_contains "$out" "done: a task whose meta is already gone" "the /clear re-emit did not print that log's last line"
+
+  # The full context: the project registry listing and data/learnings.md whole.
+  assert_contains "$out" "(one line per project: name, posture, first clause of the description; full registry prose: cat $home/data/projects.md)" \
+    "the /clear re-emit did not print the project registry listing"
+  assert_contains "$out" "$(grep -m1 '^- ' "$home/data/projects.md" | sed 's/ - .*//')" "the /clear re-emit did not list a registered project"
+  assert_contains "$out" "$(sed -n '4p' "$home/data/learnings.md")" "the /clear re-emit did not print data/learnings.md"
+  assert_contains "$out" "$(tail -n 1 "$home/data/learnings.md")" "the /clear re-emit did not print data/learnings.md in full"
+  assert_contains "$out" "$(tail -n 1 "$home/data/captain.md")" "the /clear re-emit did not print data/captain.md in full"
+
+  # None of the compaction form's pointers.
+  assert_not_contains "$out" "work under way: " "the /clear re-emit printed the compaction form's task count"
+  assert_not_contains "$out" "fm-bearings-snapshot.sh" "the /clear re-emit pointed at the fleet snapshot instead of printing the fleet"
+  assert_not_contains "$out" "Not reprinted after a compaction" "the /clear re-emit left a source as a pointer"
+  assert_not_contains "$out" "bytes - cat $home/data/" "the /clear re-emit left a context file as a one-line pointer"
+  assert_not_contains "$out" "What a compaction leaves unchanged" "the /clear re-emit's banner described the compaction form"
+
+  pass "the re-emit after a /clear reprints the full fleet inventory and context and keeps the read-all instruction first"
 }
 
 # --- session-start secondmate recovery boundary -----------------------------
@@ -3082,6 +3164,7 @@ test_work_under_way_prints_recovery_fields_and_fetches_the_rest
 test_context_projects_one_line_per_project
 test_digest_stays_bounded_on_a_busy_fixture_home
 test_reemit_stays_lean_on_a_busy_fixture_home
+test_clear_reemit_reprints_the_full_fleet_and_context
 test_endpoint_liveness_tmux
 test_endpoint_liveness_herdr
 test_composition_invokes_real_scripts
