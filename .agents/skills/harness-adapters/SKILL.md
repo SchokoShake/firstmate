@@ -14,7 +14,7 @@ metadata:
 ## Per-harness files
 
 This file is the shared core; each verified harness's own facts - busy state, presence beat, exit, interrupt, launch-profile evidence, dialogs, resume, skill invocation, primary-session guard facts, and quirks, each with its evidence - live in one file beside it.
-Read only the file for the harness the operation targets, with your file tool: the spawn's resolved harness, or for a recovery the target window's `harness=` in `state/<id>.meta`, which governs its interrupt, exit, resume, and skill-invocation facts.
+Read only the file for each harness the operation targets, with your file tool: the spawn's resolved harness; when judging a dispatch profile array, every candidate harness being compared, for its `Model discovery` row; or for a recovery the target window's `harness=` in `state/<id>.meta`, which governs its interrupt, exit, resume, and skill-invocation facts.
 The files sit in `.agents/skills/harness-adapters/` under the firstmate code root, and a copy still in your context needs no second read.
 
 | Harness | File |
@@ -154,8 +154,7 @@ For an unfamiliar harness or model namespace, establish support and provider ide
 A listing that reaches the account and does not contain the model is concrete evidence the model is unsupported: block that candidate and quote the result.
 A discovery surface you could not reach establishes nothing; report that as uncertainty rather than turning it into a supported or unsupported verdict.
 
-When a requested effort value is outside the harness-specific accepted set, `fm-spawn` records the requested `effort=` in meta but emits no effort flag for that harness.
-This preserves launch success instead of passing a known-bad value.
+When a requested effort value is outside the harness-specific accepted set, `fm-spawn` records the requested `effort=` in meta but emits no effort flag for that harness, so the launch succeeds instead of passing a known-bad value.
 
 ## no-mistakes skill invocation
 
@@ -174,7 +173,7 @@ The codex `$` popup can take a too-fast first Enter, and the grok and cursor `/`
 
 A send or key action reporting success is not proof that the intended action happened.
 OpenCode can accept and queue an Enter while leaving text visible, Grok can consume Enter in its slash popup without submitting, and Kimi can silently drop a message sent before readiness even though the send returns success.
-The shared symptom is a healthy-looking pane with no work in progress, so each adapter must verify the observable postcondition that is specific to its TUI.
+The shared symptom is a healthy-looking pane with no work in progress, so each adapter must verify its own TUI's observable postcondition.
 
 ## Crew presence beat
 
@@ -186,10 +185,10 @@ A row never retired by an `end` beat expires on the board's own TTL instead, whi
 Presence is a weaker, best-effort signal than the semantic busy record beside it: it says a turn boundary happened recently, never which run step a worker is on, so it does not replace `bin/fm-crew-state.sh` or the busy-state contract owned by `bin/fm-busy-lib.sh`.
 Secondmates and the firstmate primary never beat: presence covers spawned workers only.
 
-Firstmate workers appear on the board by BRANCH, never by pull request, as a consequence of the CLI's own contract rather than a gap in the wiring.
+Firstmate workers appear on the board by BRANCH, never by pull request; that is the CLI's own contract, not a wiring gap.
 `agent-presence beat` resolves the subject without the network and caches any answer other than `path` for the rest of the session; only `agent-presence subject` may run `gh`, and firstmate calls it nowhere.
-A task's branch does not exist at spawn: the worker creates it as its first action, after the launch brief's first turn has already fired the first beat.
+A task's branch does not exist at spawn: the worker creates it as its first action, after the launch brief's first turn has fired the first beat.
 The row converges anyway: a task worktree starts on a detached HEAD, which resolves to `path`, and a cached `path` is re-resolved on every beat, so the first beat after the worker creates its branch upgrades the row and caches it; a later pull request does not upgrade it, because the cached branch is kept.
 That was measured to cost nothing on a board that joins branches: a branch-keyed row lights the per-card chip, because the board reaches the card through the workstream row that shares the card's id and carries the crew's branch.
 Do not "fix" this by resolving the subject at spawn, which would cache a pre-branch answer for the whole session, or by refreshing it on a turn boundary, which would put a `gh` call on every turn.
-A board whose card carries no such branch row shows the worker on the fleet listing of agents that joined no card, which is the correct place for it.
+A board whose card carries no such branch row correctly shows the worker on the fleet listing of agents that joined no card.
