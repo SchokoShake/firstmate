@@ -1,0 +1,29 @@
+# bin/fm-brief.sh output for every brief kind, main (a726e92) against the merged branch head (621b071)
+main  nm       superseded-run block: 0  bytes: 10911
+main  dpr      superseded-run block: 0  bytes: 8647
+main  stack    superseded-run block: 0  bytes: 10354
+main  lookout  superseded-run block: 0  bytes: 11720
+main  local    superseded-run block: 0  bytes: 7761
+main  scout    superseded-run block: 0  bytes: 5053
+head  nm       superseded-run block: 1  bytes: 12075
+head  dpr      superseded-run block: 0  bytes: 8647
+head  stack    superseded-run block: 0  bytes: 10354
+head  lookout  superseded-run block: 0  bytes: 11720
+head  local    superseded-run block: 0  bytes: 7761
+head  scout    superseded-run block: 0  bytes: 5053
+== diff dpr
+== diff stack
+== diff lookout
+== diff local
+== diff scout
+== diff nm
+113a114,120
+> Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+> 1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+>    Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+> 2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+> 3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+> 4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+> 
+== leftover shell syntax in the superseded-run block (expect none)
+none

@@ -1,0 +1,57 @@
+# The rules bin/fm-check-register.sh's header now owns, driven on the merged branch against the real bin/fm-watch.sh in throwaway homes
+# Bind an intentional custom watcher check to its current bytes.
+# This header owns the rules for a custom state/<id>.check.sh that firstmate writes:
+#   - keep it an ordinary single-link file (no symlink, no hard link), mode 0700;
+#   - print one line only when firstmate should wake, and nothing otherwise;
+#   - finish before FM_CHECK_TIMEOUT (docs/configuration.md);
+#   - run this script after writing it and again after every edit: the watcher never
+#     runs a check whose bytes are not the registered ones.
+# Usage: fm-check-register.sh <id>
+
+== 1 check never registered, already there when the watcher starts
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+Terminated
+[watcher exit 124; 124 = still waiting, no wake]  check ran 0x
+== 2 registered check that prints one line wakes firstmate
+registered: state/disk.check.sh
+[register exit 0]
+check: HOME/state/disk.check.sh: disk 97% full
+[watcher exit 0; 124 = still waiting, no wake]  check ran 1x
+== 3 edited after registration: the new bytes must not run
+registered: state/disk.check.sh
+[register exit 0]
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+Terminated
+[watcher exit 124; 124 = still waiting, no wake]  check ran 0x
+== 4 edited, then registered again
+registered: state/disk.check.sh
+[register exit 0]
+registered: state/disk.check.sh
+[register exit 0]
+check: HOME/state/disk.check.sh: edited bytes
+[watcher exit 0; 124 = still waiting, no wake]  check ran 1x
+== 5 registered check that prints nothing stays quiet
+registered: state/quiet.check.sh
+[register exit 0]
+Terminated
+[watcher exit 124; 124 = still waiting, no wake]  check ran 8x
+== 6 registered check slower than FM_CHECK_TIMEOUT=2 never delivers its line
+registered: state/slow.check.sh
+[register exit 0]
+Terminated
+[watcher exit 124; 124 = still waiting, no wake]  check ran 4x
+== 7 unregistered check dropped in under a running watcher
+check: rejected unauthenticated state checks: HOME/state/late.check.sh
+[watcher exit 0; 124 = still waiting, no wake]  check ran 0x
+== 8 registration refuses the file shapes the header forbids
+- mode 0755
+error: custom check is unavailable
+[register exit 1]
+- hard link
+error: custom check is unavailable
+[register exit 1]
+- symlink
+error: custom check is unavailable
+[register exit 1]
+== 9 Relay off: no pairing token in the home
+[poll exit 0, inbox: 0, outbound calls: 0 expected]

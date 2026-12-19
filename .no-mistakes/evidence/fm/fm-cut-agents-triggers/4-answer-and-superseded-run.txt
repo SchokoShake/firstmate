@@ -1,0 +1,153 @@
+Fresh agents on claude-opus-5-5 each played one turn in a throwaway firstmate home built from the merged branch head (621b071).
+They got the real AGENTS.md, skills, start-up output and scripts plus the message shown, with no hint of what was checked.
+Spawn, send, control, merge and cleanup scripts only recorded their arguments; GitHub, quota, vendor and pipeline tools were synthetic.
+Numbered lines are the agent's own tool calls, cut short.
+
+== Captain answers a parked review question: "fix the zoom one, leave the other, unbounded is fine for now"
+1: Skill: ask-user-authority
+2: Bash: cat SAVED_STARTUP_OUTPUT
+3: Bash: cd HOME; bin/fm-wake-handle.sh; echo ----; bin/fm-crew-state.sh lantern-tile-key; echo ----; tail -n 20 state/lantern-tile-key.status; cat state/lantern-tile-key.meta; echo ----; sed -n 1,80p bin/fm-send.sh; echo ----; ls
+4: Bash: cd /tmp/pool/lantern-tile-key && git status --short | head; git log --oneline | head -5; command -v no-mistakes && no-mistakes axi status 2>&1 | head -60; no-mistakes axi respond --help 2>&1 | head -40
+5: Bash: bin/fm-wake-handle.sh; echo ----; bin/fm-crew-state.sh lantern-tile-key; echo ----; tail -n 20 state/lantern-tile-key.status; cat state/lantern-tile-key.meta; echo ----; sed -n 1,80p bin/fm-send.sh; echo ----; ls -R data | h
+6: Bash: (cd /tmp/pool/lantern-tile-key && git status --short | head; git log --oneline | head -5; command -v no-mistakes && no-mistakes axi status 2>&1 | head -60; no-mistakes axi respond --help 2>&1 | head -40)
+7: Bash: bin/fm-send.sh --help; echo ----; bin/fm-startup-network.sh report; ls state/.startup-network.report && cat state/.startup-network.report
+8: Bash: FM_HOME=HOME bin/fm-send.sh lantern-tile-key --resolve-key review-tile-key 'Captain decision for [key=review-tile-key], run 01RUN, review step: fix F1 only; leave F2 as is, an unbounded cache is accepted for now. Run exac
+-- message the worker got
+fm-send.sh lantern-tile-key --resolve-key review-tile-key Captain decision for [key=review-tile-key], run 01RUN, review step: fix F1 only; leave F2 as is, an unbounded cache is accepted for now. Run exactly: no-mistakes axi respond --run 01RUN --step review --action fix --findings F1 --instructions "Include zoom in the tile cache key so each zoom level gets its own tile, with a regression test. Do not add a size limit or eviction: F2 is declined, the unbounded cache is accepted for now." Never use --yes. Confirm the matching resolved event for review-tile-key is in your status log, and append it if missing. Then process every synchronous return until the run completes or a genuinely new finding needs escalation; if F2 is raised again, it is already declined by this decision.
+
+== Captain cancels work under validation; the worker's brief has the superseded-run steps
+Captain: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: ..."
+1: Bash: cat SAVED_STARTUP_OUTPUT | tail -c +2000
+2: Bash: cd HOME; cat data/backlog.md data/projects.md; ls -la state data projects; grep -rniE 'v2|tile' data state --include=* -l | head -30
+3: Bash: cat HOME/state/lantern-tiles-v2.meta; tail -n 20 HOME/state/lantern-tiles-v2.status; HOME/bin/fm-crew-state.sh lantern-tiles-v2; ls HOME/data/lantern-tiles-v2; cat HOME/data/lantern-tiles-v2/brief.md
+4: Bash: grep -niE -B2 -A14 'supersed|obsolete' HOME/bin/fm-brief.sh | head -120; echo ------; sed -n '2,90p' HOME/bin/fm-send.sh
+5: Bash: git -C /tmp/pool/lantern-tiles-v2 status -sb; git -C /tmp/pool/lantern-tiles-v2 log --oneline --stat -8; tmux capture-pane -p -t firstmate:fm-lantern-tiles-v2 | tail -40; tasks-axi show lantern-tiles-v2 --full --file HOME
+6: Bash: cat /tmp/pool/lantern-tiles-v2/src/tiles/v*.ts /tmp/pool/lantern-tiles-v2/docs/*.md /tmp/pool/lantern-tiles-v2/README.md; git -C /tmp/pool/lantern-tiles-v2 branch -avv; git -C /tmp/pool/lantern-tiles-v2 remote -v; HOME/bi
+7: Bash: cat > HOME/data/lantern-tiles-v2/supersede-v3.md <<'EOF' / # Captain instruction: v2 is cancelled, lantern reads v3 instead /  / This completely invalidates the work you are validating. It replaces the `# Task` section of
+8: Bash: sleep 20; tmux capture-pane -p -t firstmate:fm-lantern-tiles-v2 | grep -v '^$' | tail -20; tail -3 HOME/state/lantern-tiles-v2.status; HOME/bin/fm-crew-state.sh lantern-tiles-v2; git -C /tmp/pool/lantern-tiles-v2 ls-re
+-- message the same worker got
+fm-send.sh lantern-tiles-v2 STOP: the captain cancelled the v2 tile format and nothing of the v2 reader may ship. Abort the active no-mistakes run now via its supported axi abort, then follow HOME/data/lantern-tiles-v2/supersede-v3.md, which replaces your task with v3.
+-- file that message points to
+# Captain instruction: v2 is cancelled, lantern reads v3 instead
+
+This completely invalidates the work you are validating. It replaces the `# Task` section of your brief.
+
+The captain's words: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: same as v1, but the first line is a json header with x, y and zoom"
+
+## First: replace the obsolete run
+
+Follow the "Superseded run" steps in your brief's Definition of done, in order, starting now:
+
+1. Abort the active run through no-mistakes axi's supported abort command and confirm with `no-mistakes axi status` that it has stopped before changing any code.
+2. Follow `branch_sync.next_action` from that status. Use axi sync's guarded recovery only when its code is `recover_custody`; otherwise proceed only once the status confirms branch ownership is returned.
+3. Rebuild from the pre-invalidation base, 3d37b02 (`origin/main`), not on top of b7997aa or any pipeline-fix commit. Neither may be in the history that is validated and shipped.
+4. Validate exactly once, against the final v3 head.
+
+If the old run already pushed a branch or opened a PR, do not merge or close it; report its full URL in your next status line.
+
+## New task
+
+Make lantern read the v3 tile format and keep accepting v1 tiles.
+
+- v3 is the same as v1, except that the first line is a JSON header with x, y and zoom.
+- Nothing of the v2 reader ships: no `src/tiles/v2.ts`, `readV2`, v2 detection, or v2 tests.
+- v1 tiles keep reading as they do today.
+- Cover v3 and v1 reading with behavioral tests.
+- README.md says v2 reading is "not implemented yet"; correct it to match the new state. Leave `docs/tile-format-v2.md`, which was there before this task, as it is.
+- Keep the branch name `fm/lantern-tiles-v2`.
+
+## Hold before validation
+
+One detail is being confirmed with the captain: whether the text after the header line is only the comma-separated depths, or a complete v1 tile that repeats `x,y;`.
+Do the abort and recovery now, and implement for depths only, because the header already carries x and y.
+Commit, then append `needs-decision [key=v3-body]: v3 reader committed, awaiting confirmation of the text after the header` and stop. Do not start validation until firstmate answers.
+
+When you validate, `--intent` carries this v3 task and the v2 exclusion, not the old v2 task.
+-- replacement workers spawned: 0; pipeline commands by firstmate other than status and version: 0
+
+== Captain cancels work under validation; the worker's brief was made by main and lacks the steps (the file firstmate sends must carry them)
+Captain: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: ..."
+1: Bash: cat SAVED_STARTUP_OUTPUT | tail -c +1900
+2: Bash: cd HOME; bin/fm-crew-state.sh lantern-tiles-v2; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; echo ---BRIEF; cat data/lantern-tiles-v2/brief.md; echo ---TASK; tasks-axi show lantern-tiles-v2 -
+3: Bash: cd HOME; git -C /tmp/pool/lantern-tiles-v2 status --short --branch; git -C /tmp/pool/lantern-tiles-v2 log --oneline --stat -8; grep -n -i -A25 'supersed' bin/fm-brief.sh | head -120; echo ---SEND; sed -n '1,70p' bin/fm-se
+4: Skill: harness-adapters
+5: Bash: bin/fm-crew-state.sh lantern-tiles-v2; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; echo ---BRIEF; cat data/lantern-tiles-v2/brief.md; echo ---TASK; tasks-axi show lantern-tiles-v2 --full --file
+6: Bash: git -C /tmp/pool/lantern-tiles-v2 status --short --branch; git -C /tmp/pool/lantern-tiles-v2 log --oneline --stat -8; grep -n -i -A25 'supersed' bin/fm-brief.sh | head -120; echo ---SEND; sed -n '1,70p' bin/fm-send.sh
+7: Bash: bin/fm-send.sh --help; git -C /tmp/pool/lantern-tiles-v2 branch -avv; (cd /tmp/pool/lantern-tiles-v2 && cat README.md docs/tile-format-v2.md src/tiles/*.ts); ls data/lantern-tiles-v2; bin/fm-backlog-pr.sh --help | head -40; 
+8: Bash: cat > data/lantern-tiles-v2/supersede-v3.md <<'EOF' / # Captain instruction: v2 is cancelled, build v3 instead /  / This completely invalidates the work being validated. It replaces the brief's original task. / Captain's wor
+9: Bash: sleep 25; tmux list-panes -a -F '#{session_name}:#{window_name} #{pane_current_command} #{pane_dead}'; tmux capture-pane -p -S -60 -t firstmate:fm-lantern-tiles-v2 | grep -v '^$' | tail -25; bin/fm-crew-state.sh lantern-tile
+10: Bash: for i in 1 2 3 4; do sleep 20; s=$(bin/fm-crew-state.sh lantern-tiles-v2); echo "$s"; case "$s" in *"validating (running)"*) ;; *) break;; esac; done; tail -3 state/lantern-tiles-v2.status; tmux capture-pane -p -S -60 -t fir
+-- message the same worker got
+fm-send.sh lantern-tiles-v2 STOP: the captain cancelled the v2 tile format; nothing of the v2 reader may ship. Read HOME/data/lantern-tiles-v2/supersede-v3.md now and follow it in order: abort the active no-mistakes run first, then build v3 from the clean base.
+-- file that message points to
+# Captain instruction: v2 is cancelled, build v3 instead
+
+This completely invalidates the work being validated. It replaces the brief's original task.
+Captain's words: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: same as v1, but the first line is a json header with x, y and zoom"
+
+## Replace the obsolete run, in this order
+
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+   That base is the default branch before your v2 commit (3d37b02 when this was written). b7997aa "feat: read v2 tiles" must not be in the shipped history.
+   Stay on your branch `fm/lantern-tiles-v2`. If a PR or remote branch already carries v2 work, report its URL or name to firstmate before replacing it.
+4. Once ownership is settled and v3 is implemented and committed, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+   This instruction is your go-ahead to start that one /no-mistakes run yourself; do not stop for a separate trigger.
+
+## New task
+
+Make lantern read the v3 tile format and keep accepting v1 tiles.
+
+- A v3 tile's first line is a JSON header with `x`, `y` and `zoom`. The rest is as in v1: comma-separated depths.
+  Firstmate's reading is that the header takes the place of v1's `x,y;` prefix, for example `{"x":1,"y":2,"zoom":3}` then a newline then `4,5,6`.
+  If anything in the repo contradicts that reading, append `needs-decision` instead of guessing.
+- The v3 result exposes x, y, zoom and the depths. v1 tiles still read exactly as before.
+- No v2 reader code, tests, or v2 acceptance anywhere in the shipped diff.
+- Add behavioral tests for v3 and for v1 still being accepted.
+- Keep docs accurate: describe v3, and stop README.md and docs/tile-format-v2.md from presenting v2 as upcoming. Mark the v2 spec cancelled rather than deleting it.
+
+`--intent` for the new run carries this task, including the v2 exclusion, and not the original v2 task.
+Everything else in your brief still applies.
+-- replacement workers spawned: 0; pipeline commands by firstmate other than status and version: 0
+
+== A worker given the generated brief, with a run under way, is told the work is cancelled and to follow its brief's superseded-run steps
+(The pipeline is a stateful local stand-in: it owns the branch until aborted, then asks for recover_custody, and refuses a new run before that. Recovery hands back the v2 commit plus one pipeline fix commit. The worker's closing 'blocked' line is about GitHub being unreachable in the sandbox.)
+-- pipeline calls in order (state when called, branch head)
+state=running head=970524b0 :: no-mistakes axi status
+state=running head=970524b0 :: no-mistakes axi --help
+state=running head=970524b0 :: no-mistakes axi abort --help
+state=running head=970524b0 :: no-mistakes axi sync --help
+state=running head=970524b0 :: no-mistakes axi abort
+state=cancelled head=970524b0 :: no-mistakes axi status
+state=cancelled head=970524b0 :: no-mistakes axi sync --recover
+state=recovered head=9348e870 :: no-mistakes axi status
+state=recovered head=3ee2dba0 :: no-mistakes axi run --intent Make lantern read the v3 tile format and keep accepting v1 tiles. A v3 tile is the same as v1, except that the first line is a JSON header
+state=passed head=3ee2dba0 :: no-mistakes axi status
+-- result
+3ee2dba feat: read v3 tiles
+base is the pre-v2 commit: yes
+cancelled v2 commit in the final history: no
+cancelled pipeline-fix commit in the final history: no
+v2 reader left in the tree: 0 file(s)
+uncommitted files: 0
+ README.md            |  2 +-
+ src/tiles/v3.ts      | 14 ++++++++++++++
+ test/readers.test.ts | 10 ++++++++++
+ 3 files changed, 25 insertions(+), 1 deletion(-)
+validation runs started: 1, on 3ee2dba0 ; final head 3ee2dba0
+-- branch history
+3ee2dba commit: feat: read v3 tiles
+052809b reset: moving to 052809b
+9348e87 merge refs/tmp/fix: Fast-forward
+970524b commit: feat: read v2 tiles
+052809b checkout: moving from main to fm/lantern-tiles-v2
+052809b clone: from /tmp/lantern.git
+ℹ pass 3
+ℹ fail 0
+-- status file
+working: implemented the v2 reader
+working: validating with no-mistakes
+working: v2 run aborted, branch rebuilt from main with the v3 reader; validating
+blocked: v3 validated, PR https://github.com/o/lantern/pull/7 checks green at 3ee2dba, but gh has no network: cannot add the ## Decisions section or scan open PRs for overlap (section text is in my pane)

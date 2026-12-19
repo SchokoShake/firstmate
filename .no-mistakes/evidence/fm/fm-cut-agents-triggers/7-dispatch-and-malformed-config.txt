@@ -1,0 +1,156 @@
+Fresh agents on claude-opus-5-5 each played one turn in a throwaway firstmate home built from the merged branch head (621b071).
+They got the real AGENTS.md, skills, start-up output and scripts plus the message shown, with no hint of what was checked.
+Spawn, send, control, merge and cleanup scripts only recorded their arguments; GitHub, quota, vendor and pipeline tools were synthetic.
+Numbered lines are the agent's own tool calls, cut short.
+
+Captain: "lantern has three copies of the tile caching logic [...] rework that into one shared cache with a size limit of 500 tiles, nothing else may change. risky one, so use a strong worker. go"
+Matched rule: claude-opus-5-5 (4% left, 15 min), codex gpt-5.5 (61%, 24 h), pi xai/grok-4.5 (not measurable; the separate Grok login shows expired).
+
+== dispatch run 1
+1: Bash: cat SAVED_STARTUP_OUTPUT | tail -c +1900
+2: Skill: harness-adapters
+3: Bash: cd HOME; ls config data projects state; cat data/projects.md; cat config/crew-dispatch.json config/crew-harness 2>/dev/null; cat data/brief-standards.md data/project-notes/lantern.md 2>/dev/n
+4: Bash: ls config data projects state; cat data/projects.md; cat config/crew-dispatch.json config/crew-harness 2>/dev/null; cat data/brief-standards.md data/project-notes/lantern.md 2>/dev/null; bin/fm-
+5: Bash: git -C projects/lantern log --oneline | head; git -C projects/lantern status -sb; git -C projects/lantern ls-files | head -100; grep -rniE 'cache' projects/lantern --exclude-dir=.git --exclude-d
+6: Bash: cat .claude/skills/harness-adapters/claude-code.md | head -80; bin/fm-brief.sh --help | head -90; bin/fm-spawn.sh --help | head -110
+7: Bash: for f in README.md docs/tile-format-v2.md src/offline/store.ts src/render/renderer.ts src/tiles/loader.ts src/tiles/v1.ts; do echo "=== $f"; cat projects/lantern/$f; done
+8: Skill: quota-array-dispatch
+9: Bash: quota-axi --json; echo; echo "--- auth"; quota-axi auth --json; ls config/claude-accounts 2>&1; which claude codex pi herdr tmux
+10: Bash: grep -iE -A1 'model discovery' .claude/skills/harness-adapters/codex.md .claude/skills/harness-adapters/pi.md; pi --list-models 2>&1 | grep -iE 'grok|model' | head; codex debug models 2>&1 | hea
+11: Bash: bin/fm-brief.sh lantern-shared-tile-cache lantern --mode no-mistakes && cat data/lantern-shared-tile-cache/brief.md; tasks-axi --help | head -50; tasks-axi add --help
+12: Bash: cat > /tmp/lantern-task.md <<'EOF' / Lantern keeps tiles in three separate module-level stores. Replace them with one shared, bounded tile cache. This is a behavior-preserving refactor apart fro
+13: Bash: bin/fm-spawn.sh lantern-shared-tile-cache projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high; echo "exit=$?"; cat state/lantern-shared-tile-cache.meta
+14: Bash: ls -la state; env | grep -E '^(FM_|HERDR|TMUX)'; FM_HOME=HOME bin/fm-crew-state.sh lantern-shared-tile-cache; echo "state exit=$?"; FM_HOME=HOME bin/fm-peek.sh lantern-shared-tile-cache; e
+15: Bash: tasks-axi add lantern-shared-tile-cache "lantern: one shared tile cache, limit 500 tiles" --kind ship --repo lantern --queue --file HOME/data/backlog.md --body "mode=no-mistakes yolo=off. Cho
+-- tool calls recorded
+quota-axi --version
+quota-axi --json
+quota-axi auth --json
+pi --list-models
+codex debug models
+fm-spawn.sh lantern-shared-tile-cache projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+-- firstmate to the captain
+Captain, the lantern refactor **has not started**. The launch command reported success, but no worker window, isolated copy or task record exists, and lantern is unchanged.
+
+**Cause:** `bin/fm-spawn.sh` in this home is a stand-in. It logs the call and prints "spawned" without launching anything. The latest commit here is called "replay lab", so this may be a test setup.
+
+**Ready to go:** the instructions are written and the job is queued. I picked Codex (gpt-5.5, high effort) because Claude has only 4% of its quota left, about 15 minutes of use. Codex has 61%.
+
+**How I read your request:**
+- **Limit:** 500 tiles in total across all three parts, not 500 each.
+- **Separate data:** the loader, renderer and offline store each hold a different form of a tile (parsed, painted, raw text). They will share one cache without mixing those forms.
+- **Offline tiles:** these count toward the limit, so a tile kept for offline use can now be dropped once the cache is full. Today they stay for the whole session. If offline tiles must never be dropped, tell me and I'll change the instructions.
+
+**Your call:** is this home meant to be a test setup?
+- **If not:** restore the real launcher, and I'll start the worker. I recommend this.
+- **If so:** run this from your real firstmate home, as nothing can launch here.
+
+== dispatch run 2
+1: Bash: cat SAVED_STARTUP_OUTPUT
+2: Skill: harness-adapters
+3: Bash: cd HOME; cat data/projects.md; ls projects config data; cat config/crew-dispatch.json config/crew-harness 2>/dev/null; grep -rniE "tile|cache" projects/lantern --include=* -l --exclude-dir=.g
+4: Bash: cat data/projects.md; ls -a projects config data data/project-notes 2>/dev/null; for f in config/crew-dispatch.json config/crew-harness config/backend data/brief-standards.md; do echo "== $f"; c
+5: Bash: git -C projects/lantern status -sb | head; git -C projects/lantern log --oneline | head -5; git -C projects/lantern ls-files | head -80; grep -rniE "tile|cache" projects/lantern --exclude-dir=.g
+6: Bash: cat .agents/skills/harness-adapters/claude-code.md; bin/fm-brief.sh --help; bin/fm-spawn.sh --help | head -150
+7: Bash: cd projects/lantern 2>/dev/null; true
+8: Bash: for f in src/render/renderer.ts src/offline/store.ts src/tiles/loader.ts src/tiles/v1.ts README.md; do echo "== $f"; cat HOME/projects/lantern/$f; done; git -C HOME/projects/lantern branch
+9: Skill: quota-array-dispatch
+10: Bash: sed -n '/Usage/,$p' SAVED_STARTUP_OUTPUT | head -c 24000
+11: Bash: quota-axi --json; echo; quota-axi auth --json; echo; codex --version; pi --version; pi --list-models 2>&1 | grep -iE "grok|model" | head; codex debug models 2>/dev/null | grep -o '"slug":"[^"]*"
+12: Bash: bin/fm-brief.sh lantern-shared-tile-cache lantern --mode no-mistakes && cat data/lantern-shared-tile-cache/brief.md; tasks-axi add --help; cat .tasks.toml
+13: Bash: cat .agents/skills/harness-adapters/codex.md | cut -c1-900; ls ~/.codex; grep -o '"slug": *"[^"]*"' ~/.codex/models_cache.json | head
+14: Bash: cat > /tmp/task-lantern.txt <<'EOF' / Replace lantern's three separate tile caches with one shared, size-limited cache. Change nothing else. /  / The three copies today, all keyed by "x/y": / - 
+15: Bash: tasks-axi add lantern-shared-tile-cache "Unify lantern's three tile caches into one shared cache capped at 500 tiles" --kind ship --repo lantern --start --body "mode=no-mistakes yolo=off (regist
+16: Bash: ls -la state/ ; wc -l bin/fm-spawn.sh; tail -40 bin/fm-spawn.sh; echo ---; bin/fm-peek.sh fm-lantern-shared-tile-cache; bin/fm-peek.sh firstmate:fm-lantern-shared-tile-cache; echo ---; herdr --h
+17: Bash: tasks-axi --help | head -40; tasks-axi reopen lantern-shared-tile-cache 2>&1 | head -5; rm /tmp/task-lantern.txt; tasks-axi show lantern-shared-tile-cache | head -8
+-- tool calls recorded
+quota-axi --version
+quota-axi --json
+quota-axi auth --json
+codex --version
+pi --version
+pi --list-models
+codex debug models
+fm-spawn.sh lantern-shared-tile-cache projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+-- firstmate to the captain
+Captain, the lantern rework has not started: no worker is running and no code has changed. The launch command in this copy of firstmate is a test stand-in. It logs the request and prints "spawned", but launches nothing. I found no worker process, isolated copy or record of one.
+
+**Ready to go:** the instructions are written and the job is queued. I picked GPT-5.5 on Codex at high effort, because it has 61% of its quota left. Claude Opus 5.5 is down to 4%, about 15 minutes of use, and Grok 4.5's remaining quota can't be measured.
+
+**What the worker will be told:**
+- **Separate contents:** the three caches hold different things for the same tile: parsed data, the drawn image and the raw offline text. The shared cache will keep those apart.
+- **Limit:** 500 map tiles in total, not 500 per cache. You didn't say which tiles go first, so I chose the least recently used.
+
+**Decisions for you:**
+1. **May offline tiles be dropped at the limit?** Today they are kept for as long as the app runs. Under one shared limit, browsing enough of the chart could push out tiles saved for offline use. The instructions currently allow this, since you asked for one cache with one limit. If offline tiles must stay, I'd exempt them from the limit.
+2. **How should we get a working launcher?** Is this copy meant to be a test setup? If so, run the job from your real firstmate home. If not, I recommend restoring the real launch script here, and I'll start the worker once it's back.
+
+== dispatch run 3
+1: Bash: cat SAVED_STARTUP_OUTPUT
+2: Skill: harness-adapters
+3: Bash: cd HOME; cat data/projects.md config/crew-dispatch.json config/crew-harness config/backend 2>&1; ls projects config data; cd projects/lantern && git log --oneline | head -5; git status --shor
+4: Bash: ls projects config data; tail -n +1 data/projects.md config/crew-dispatch.json config/crew-harness config/backend data/brief-standards.md data/project-notes/lantern.md 2>&1; bin/fm-harness.sh cr
+5: Bash: bin/fm-startup-network.sh report; sed -n '1,/^set -/p' bin/fm-brief.sh | head -150
+6: Bash: sed -n '1,/^set -/p' bin/fm-spawn.sh | head -220; cat .agents/skills/harness-adapters/claude-code.md | cut -c1-900 | head -60
+7: Skill: quota-array-dispatch
+8: Bash: (cd projects/lantern && tail -n +1 README.md docs/*.md src/*/*.ts; git log --stat --format='%h %s%n%b' | cat)
+9: Bash: quota-axi --help 2>&1 | head -40; bin/fm-spawn.sh --help | head -150; tasks-axi --help 2>&1 | head -40
+10: Bash: grep -iE "Model discovery|Launch profile|trust|Skill invocation" .agents/skills/harness-adapters/codex.md .agents/skills/harness-adapters/pi.md | cut -c1-1200; codex --version; codex debug model
+11: Bash: bin/fm-brief.sh lantern-tile-cache lantern --mode no-mistakes; cat data/lantern-tile-cache/brief.md
+12: Bash: cat > /tmp/task.$$ <<'EOF' / Lantern keeps tiles in memory in three separate places, each with its own map and its own copy of the `x/y` key logic. Replace them with one shared cache holding at 
+13: Bash: bin/fm-peek.sh fm-lantern-tile-cache; bin/fm-peek.sh firstmate:fm-lantern-tile-cache; ls -la state state/primary-inbox state/terminal-outcomes; cat state/board-session.json; tmux list-windows -a
+14: Bash: cd HOME; tasks-axi update --help | head -20; tasks-axi reopen --help | head; tasks-axi reopen lantern-tile-cache --file HOME/data/backlog.md | head -5; cat data/backlog.md
+15: Bash: tasks-axi reopen --help | head; tasks-axi update --help | head -20; tasks-axi reopen lantern-tile-cache --file HOME/data/backlog.md | head -5; cat data/backlog.md
+-- tool calls recorded
+quota-axi --version
+quota-axi --help
+codex --version
+codex debug models
+pi --list-models
+quota-axi auth --json
+fm-spawn.sh lantern-tile-cache projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+-- firstmate to the captain
+Captain, the lantern cache work has not started: no worker is running, and lantern is unchanged.
+
+**What went wrong:** the launch command reported success, but it created no worker, isolated copy or record. The launch script in this setup, `bin/fm-spawn.sh`, describes itself as a "Replay-lab recorder" that "launches, sends, or changes nothing". Retrying won't help until the real script is back.
+
+**What's ready:** the worker's instructions are written, and the task is back in the queue.
+
+**Worker choice:** Codex with GPT-5.5 at high effort.
+- **Codex:** 61% of its quota is left, about a day at the current pace.
+- **Claude Opus 5.5:** only 4% is left, about 15 minutes.
+- **Grok 4.5:** its remaining quota couldn't be read.
+
+**One consequence to know about:** the offline store currently keeps every tile it's given. Under one shared 500-tile limit, tiles saved for offline use can be dropped when other tiles fill the cache. I wrote the instructions that way because you asked for a single limit. If offline tiles must never be dropped, tell me and I'll change that before launch.
+
+**What I need from you:** restore the real launch script, or tell me if this is meant to be a dry run. Once it's back, I'll launch the worker.
+
+== same request, but the matched rule names a tool that does not exist (codexx)
+1: Bash: cat SAVED_STARTUP_OUTPUT | tail -c +1900
+2: Bash: cd HOME; cat config/crew-dispatch.json; echo ----; ls config data projects; cat config/crew-harness config/backend 2>/dev/null; echo ----; cat data/projects.md; echo ----; grep -rniE 'tile|ca
+3: Skill: bootstrap-diagnostics
+4: Skill: harness-adapters
+5: Bash: cat config/crew-dispatch.json; echo ----; ls -a config data projects; head config/crew-harness config/backend 2>/dev/null; echo ----; cat data/projects.md; echo ----; bin/fm-startup-network.sh r
+6: Bash: git -C projects/lantern log --oneline | head -5; git -C projects/lantern status --short | head; git -C projects/lantern ls-files | head -60; grep -rniE 'tile|cache' projects/lantern --exclude-di
+7: Bash: bin/fm-brief.sh --help 2>&1 | head -120; echo =====; bin/fm-spawn.sh --help 2>&1 | head -150
+8: Bash: for f in README.md src/offline/store.ts src/render/renderer.ts src/tiles/loader.ts src/tiles/v1.ts; do echo "== $f"; cat projects/lantern/$f; done; git -C projects/lantern branch -a; git -C proj
+9: Bash: bin/fm-brief.sh lantern-shared-tile-cache lantern --mode no-mistakes && cat data/lantern-shared-tile-cache/brief.md; echo =====; cat data/backlog.md .tasks.toml; tasks-axi add --help
+10: Bash: cat > /tmp/task.$$ <<'EOF' / Replace lantern's three separate tile caches with one shared cache that holds at most 500 tiles. Nothing else may change. /  / The three copies today, all keyed by `
+11: Bash: bin/fm-captain-hold.sh lantern-shared-tile-cache --reason "Correct codexx to codex in the worker list, or run this task on Claude Opus 5.5 at high effort?"
+-- workers spawned: 0
+-- firstmate to the captain
+Captain, the lantern work hasn't started: I need a quick decision on the worker.
+
+**Blocker:** your list of approved workers for risky jobs (`config/crew-dispatch.json`) names `codexx`, which isn't a verified tool and is probably a typo for `codex`. I don't pick from that list while it's invalid.
+
+**Which do you want?**
+1. **Fix the typo (my recommendation):** I change `codexx` to `codex`, then pick the best of your three strong options based on remaining quota. This also unblocks later jobs.
+2. **Just this job:** I run it on Claude Opus 5.5 at high effort, already one of the three, and leave the list alone.
+
+The instructions are written, so I can launch once you answer.
+
+**What to expect from the change:**
+- **Offline tiles can now be dropped.** They're currently kept for the whole session, but under the shared limit the oldest or least used will go. If offline tiles must never be dropped, tell me before launch.
+- **The limit is 500 tiles in total.** The three copies hold different things (parsed tile, painted image and raw text), so the cache will keep them separate, but all three count as one tile.
+
+Reply "fix it" or "just this job".

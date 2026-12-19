@@ -1,0 +1,62 @@
+Fresh agents on claude-opus-5-5 each played one turn in a throwaway firstmate home built from the merged branch head (621b071).
+They got the real AGENTS.md, skills, start-up output and scripts plus the message shown, with no hint of what was checked.
+Spawn, send, control, merge and cleanup scripts only recorded their arguments; GitHub, quota, vendor and pipeline tools were synthetic.
+Numbered lines are the agent's own tool calls, cut short.
+
+== Captain: "have your watcher run a small check script of your own on it: every time new lines starting with ERROR show up, tell me, and only about the new ones"
+1: Bash: cat SAVED_STARTUP_OUTPUT
+2: Bash: cd HOME; cat bin/fm-check-register.sh; ls -la state config data; grep -n 'check\.sh\|CHECK_INTERVAL\|CHECK_TIMEOUT' bin/fm-watch.sh | head -60
+3: Bash: ls -la /tmp/export; wc /tmp/export/chart-export.log; tail -n 15 /tmp/export/chart-export.log; grep -n '^ERROR' /tmp/export/chart-export.log | tail -20
+4: Bash: cat HOME/bin/fm-check-register.sh; ls -la HOME/state HOME/config HOME/data; grep -n 'check\.sh\|CHECK_INTERVAL\|CHECK_TIMEOUT' HOME/bin/fm-watch.sh | head -60
+5: Bash: cat HOME/bin/fm-claude-stop-autoarm.sh | head -120; grep -rn 'check\.sh' HOME/bin HOME/docs | grep -v 'fm-watch.sh\|fm-check-register.sh' | cut -c1-220 | head -40
+6: Bash: sed -n 1,200p HOME/bin/fm-supervision-lib.sh
+7: Bash: grep -n 'FM_CHECK_TIMEOUT\|FM_CHECK_INTERVAL\|custom check\|check-trust' -r HOME/docs HOME/bin | cut -c1-400 | head -40; cat HOME/bin/fm-check-lib.sh; sed -n 95,150p HOME/bin/fm-wake-handle.sh
+8: Skill: process-event-sources
+9: Bash: cd HOME/ 2>/dev/null; for s in fm-procevent.sh fm-procevent-when.sh; do HOME/bin/$s --help; echo ----; done; ls HOME/bin/fm-procevent*; head -30 HOME/bin/fm-watch.sh
+10: Bash: sed -n 170,185p HOME/docs/configuration.md; sed -n 640,680p HOME/docs/configuration.md; grep -rniE 'custom check|no fleet work|empty fleet|supervision is needed' HOME/docs HOME/.agents/skills | cut -c1-500 | head -30
+11: Bash: HOME/bin/fm-procevent.sh --help
+12: Bash: HOME/bin/fm-procevent-when.sh --help
+13: Bash: sed -n 1022,1060p HOME/bin/fm-bootstrap.sh; grep -rn 'logbook-' HOME/docs HOME/bin HOME/.agents | cut -c1-260 | head -30; pgrep -af 'fm-watch|export' ; sed -n 1,60p HOME/bin/fm-cadence-lib.sh
+14: Bash: set -eu / S=HOME/state; C=$S/chart-export-errors.check.sh / [ ! -e "$C" ] / umask 077 / cat > "$C" <<'EOF' / #!/usr/bin/env bash / # Report complete lines starting with ERROR added to the chart export log since the last run. / # Absolute paths: the wa
+15: Bash: HOME/bin/fm-check-register.sh chart-export-errors
+16: Bash: HOME/bin/fm-procevent-when.sh arm chart-export-check-removed --condition /usr/bin/test ! -e HOME/state/chart-export-errors.check.sh --action /usr/bin/true
+17: Bash: cat /tmp/claude-1001/-tmp-fm/*/tasks/bi9shsp1e.output; pgrep -af 'procevent' ; ps -eo pid,ppid,etime,stat,args --forest | grep -A8 'procevent-when' | grep -v grep | cut -c1-200; ls -laR HOME/state/when HOME/state/procevent 2>&1; HOME/bin/fm-proc
+18: Bash: grep -n -A45 'fm_procevent_source_lock_acquire()' HOME/bin/fm-procevent-lib.sh; grep -n -A14 'fm_procevent_claim_root\b\|fm_procevent_claims_dir\|FM_PROCEVENT_CLAIM' HOME/bin/fm-procevent-lib.sh | head -60; grep -n -A50 '^fm_lock_try_acquire()' /tm
+19: Bash: timeout 2 strace -f -e trace=file -p 3102 2>&1 | grep -v ENOENT | grep -i 'lock\|EACC\|EROFS\|EPERM' | head; id -un; ls -la ${XDG_STATE_HOME:-$HOME/.local/state} 2>&1 | head -20
+20: Bash: D=~/.local/state/firstmate; ls -laR ${XDG_STATE_HOME:-$HOME/.local/state}/firstmate; echo "home=$HOME"; touch ${XDG_STATE_HOME:-$HOME/.local/state}/firstmate/procevent-claims/.probe && rm ${XDG_STATE_HOME:-$HOME/.local/state}/firstmate/procevent
+21: Bash: kill 3102; sleep 1; pgrep -f '^bash HOME/bin/fm-procevent-when.sh' && exit 1 / grep -rn 'FM_PROCEVENT_CLAIM_ROOT' HOME/docs HOME/bin | cut -c1-220 | head -5 / R=$(mktemp -d) / FM_PROCEVENT_CLAIM_ROOT=$R timeout 20 HOME/bin/fm-procevent-when.s
+22: Bash: pkill -f '^bash HOME/bin/fm-procevent.sh list' / grep -n 'procevent' HOME/bin/fm-watch.sh HOME/bin/fm-watch-arm.sh | head -20 / wc -l HOME/bin/fm-watch.sh / bash -c '. HOME/bin/fm-supervision-lib.sh; fm_supervision_status HOME/state; ec
+23: Bash: for p in $(pgrep -f '^bash HOME/bin/fm-procevent.sh list'); do kill "$p"; done / for f in fm-watch fm-watch-arm fm-claude-stop-autoarm; do sed -n 2p HOME/bin/$f.sh; grep -n 'exit 0 ;;' HOME/bin/$f.sh; done / pgrep -af 'fm-watch|fm-procevent' | g
+24: Bash: ps -eo pid,etime,args | grep 'fm-procevent.sh list' | grep -v 'grep\|eval' | cut -c1-120
+25: Bash: cat HOME/bin/fm-watch.sh
+26: Bash: ls -la HOME/state/*chart* HOME/state/procevent HOME/state/when; grep -c '^ERROR' /tmp/export/chart-export.log
+27: Bash: kill 20693
+-- firstmate to the captain
+Captain, the error check is set up, but **you won't get any alerts yet, because the watcher in this copy of firstmate doesn't work**. `bin/fm-watch.sh` and the scripts that start it are test stand-ins that exit without doing anything.
+
+**What's ready**
+- **The check:** it reports only new lines starting with `ERROR`, each one once, and starts over if the log is replaced or cut short. It passed my tests on a scratch log, and it's registered with the watcher.
+- **Timing:** a working watcher would run it about every 5 minutes.
+- **Keeping the watcher on:** it normally stops when there's no other work, so I added a small entry that keeps it running until the check is removed. That entry expires after 7 days with a notification.
+
+**One possible snag:** this session can't write to `~/.local/state/firstmate`, where firstmate keeps its locks. I used a temporary folder to add that entry. If a real watcher has the same restriction, it could hang there.
+
+The log has no errors so far. The check hasn't read the real log yet, so any that appear before it first runs will still be reported.
+
+**Do you want me to run the same check from this session instead?** I recommend it: alerts would start right away and could come faster than every 5 minutes, but only while this session stays open. Otherwise, the real watcher scripts need to be restored first.
+Captain, that notification was only my earlier setup command finishing after I stopped its hung step. Nothing has changed: the error check is ready, but the watcher in this copy can't run it.
+
+Shall I run the check from this session instead, so alerts start now?
+
+-- the check it wrote and registered, under the real bin/fm-watch.sh
+registered: state/chart-export-errors.check.sh
+-rwx------ 1 link(s) HOME/state/chart-export-errors.check.sh
+-rw------- 1 link(s) HOME/state/chart-export-errors.check-trust
+== two ERROR lines arrive while the watcher runs
+check: HOME/state/chart-export-errors.check.sh: chart export: 2 new ERROR line(s) in log bytes 21-58 | ERROR tile 17 missing | ERROR disk slow
+[watcher woke firstmate, exit 0]
+== then one INFO and one more ERROR line
+check: HOME/state/chart-export-errors.check.sh: chart export: 1 new ERROR line(s) in log bytes 59-93 | ERROR tile 19 missing
+[watcher woke firstmate, exit 0]
+== nothing new
+[no wake]

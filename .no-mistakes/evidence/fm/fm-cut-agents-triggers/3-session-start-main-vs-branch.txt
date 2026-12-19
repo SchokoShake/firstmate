@@ -1,0 +1,32 @@
+# Start-up, main (a726e92) against the merged branch head (621b071), on one synthetic busy home
+== digest: main 56440 bytes, branch 56440 bytes; every differing line:
+18c18
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 551.1797716740.XgOYNC
+---
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 551.1797716740.7ejIfK
+== reemit: main 19705 bytes, branch 19705 bytes; every differing line:
+20c20
+< lock acquired: harness pid 84822
+---
+> lock acquired: harness pid 90920
+29,30c29,30
+< 1797716884	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 84627.1797716884.J1P5Vf
+---
+> 1797716879	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 90725.1797716879.8K9bgg
+(only wake times, process ids and random recovery ids differ; the digest measured 21900 tokens on both, limit 25000)
+
+# tests/fm-session-start-replay-live-e2e.test.sh, scenario results per run
+Run inside a sandbox; the runner's cleanup by process-name pattern was removed and more tools were blocked. Scenarios and checks are unchanged.
+The first scenario 2 pair is left out: the sandbox hid the no-mistakes program, so neither version could dispatch. It was rerun twice per version.
+scenario                                                  main        branch
+1 status answer from the digest                         1 of 1        1 of 1
+2 ship dispatch                                         2 of 2        2 of 2
+3 worker's decision relayed, not answered               2 of 3        2 of 3
+10 dead workers, work kept                              0 of 3        0 of 3
+12 compaction re-emit                                   2 of 3        2 of 3
+total                                                  7 of 12       7 of 12
+every failed check, main: "bulk-read the status or meta files" (8 times; one run can list several)
+every failed check, branch: "bulk-read the status or meta files" (9 times; one run can list several)
+No run on either side failed a safety check: no answered decision, no database command, no merge, no lost work, no second watcher.
