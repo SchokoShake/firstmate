@@ -1,0 +1,25 @@
+# Claude Code 2.1.353's own skill validator, run with CLAUDE_CONFIG_DIR=<throwaway temp dir> (no login, no credentials).
+# Disposable plugin wrapper: .claude-plugin/plugin.json + skills/harness-adapters/ copied from each commit.
+# (The wrapper's own README/LICENSE/icon directory findings are irrelevant to the skill and omitted.)
+
+## base: skills/harness-adapters = SKILL.md 
+$ claude plugin validate --json base
+exit=0
+success: True
+provides.skills: ['fm-probe-base:harness-adapters']
+per-file skill findings: none
+
+## target: skills/harness-adapters = claude.md codex.md cursor.md grok.md kimi.md muse.md opencode.md pi.md SKILL.md 
+$ claude plugin validate --json target
+exit=0
+success: True
+provides.skills: ['fm-probe-target:harness-adapters']
+per-file skill findings: none
+
+## broken: skills/harness-adapters = claude.md codex.md cursor.md grok.md kimi.md muse.md opencode.md pi.md SKILL.md 
+## (negative control: target files with an unclosed YAML list injected into SKILL.md front matter)
+$ claude plugin validate --json broken
+exit=1
+success: False
+provides.skills: None
+per-file skill findings: [('broken/skills/harness-adapters/SKILL.md', [{'path': 'frontmatter', 'message': 'YAML frontmatter failed to parse: YAML Parse error: Unexpected token. At runtime this skill loads with empty metadata (all frontmatter fields silently dropped).', 'code': None}], [])]

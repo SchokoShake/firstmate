@@ -1,0 +1,274 @@
+# Fact preservation: old 78 KB SKILL.md (a7ff395) vs union of new SKILL.md + 8 harness files (d63e47f)
+# Oracle: every evidence token in the base file must still exist in the split files.
+[date] distinct in old=21 missing from new files=0
+[version] distinct in old=35 missing from new files=0
+[test-ref] distinct in old=5 missing from new files=0
+[doc-ref] distinct in old=15 missing from new files=0
+[bin-ref] distinct in old=30 missing from new files=0
+[code-span] distinct in old=440 missing from new files=3
+    MISSING code-span: `DEFAULT_BEAT_TIMEOUT_MS`
+    MISSING code-span: `Resume`
+    MISSING code-span: `bin/fm-watch-checkpoint.sh`
+[lines] old non-empty lines=487 verbatim in new files=393 not verbatim=94
+
+# The 3 missing code spans, resolved by hand:
+#  - `DEFAULT_BEAT_TIMEOUT_MS` (2000 ms beat cap): deliberately replaced by a pointer; bin/fm-spawn.sh header still states it:
+     249:#     every beat at its DEFAULT_BEAT_TIMEOUT_MS of 2000 ms and applies that cap
+#  - `bin/fm-watch-checkpoint.sh`: still in codex.md as the full command line:
+     34:Codex's primary watcher protocol is `bin/fm-watch-checkpoint.sh --seconds "${FM_CODEX_WATCH_CHECKPOINT:-180}"`, not `bin/fm-watch-arm.sh`.
+#  - `Resume`: an old cross-reference ('per-adapter `Resume` rows below'), now 'per-harness resume facts' in SKILL.md.
+
+# Each of the 94 non-verbatim old lines, with its nearest new line (- removed words / + added words):
+#1 r=0.75 -> SKILL.md
+   -: Contains | muse.
+   +: Holds the shared core; | muse are in one file per harness beside it.
+#2 r=0.42 -> SKILL.md
+   OLD: Use this reference before any harness-specific firstmate operation: spawn, recovery, trust-dialog handling, skill invocation, interrupt, exit, resume, or adapter verification.
+#3 r=0.49 -> SKILL.md
+   OLD: Secondmates have their own harness knob, so a secondmate can run on a different adapter than crewmates.
+#4 r=0.54 -> SKILL.md
+   -: `config/secondmate-harness` is | the primary uses to launch SECONDMATE agents, resolved | fallback | firstmate's own.
+   +: `bin/fm-harness.sh secondmate` resolves | secondmate-launch | own, so an unset `config/secondmate-harness` matches the crew harness.
+#5 r=0.42 -> SKILL.md
+   OLD: An absent or `default` `config/secondmate-harness` therefore behaves exactly as the crew harness did before this knob existed (secondmates launched on the crew harness); setting it splits the two.
+#6 r=0.95 -> SKILL.md
+   -: `config/crew-harness`
+   +: it
+#7 r=0.95 -> SKILL.md
+   -: `config/crew-harness`
+   +: it
+#8 r=0.90 -> SKILL.md
+   -: under | section below.
+   +: in | file.
+#9 r=0.97 -> SKILL.md
+   -: per-adapter `Resume` | below
+   +: per-harness resume
+#10 r=0.94 -> SKILL.md
+   -: The per-adapter | below
+   +: Each harness file's
+#11 r=0.42 -> SKILL.md
+   OLD: The primary-session "no turn ends blind" guard contract and harness hook installation paths live in `docs/turnend-guard.md`.
+#12 r=0.43 -> pi.md
+   OLD: The primary-session watcher wake protocols are rendered from `docs/supervision-protocols/` by `bin/fm-supervision-instructions.sh`.
+#13 r=0.34 -> SKILL.md
+   OLD: The supervision knowledge lives here: busy state, exit command, interrupt, dialogs, resume behavior, skill invocation, and quirks.
+#14 r=0.97 -> SKILL.md
+   -: adapter's
+   +: harness file's
+#15 r=0.91 -> SKILL.md
+   -: decision - teaching it there gives every backend the shape in the same commit, and | here.
+   +: decision, so | in a new `<harness>.md` beside this file, listed in the table above.
+#16 r=0.36 -> SKILL.md
+   OLD: For stuck recovery, the target window's harness is recorded as `harness=` in `state/<id>.meta`.
+#17 r=0.40 -> SKILL.md
+   OLD: Use that value for interrupt, exit, resume, and skill-invocation facts.
+#18 r=0.48 -> SKILL.md
+   OLD: Grok selects native blocking or its pre-native bounded resume fallback from the exact running Stop payload; [`docs/turnend-guard.md`](../../../docs/turnend-guard.md) owns that contract.
+#19 r=0.87 -> muse.md
+   -: is CREWMATE/SCOUT ONLY and | needs.
+   +: needs, and is why `fm-spawn` refuses a `--secondmate` launch on it.
+#20 r=0.45 -> pi.md
+   OLD: `bin/fm-spawn.sh` refuses a `--secondmate` launch on muse for that reason.
+#21 r=0.99 -> cursor.md
+   -: cursor
+   +: Cursor
+#22 r=0.61 -> grok.md
+   -: hook files, commands, scoping rules, | fail-open tradeoffs are
+   +: adaptive | malformed-input contract is
+#23 r=0.95 -> SKILL.md
+   -: concise fact below.
+   +: harness file.
+#24 r=0.64 -> grok.md
+   -: `claude` | `codex` block directly through PreToolUse hooks; `grok` blocks the same way | entirely.
+   +: Grok's PreToolUse-equivalent watcher-arm hook blocks directly, the way claude | codex do, | entirely; `docs/arm-pretool-check.md` owns the hook files and validation transcripts.
+#25 r=0.90 -> SKILL.md
+   -: offered.
+   +: offered; `claude.md` records the verified deny keys.
+#26 r=0.40 -> pi.md
+   OLD: Two verified facts worth pinning here.
+#27 r=0.93 -> claude.md
+   -: on Claude Code 2.1.217
+   +: 
+#28 r=0.33 -> pi.md
+   OLD: At session start, `bin/fm-session-start.sh` prints exactly one watcher supervision block for the detected primary harness.
+#29 r=0.32 -> SKILL.md
+   OLD: Claude's Stop `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`) owns tokenless re-arm around `bin/fm-watch-arm.sh`, and Grok uses tracked background-notify cycles around `bin/fm-watch-arm.sh`.
+#30 r=0.35 -> pi.md
+   OLD: Codex uses bounded foreground checkpoints through `bin/fm-watch-checkpoint.sh` because Codex cannot reason while a foreground tool call is running.
+#31 r=0.51 -> opencode.md
+   -: OpenCode uses `.opencode/plugins/fm-primary-watch-arm.js`, which | turn-end | and wakes | TUI with `client.session.promptAsync`.
+   +: The companion `.opencode/plugins/fm-primary-watch-arm.js` owns normal TUI watcher wake supervision, waking the TUI with `client.session.promptAsync`, and | before | guard tries a blind-turn follow-up.
+#32 r=0.59 -> pi.md
+   -: pi-signed use | tracked `.pi/extensions/fm-primary-turnend-guard.ts` plus the tracked `.pi/extensions/fm-primary-pi-watch.ts`, both project-local extensions the Pi engine auto-discovers once trusted.
+   +: When a secondmate is launched on | or pi-signed, `fm-spawn.sh --secondmate` launches the selected executable with both `-e .pi/extensions/fm-primary-turnend-guard.ts` | `-e .pi/extensions/fm-primary-pi-watch.ts`, both already present in | secondmate home's git worktree.
+#33 r=0.94 -> SKILL.md
+   -: concise fact below.
+   +: harness file.
+#34 r=0.78 -> SKILL.md
+   -: 
+   +: harness file's `Launch profile` | (muse's `Effort` row)
+#35 r=0.90 -> SKILL.md
+   -: Notes |
+   +: 
+#36 r=0.81 -> SKILL.md
+   -: Verified on Claude Code 2.1.196. |
+   +: 
+#37 r=0.85 -> codex.md
+   -: codex | `--model <model>` | `-c 'model_reasoning_effort="<low\|medium\|high\|xhigh>"'` | Verified
+   +: Launch profile | The core table's `--model` and `model_reasoning_effort` flags, verified
+#38 r=0.89 -> grok.md
+   -: grok | `--model <model>` | `--reasoning-effort <low\|medium\|high>` | Verified
+   +: Launch profile | The core table's `--model` and `--reasoning-effort` flags, verified
+#39 r=0.81 -> pi.md
+   -: pi / pi-signed | `--model <model>` | `--thinking <low\|medium\|high\|xhigh\|max>` | Verified
+   +: Launch profile | The core table's `--model` and `--thinking` flags, verified
+#40 r=0.84 -> opencode.md
+   -: opencode | | none for firstmate's interactive launch | Verified
+   +: Launch profile | The core table's | flag, verified
+#41 r=0.69 -> kimi.md
+   -: kimi | `--model <model>` | none | Verified
+   +: Launch profile | The core table's `--model` flag, verified
+#42 r=0.36 -> cursor.md
+   OLD: | cursor | `--model <model>` | none | Verified 2026-08-11 on Cursor Agent CLI 2026.08.11-e8db854. No effort flag exists, so firstmate records the requested effort in task metadata and omits it from the launch. Validate ids against `cursor-agent --list-models` rather than assuming a low/medium/high family: the live catalog carries only `-high` Grok ids. |
+#43 r=0.87 -> muse.md
+   -: muse | `--model <model>` | `--reasoning-effort <low\|medium\|high\|xhigh>`, and `ultra` only for an explicit `max` | Verified
+   +: Effort | `--reasoning-effort`, mapped as the core launch-profile table shows; verified
+#44 r=0.95 -> SKILL.md
+   -: the | surfaces below
+   +: each harness file's | surface
+#45 r=0.30 -> SKILL.md
+   OLD: | Harness | Authoritative discovery surface |
+#46 r=0.94 -> claude.md
+   -: claude
+   +: Model discovery
+#47 r=0.90 -> codex.md
+   -: codex
+   +: Model discovery
+#48 r=0.92 -> opencode.md
+   -: opencode
+   +: Model discovery
+#49 r=0.95 -> pi.md
+   -: pi / pi-signed
+   +: Model discovery
+#50 r=0.93 -> grok.md
+   -: grok
+   +: Model discovery
+#51 r=0.92 -> kimi.md
+   -: kimi
+   +: Model discovery
+#52 r=0.95 -> cursor.md
+   -: cursor
+   +: Model discovery
+#53 r=0.31 -> cursor.md
+   OLD: For Cursor, select the intended reasoning class through a model id the account's own `--list-models` actually returns, and leave the separate effort axis unset.
+#54 r=0.73 -> SKILL.md
+   -: - claude: | `/no-mistakes`.
+   +: | claude, grok, kimi, cursor, muse | | `/no-mistakes` |
+#55 r=0.97 -> SKILL.md
+   -: - codex: | command".
+   +: | codex | | command" |
+#56 r=0.91 -> SKILL.md
+   -: - opencode: | slash-command | uncertain.
+   +: | opencode, pi, pi-signed | | command | uncertain |
+#57 r=0.93 -> SKILL.md
+   -: - pi and pi-signed: | uncertain.
+   +: | opencode, pi, pi-signed | | uncertain |
+#58 r=0.38 -> grok.md
+   OLD: - grok: `/<skill>`, for example `/no-mistakes` (same form as claude). Verified end to end: grok discovers the user-level `no-mistakes` skill, `/no-mistakes` invokes it, and grok drives a real `no-mistakes axi run`. Like codex's `$`/`/` popups, typing `/<skill>` opens grok's slash-autocomplete, so a too-fast Enter selects the popup entry instead of sending, and for an argument-taking command (like `/no-mistakes`'s optional task-first argument) that first Enter only expands the popup selection into an argument-hint placeholder rather than submitting - a genuine second Enter is required (see "Sub
+#59 r=0.71 -> SKILL.md
+   -: - kimi: | `/no-mistakes`.
+   +: | claude, grok, kimi, cursor, muse | | `/no-mistakes` |
+#60 r=0.61 -> cursor.md
+   -: - cursor: | skills. Its slash popup swallows | first Enter, so a genuine second Enter submits; the shared submit retry handles it.
+   +: | Skill invocation | | skills; `/no-mistakes` autocompleted with firstmate's own description and invoked | skill. |
+#61 r=0.70 -> SKILL.md
+   -: `bin/fm-spawn.sh`'s header owns the contract; the per-adapter tables below record | each
+   +: Each harness file's `Presence beat` row records | that
+#62 r=0.40 -> grok.md
+   OLD: Three properties hold for every adapter and are what make the beat safe to add to a lifecycle hook.
+#63 r=0.37 -> SKILL.md
+   OLD: It runs only when `agent-presence` is on the worker's PATH, so a home without bridge-axi installed is a silent no-op rather than a broken hook.
+#64 r=0.33 -> claude.md
+   OLD: Its output is discarded and its status is swallowed, so a refused or failing beat cannot fail a turn; that wrapper bounds the beat's output and status rather than its duration, and the duration bound has one owner, bridge-axi, which caps every beat at its `DEFAULT_BEAT_TIMEOUT_MS` of 2000 ms and applies that cap to any rail configured slower.
+#65 r=0.41 -> claude.md
+   OLD: Firstmate passes nothing about the work: the consumer identity and the subject are resolved by the CLI from the worker's own session and worktree, so no presence field is text firstmate typed.
+#66 r=0.41 -> codex.md
+   OLD: Presence is a weaker, best-effort signal than the semantic busy record beside it.
+#67 r=0.29 -> SKILL.md
+   OLD: It says a turn boundary happened recently; it never says which run step a worker is on, so it does not replace `bin/fm-crew-state.sh` or the busy-state contract owned by `bin/fm-busy-lib.sh`.
+#68 r=0.97 -> SKILL.md
+   -: that is
+   +: 
+#69 r=0.97 -> SKILL.md
+   -: and that is
+   +: as
+#70 r=0.36 -> SKILL.md
+   OLD: It cannot: a task's branch does not exist at spawn, because the worker creates it as its first action, after the launch brief has already been submitted as the first turn and fired the first beat, so resolving at spawn would cache a pre-branch answer for the whole session.
+#71 r=0.83 -> SKILL.md
+   -: What makes the | converge anyway is that | beat - | it from then on.
+   +: The | converges anyway: | beat, | it; a later pull request does not upgrade it, because the cached branch is kept.
+#72 r=0.43 -> SKILL.md
+   OLD: A later pull request does not upgrade it, because the cached branch is kept.
+#73 r=0.86 -> SKILL.md
+   -: costs | branches, and it was measured rather than assumed: | does light | a
+   +: was measured to cost | branches: | lights | the
+#74 r=0.94 -> SKILL.md
+   -: answer,
+   +: answer for the whole session,
+#75 r=0.84 -> SKILL.md
+   -: The one case it does not cover is a | row; there | appears
+   +: A | row shows
+#76 r=0.99 -> claude.md
+   -: ##
+   +: #
+#77 r=0.98 -> claude.md
+   -: Stop-owned:
+   +: Stop-owned and tokenless:
+#78 r=0.99 -> codex.md
+   -: ##
+   +: #
+#79 r=0.32 -> SKILL.md
+   OLD: The checkpoint is deliberately foreground and bounded so Codex regains control regularly to process user messages and queued wakes.
+#80 r=0.99 -> opencode.md
+   -: ##
+   +: #
+#81 r=0.88 -> opencode.md
+   -: supervision
+   +: supervision, waking the TUI with `client.session.promptAsync`,
+#82 r=0.99 -> pi.md
+   -: ##
+   +: #
+#83 r=1.00 -> grok.md
+   -: ##
+   +: #
+#84 r=0.34 -> SKILL.md
+   OLD: For Grok's supported reasoning-effort values and omission behavior, see the [launch-profile-axes table](#launch-profile-axes).
+#85 r=1.00 -> cursor.md
+   -: ##
+   +: #
+#86 r=0.72 -> kimi.md
+   -: flag exists. The requested axis | and never reaches the launch command.
+   +: reasoning-effort flag exists, so requested | but omitted from launch.
+#87 r=0.99 -> kimi.md
+   -: ##
+   +: #
+#88 r=0.99 -> muse.md
+   -: ##
+   +: #
+#89 r=0.44 -> muse.md
+   OLD: | Effort | `--reasoning-effort`, default `high`; see the launch-profile table above for the mapping. |
+#90 r=0.99 -> muse.md
+   -: ###
+   +: ##
+#91 r=0.99 -> muse.md
+   -: ###
+   +: ##
+#92 r=0.99 -> muse.md
+   -: ###
+   +: ##
+#93 r=0.99 -> muse.md
+   -: ###
+   +: ##
+#94 r=0.97 -> muse.md
+   -: ###
+   +: ##

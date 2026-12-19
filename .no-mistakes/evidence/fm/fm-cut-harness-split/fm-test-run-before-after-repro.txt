@@ -1,0 +1,29 @@
+# Disposable repo: tree of base a7ff395 committed as HEAD, target d63e47f tree overlaid as working-tree changes.
+$ git status --short
+ M .agents/skills/harness-adapters/SKILL.md
+ M CONTRIBUTING.md
+ M bin/fm-test-run.sh
+ M docs/configuration.md
+ M docs/documentation-audiences.json
+ M docs/verification/muse.md
+ M tests/fm-harness-liveness-drift-live-e2e.test.sh
+ M tests/fm-test-run.test.sh
+?? .agents/skills/harness-adapters/claude.md
+?? .agents/skills/harness-adapters/codex.md
+?? .agents/skills/harness-adapters/cursor.md
+?? .agents/skills/harness-adapters/grok.md
+?? .agents/skills/harness-adapters/kimi.md
+?? .agents/skills/harness-adapters/muse.md
+?? .agents/skills/harness-adapters/opencode.md
+?? .agents/skills/harness-adapters/pi.md
+
+## BEFORE: base a7ff395 bin/fm-test-run.sh
+$ LC_ALL=C bin/fm-test-run.sh --list --changed --base HEAD
+exit=2
+fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/claude.md
+(selected test lines: 0)
+
+## AFTER: target d63e47f bin/fm-test-run.sh
+$ LC_ALL=C bin/fm-test-run.sh --list --changed --base HEAD
+exit=0
+(selected test lines: 36)

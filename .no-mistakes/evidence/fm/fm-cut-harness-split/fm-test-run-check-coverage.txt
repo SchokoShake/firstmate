@@ -1,0 +1,3 @@
+$ LC_ALL=C bin/fm-test-run.sh --check-coverage
+FM_TEST_COVERAGE ok total=177 parallel=24 serial=140 serial_shards=4 herdr=13
+exit=0

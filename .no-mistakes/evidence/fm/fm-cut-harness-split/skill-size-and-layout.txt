@@ -1,0 +1,12 @@
+# Size, front matter and pointer check on commit d63e47f (base a7ff395)
+old SKILL.md bytes (a7ff395): 77756
+new SKILL.md bytes (d63e47f): 19929  (limit 20 KB = 20480 bytes; also under 20000)
+claude.md bytes=11116 front_matter=no pointer_back_to_SKILL.md=yes title="# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)"
+codex.md bytes=3729 front_matter=no pointer_back_to_SKILL.md=yes title="# codex (VERIFIED 2026-06-11, codex-cli 0.139.0)"
+cursor.md bytes=10520 front_matter=no pointer_back_to_SKILL.md=yes title="# cursor (VERIFIED CREWMATE/SCOUT 2026-08-11 on tmux and 2026-08-12 on Herdr, and SECONDMATE/PRIMARY 2026-08-1"
+grok.md bytes=10434 front_matter=no pointer_back_to_SKILL.md=yes title="# grok (VERIFIED 2026-06-29, grok 0.2.73; slash-submit re-verified 2026-07-03 on 0.2.82; reasoning-effort ceil"
+kimi.md bytes=5337 front_matter=no pointer_back_to_SKILL.md=yes title="# kimi (VERIFIED 2026-07-25, kimi 0.29.1)"
+muse.md bytes=9250 front_matter=no pointer_back_to_SKILL.md=yes title="# muse (VERIFIED 2026-08-05, Muse Code 0.1.0-R708.1, build sha 427a430436)"
+opencode.md bytes=3407 front_matter=no pointer_back_to_SKILL.md=yes title="# opencode (VERIFIED 2026-06-11, v1.15.7-1.17.6; 1.18.4 busy-queue re-verified 2026-07-20)"
+pi.md bytes=4532 front_matter=no pointer_back_to_SKILL.md=yes title="# pi and pi-signed (VERIFIED 2026-07-27)"
+AGENTS.md bytes base=62292 target=62292; git diff a7ff395 d63e47f -- AGENTS.md CLAUDE.md lines: 0
