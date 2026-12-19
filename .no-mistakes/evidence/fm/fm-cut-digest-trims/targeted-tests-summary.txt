@@ -1,0 +1,10 @@
+fm-startup-memory-budget rc=0 secs=4
+fm-decision-hold-lifecycle rc=0 secs=33
+fm-restart-recovery rc=1 secs=0
+fm-claude-stop-autoarm rc=0 secs=7
+fm-turnend-guard rc=0 secs=12
+fm-session-start rc=1 secs=8
+fm-session-start (all but test_output_ordering_diagnostics_lead, HERDR env unset) rc=1
+fm-restart-recovery (HERDR env unset) rc=0
+fm-session-start (full file, HERDR env unset, FM_TEST_BASE_PATH without node) rc=0 secs=123
+fm-cursor-primary (HERDR env unset) rc=0 secs=53

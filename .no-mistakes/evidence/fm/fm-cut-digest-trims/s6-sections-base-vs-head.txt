@@ -1,0 +1,35 @@
+===== start: section headers base vs head (diff; < base only, > head only) =====
+(identical section headers)
+===== start: subsection headers diff =====
+10a11
+> Waiting : one line each
+start bytes: base=60329 head=57280
+PASS: start: every base section header still present in head
+===== compact: section headers base vs head (diff; < base only, > head only) =====
+(identical section headers)
+===== compact: subsection headers diff =====
+(identical subsection headers)
+compact bytes: base=19065 head=19206
+PASS: compact: every base section header still present in head
+PASS: head start keeps: lock acquired
+PASS: head start keeps: WAKE_ACK_REQUIRED:
+PASS: head start keeps: OPEN DECISIONS
+PASS: head start keeps: SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude
+PASS: head start keeps: READ-ONCE CONTRACT
+PASS: head start keeps: FLEET STATE
+PASS: head start keeps: CONTEXT
+PASS: head start keeps: NEXT STEP
+PASS: head start keeps: decisions_waiting[18]{
+PASS: head start keeps: in_flight[20]{
+PASS: head start keeps: lapsed: 20 (20 queued, 0 in flight)
+PASS: head start keeps: held_other[74]
+PASS: head start keeps: blocked[8]{
+PASS: head compact re-emit keeps: READ ALL OF THIS RE-EMIT BEFORE ACTING
+PASS: head compact re-emit keeps: lock acquired
+PASS: head compact re-emit keeps: WAKE_ACK_REQUIRED:
+PASS: head compact re-emit keeps: OPEN DECISIONS
+PASS: head compact re-emit keeps: SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude
+PASS: head genuine-start digest is smaller than base on the busy fixture
+head busy digest: 16 task blocks, 16 waiting one-liners
+PASS: every one of the 32 tasks still reports endpoint presence
+passed=22 failed=0

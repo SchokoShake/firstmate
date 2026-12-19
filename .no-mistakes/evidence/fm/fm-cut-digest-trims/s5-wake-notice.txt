@@ -1,0 +1,41 @@
+===== Claude Stop hook (base) exit=2 - full stderr the model receives =====
+firstmate watcher wake - one supervision event needs a handling turn now.
+stale: fixture-win needs a look
+Run bin/fm-wake-handle.sh first, handle the wake, then run its exact WAKE_ACK_REQUIRED --ack-through command unless it printed SETTLED. Until that post-handling acknowledgement, interruption leaves the wake durable for idempotent re-handling. This Stop hook owns watcher continuity: when the handling turn ends, the next needed cycle arms automatically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.
+===== Cursor stop hook (base) followup_message =====
+⁣FIRSTMATE_OP: v1 watcher: firstmate watcher wake - one supervision event needs a handling turn now.
+stale: fixture-win needs a look
+
+Run bin/fm-wake-handle.sh first, handle the wake, then run its exact WAKE_ACK_REQUIRED --ack-through command unless it printed SETTLED. Until that post-handling acknowledgement, interruption leaves the wake durable for idempotent re-handling. This stop hook owns watcher continuity: when the handling turn ends, the next needed cycle parks automatically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.
+===== Claude Stop hook (head) exit=2 - full stderr the model receives =====
+firstmate watcher wake - one supervision event needs a handling turn now.
+stale: fixture-win needs a look
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-arming to this Stop hook - do NOT run bin/fm-watch-arm.sh.
+===== Cursor stop hook (head) followup_message =====
+⁣FIRSTMATE_OP: v1 watcher: firstmate watcher wake - one supervision event needs a handling turn now.
+stale: fixture-win needs a look
+
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-parking to this stop hook - do NOT run bin/fm-watch-arm.sh.
+
+===== fixed paragraph sizes (bytes) =====
+claude base=409 head=190
+cursor base=410 head=191
+
+===== assertions =====
+PASS: claude hook still exits 2 (rewake)
+PASS: claude fixed paragraph is one sentence (one period at the end)
+PASS: claude fixed paragraph <= 200 bytes and shorter than base
+PASS: claude keeps: bin/fm-wake-handle.sh first
+PASS: claude keeps: WAKE_ACK_REQUIRED
+PASS: claude keeps: unless it printed SETTLED
+PASS: claude keeps: leave re-arming to this Stop hook
+PASS: claude keeps: do NOT run bin/fm-watch-arm.sh
+PASS: cursor fixed paragraph is one sentence
+PASS: cursor fixed paragraph shorter than base
+PASS: cursor keeps: bin/fm-wake-handle.sh first
+PASS: cursor keeps: WAKE_ACK_REQUIRED
+PASS: cursor keeps: unless it printed SETTLED
+PASS: cursor keeps: leave re-parking to this stop hook
+PASS: cursor keeps: do NOT run bin/fm-watch-arm.sh
+PASS: cursor follow-up still classified as watcher kind
+passed=16 failed=0

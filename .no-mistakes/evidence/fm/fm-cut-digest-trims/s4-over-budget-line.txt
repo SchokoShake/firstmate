@@ -1,0 +1,61 @@
+===== report at the boundary =====
+estimator=ceil(UTF-8 bytes / 3) conservative-local-estimate
+role=primary
+effective_budget_tokens=100
+file=data/captain.md bytes=99 estimated_tokens=33 status=present
+file=data/captain-shared.md bytes=99 estimated_tokens=33 status=present
+file=data/learnings.md bytes=102 estimated_tokens=34 status=present
+total_estimated_tokens=100
+budget_status=within-budget
+===== genuine start, memory exactly at budget (BOOTSTRAP section) =====
+BOOTSTRAP
+--------------------------------------------------------------------------------
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+
+PASS: at budget (100 of 100): no over-budget line
+===== report one token over =====
+estimator=ceil(UTF-8 bytes / 3) conservative-local-estimate
+role=primary
+effective_budget_tokens=100
+file=data/captain.md bytes=99 estimated_tokens=33 status=present
+file=data/captain-shared.md bytes=99 estimated_tokens=33 status=present
+file=data/learnings.md bytes=104 estimated_tokens=35 status=present
+total_estimated_tokens=101
+budget_status=over-budget
+===== genuine start, one token over (BOOTSTRAP section) =====
+BOOTSTRAP
+--------------------------------------------------------------------------------
+STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate 101 of 100 tokens; curate with /stow
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+
+PASS: one over: exactly one over-budget line
+PASS: line names files, estimate 101 of 100, /stow
+PASS: line estimate agrees with fm-startup-memory-budget.sh report total (101)
+PASS: line is in the BOOTSTRAP section
+===== lean re-emit after compaction =====
+BOOTSTRAP
+--------------------------------------------------------------------------------
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+
+PASS: compact re-emit: no over-budget line
+PASS: /clear re-emit: no over-budget line
+===== read-only session (another live session holds the lock) =====
+●  READ-ONLY SESSION - FLEET LOCK OWNERSHIP WAS NOT VERIFIED
+PASS: read-only session: banner shown
+PASS: read-only session: no over-budget line
+===== invalid budget file =====
+STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - value must be one positive decimal integer
+PASS: invalid budget: invalid line, no over-budget line
+===== secondmate home over budget, bootstrap =====
+budget_status=over-budget
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+PASS: secondmate: report says over-budget but bootstrap prints no over-budget line
+===== default budget materialized fresh (no config file) with large memory =====
+STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate 10066 of 7500 tokens; curate with /stow
+config now: 7500
+PASS: fresh default 7500 materialized and over-budget reported once
+passed=12 failed=0

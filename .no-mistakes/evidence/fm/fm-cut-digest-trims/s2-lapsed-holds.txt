@@ -1,0 +1,114 @@
+===== raw tasks-axi ready (shows the defect the withholding covers) =====
+count: 6
+ready[6]{id,state,kind,repo,title}:
+  sample-ready,queued,ship,sample,Ship the ready route
+  sample-lapsed-q1,queued,captain,sample,Lapsed captain question 1
+  sample-lapsed-q2,queued,captain,sample,Lapsed captain question 2
+  sample-lapsed-q3,queued,captain,sample,Lapsed captain question 3
+  sample-time-gate,queued,ship,sample,Time gated ship work
+  sample-ext-gate,queued,ship,sample,Externally gated ship work
+ready_public_followups: 0 delivery-ready obligations
+help[1]:
+  - Run `tasks-axi start <id> --file=/tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md` to dispatch one of these
+
+===== genuine session start: backlog projection =====
+bounded backlog projection (tasks-axi; done rows and task bodies omitted; titles capped at 80 bytes)
+in_flight[1]{id,kind,repo,hold,title}:
+  sample-flight-q,ship,sample,captain,In-flight lapsed question
+(live captain holds, in flight or queued; ask is the first sentence of the hold reason)
+decisions_waiting[1]{id,repo,title,ask}:
+  sample-live-q,sample,Choose the live route,captain live choice pending
+fetch full hold reasons: tasks-axi list --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --state held --fields hold_kind,hold_reason
+(captain holds past their deadline: still unanswered, never dispatchable)
+lapsed: 4 (3 queued, 1 in flight)
+list the queued ones: bin/fm-ready.sh --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --lapsed
+list the in-flight ones (held: no): tasks-axi list --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held
+held_other[1] (parked 1; not in flight, not captain decisions) by repo: sample 1
+fetch those rows: tasks-axi list --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --state held --fields hold_kind,hold_reason
+blocked: []
+(dispatchable now)
+ready[3]{id,repo,title}:
+  sample-ready,sample,Ship the ready route
+  sample-time-gate,sample,Time gated ship work
+  sample-ext-gate,sample,Externally gated ship work
+(3 lapsed captain hold(s) withheld from this group; counted under lapsed above)
+fetch any full row: tasks-axi show <id> --full --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md
+
+Work under way (state/*.meta: kind, mode, yolo, pr, worktree, endpoint presence, last status)
+--------------------------------------------------------------------------------
+per task: the last 1 status line(s), each capped at 220 characters - wake-EVENT history, not current state
+fetch: older lines with tail -n 20 /tmp/fm-session-start-tests.cXUT0r/s2/home/state/<id>.status; every meta field with cat /tmp/fm-session-start-tests.cXUT0r/s2/home/state/<id>.meta; current state with bin/fm-crew-state.sh <id>
+(none)
+
+Orphan status logs (state/*.status without matching .meta)
+
+===== running the printed command verbatim from / : bin/fm-ready.sh --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --lapsed =====
+count: 3
+lapsed[3]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:
+  sample-lapsed-q1,queued,captain,sample,Lapsed captain question 1,captain lapsed choice 1 pending. Second sentence.,captain,2000-01-01,no
+  sample-lapsed-q2,queued,captain,sample,Lapsed captain question 2,captain lapsed choice 2 pending. Second sentence.,captain,2000-01-02,no
+  sample-lapsed-q3,queued,captain,sample,Lapsed captain question 3,captain lapsed choice 3 pending. Second sentence.,captain,2000-01-03,no
+(exit 0)
+
+===== running the printed in-flight command: tasks-axi list --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held =====
+count: 1
+tasks[1]{id,state,kind,repo,title,hold_kind,hold_reason,hold_until,held}:
+  sample-flight-q,in_flight,ship,sample,In-flight lapsed question,captain,captain in-flight choice pending,2000-02-01,no
+help[1]:
+  - Run `tasks-axi show <id> --file=/tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md` for full notes on a task
+
+===== bin/fm-ready.sh (dispatchable set) =====
+count: 3
+ready[3]{id,state,kind,repo,title}:
+  sample-ready,queued,ship,sample,Ship the ready route
+  sample-time-gate,queued,ship,sample,Time gated ship work
+  sample-ext-gate,queued,ship,sample,Externally gated ship work
+(3 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold; list them with {run-worktree}/bin/fm-ready.sh --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --lapsed)
+ready_public_followups: 0 delivery-ready obligations
+help[1]:
+  - Run `tasks-axi start <id> --file=/tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md` to dispatch one of these
+
+===== running fm-ready.sh's disclosed command verbatim: {run-worktree}/bin/fm-ready.sh --file /tmp/fm-session-start-tests.cXUT0r/s2/home/data/backlog.md --lapsed =====
+count: 3
+lapsed[3]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:
+  sample-lapsed-q1,queued,captain,sample,Lapsed captain question 1,captain lapsed choice 1 pending. Second sentence.,captain,2000-01-01,no
+  sample-lapsed-q2,queued,captain,sample,Lapsed captain question 2,captain lapsed choice 2 pending. Second sentence.,captain,2000-01-02,no
+  sample-lapsed-q3,queued,captain,sample,Lapsed captain question 3,captain lapsed choice 3 pending. Second sentence.,captain,2000-01-03,no
+(exit 0)
+
+===== empty case: fm-ready.sh --lapsed on a backlog with no lapsed captain holds =====
+count: 0
+(exit 0)
+
+===== bad backlog path =====
+fm-ready: no backlog to read at /tmp/fm-session-start-tests.cXUT0r/s2/home/nope.md
+(exit 1)
+
+===== assertions =====
+PASS: digest counts lapsed: 4 (3 queued, 1 in flight)
+PASS: digest states lapsed holds are still unanswered, never dispatchable
+PASS: digest no longer lists lapsed ids
+PASS: digest prints the queued listing command
+PASS: digest prints the in-flight listing command
+PASS: ready group points at the count
+PASS: listed command exits 0
+PASS: listing count: 3
+PASS: listing header renamed lapsed[3] with tool fields
+PASS: listing has sample-lapsed-q1 with reason
+PASS: listing has sample-lapsed-q2 with reason
+PASS: listing has sample-lapsed-q3 with reason
+PASS: listing omits sample-ready
+PASS: listing omits sample-live-q
+PASS: listing omits sample-time-gate
+PASS: listing omits sample-ext-gate
+PASS: listing omits sample-parked
+PASS: listing omits sample-flight-q
+PASS: in-flight command shows sample-flight-q
+PASS: fm-ready withholds all lapsed captain holds
+PASS: fm-ready keeps opened time gate & external gate dispatchable
+PASS: fm-ready disclosure names --lapsed command
+PASS: fm-ready disclosed command lists the 3
+PASS: empty --lapsed prints count: 0 and no header
+PASS: missing backlog fails nonzero
+PASS: backlog still holds the lapsed rows (never dropped)
+passed=26 failed=0

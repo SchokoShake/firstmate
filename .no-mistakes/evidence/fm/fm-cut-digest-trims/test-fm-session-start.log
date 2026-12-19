@@ -1,0 +1,9 @@
+ok - context digest distinguishes ABSENT, empty-but-present, and populated files
+ok - a lock refusal prints a loud read-only banner, skips every mutating step, and still completes the digest
+ok - session start stays read-only when lock ownership cannot be published
+ok - only the lock holder publishes state/primary-inbox; a read-only or inbox-less session leaves none
+ok - only the lock holder registers this session for board wake-ups, by either route, and an unregisterable one says so
+ok - a locked non-Claude primary neither registers for board wake-ups nor reports itself unregistered
+ok - locked session start freezes trace context and lock refusal leaves it unchanged
+ok - concurrent session-lock acquisition admits exactly one live harness
+not ok - MISSING diagnostic did not appear at all

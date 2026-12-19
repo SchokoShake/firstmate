@@ -1,0 +1,126 @@
+===== genuine session start after the restart =====
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T19:41:20Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- r-ship1: ship no-mistakes pr=https://example.invalid/o/r/pull/21; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: working: halfway through the parser
+- r-ship2: scout; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: reading sources
+secondmates: r-sm - the startup secondmate check brings these back (NETWORK CHECKS below).
+Already stopped before the restart (a deliberate stop retired its busy generation),
+so revive --stopped-by-restart leaves these alone:
+- r-before: ship; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: paused: stopped by captain before restart
+Stopped, but whether by the restart or already before it cannot be told, because
+its harness keeps no busy generation, so revive --stopped-by-restart leaves these alone:
+- r-unarmed: ship; starts fresh: its recorded harness 'none' has no verified resume path
+bring every one back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+================================================================================
+FLEET STATE
+
+===== .restart-stopped record the product wrote =====
+v1
+detected=2026-12-19T19:41:20Z
+previous_boot=boot-a
+boot=boot-b
+stopped_before=r-before
+task=r-ship1
+task=r-ship2
+unarmed=r-sm
+unarmed=r-unarmed
+validation.r-ship1=unchecked
+
+===== lean re-emit after compaction (--reemit --source compact) =====
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T19:41:20Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+still stopped by it: r-ship1 r-ship2
+secondmates: r-sm - the startup secondmate check brings these back.
+already stopped before it (revive --stopped-by-restart leaves these): r-before
+stopped, by it or before it cannot be told (revive --stopped-by-restart leaves these): r-unarmed
+per task: kind and PR with cat /tmp/fm-session-start-tests.Fxi7zL/s3/home/state/<id>.meta, last status with tail -n 1 /tmp/fm-session-start-tests.Fxi7zL/s3/home/state/<id>.status; revive tells each worker what to run first
+bring every one back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+================================================================================
+FLEET STATE
+
+===== re-emit with no source (--reemit) =====
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T19:41:20Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+still stopped by it: r-ship1 r-ship2
+secondmates: r-sm - the startup secondmate check brings these back.
+already stopped before it (revive --stopped-by-restart leaves these): r-before
+stopped, by it or before it cannot be told (revive --stopped-by-restart leaves these): r-unarmed
+per task: kind and PR with cat /tmp/fm-session-start-tests.Fxi7zL/s3/home/state/<id>.meta, last status with tail -n 1 /tmp/fm-session-start-tests.Fxi7zL/s3/home/state/<id>.status; revive tells each worker what to run first
+bring every one back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+================================================================================
+FLEET STATE
+
+===== /clear re-emit (--reemit --source clear) =====
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T19:41:20Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- r-ship1: ship no-mistakes pr=https://example.invalid/o/r/pull/21; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: working: halfway through the parser
+- r-ship2: scout; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: reading sources
+secondmates: r-sm - the startup secondmate check brings these back (NETWORK CHECKS below).
+Already stopped before the restart (a deliberate stop retired its busy generation),
+so revive --stopped-by-restart leaves these alone:
+- r-before: ship; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: paused: stopped by captain before restart
+Stopped, but whether by the restart or already before it cannot be told, because
+its harness keeps no busy generation, so revive --stopped-by-restart leaves these alone:
+- r-unarmed: ship; starts fresh: its recorded harness 'none' has no verified resume path
+bring every one back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/tmp/fm-session-start-tests.Fxi7zL/s3/home {run-worktree}/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+================================================================================
+FLEET STATE
+
+===== second genuine start (record still lists stopped workers) =====
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T19:41:20Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- r-ship1: ship no-mistakes pr=https://example.invalid/o/r/pull/21; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: working: halfway through the parser
+
+===== assertions =====
+PASS: full start lists per-task detail (- r-ship1: ship no-mistakes pr=...)
+PASS: full start shows last status per task
+PASS: lean has one id line for stopped-by-restart
+PASS: lean has secondmates line
+PASS: lean has stopped-before line
+PASS: lean has cannot-tell line
+PASS: lean has per-task detail pointer
+PASS: lean drops per-task blocks
+PASS: lean keeps bring-every-one-back command
+PASS: lean keeps bring-chosen command
+PASS: lean keeps --fresh hint
+PASS: sourceless re-emit is the lean form too
+PASS: /clear re-emit keeps the full per-task listing
+PASS: second genuine start keeps full listing
+PASS: lean section smaller than full section
+full section bytes=1886 lean section bytes=1289
+passed=15 failed=0

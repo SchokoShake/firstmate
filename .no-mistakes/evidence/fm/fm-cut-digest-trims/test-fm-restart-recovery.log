@@ -1,0 +1,4 @@
+not ok - spawn
+NOTICE: auto-detected herdr runtime (HERDR_ENV=1) - spawning into the EXPERIMENTAL herdr backend. Set config/backend or pass --backend tmux to opt out.
+warning: /tmp/fm-restart-recovery.eemLzA/fmhome/data/rr1161321/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+error: herdr launcher pane 'w4:p1' belongs to the server at '~/.config/herdr/herdr.sock', not session 'default' at '/tmp/fm-restart-recovery.eemLzA/home/.config/herdr/herdr.sock'; refusing to place a worker from a cross-session parent identity: expected exit 0, got 1

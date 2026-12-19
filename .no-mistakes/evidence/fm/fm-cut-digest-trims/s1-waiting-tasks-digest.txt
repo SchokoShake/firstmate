@@ -1,0 +1,90 @@
+===== genuine session start (FM_SESSION_START_STATUS_TAIL default) =====
+per task: the last 1 status line(s), each capped at 220 characters - wake-EVENT history, not current state
+--- b-ask ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/8/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: note: firstmate: asked the captain
+--- b-blocked ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/6/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: blocked: needs a token from the captain
+--- b-failed ---
+kind=scout
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/7/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: failed: build broke
+--- b-nostatus ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/9/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: (no status file yet)
+--- b-resumed ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/10/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: working: addressing review
+--- b-sm ---
+kind=secondmate
+home=/tmp/fm-session-start-tests.wQfcCt/s1/home/sm-home
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: done: all quiet
+--- b-working ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/5/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: working: implementing the parser
+Waiting (the worker last reported done, paused, or captain-held): one line each
+per task: kind, mode, yolo, pr, endpoint presence, and its last status line capped at 120 characters; its worktree and the rest of its block: cat /tmp/fm-session-start-tests.wQfcCt/s1/home/state/<id>.meta
+- w-done: kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/9; endpoint dead; note: firstmate: rechecked: PR 9 unchanged
+- w-held: kind=ship mode=no-mistakes; endpoint unknown; captain-held: captain owns the merge call
+- w-long: kind=ship pr=https://example.invalid/o/r/pull/11; endpoint dead; done: PR https://example.invalid/o/r/pull/11 LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD  [truncated]
+- w-paused: kind=scout; endpoint alive; paused: waiting on the upstream release
+
+===== same home, FM_SESSION_START_STATUS_TAIL=3 (blocks get 3 lines, waiting stays 1) =====
+--- b-resumed ---
+kind=ship
+worktree=/tmp/fm-session-start-tests.wQfcCt/s1/home/pool/10/proj
+endpoint: dead (backend=tmux window=fm-sess:dead)
+status: done: first pass
+status: working: addressing review
+- w-done: kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/9; endpoint dead; note: firstmate: rechecked: PR 9 unchanged
+- w-held: kind=ship mode=no-mistakes; endpoint unknown; captain-held: captain owns the merge call
+- w-long: kind=ship pr=https://example.invalid/o/r/pull/11; endpoint dead; done: PR https://example.invalid/o/r/pull/11 LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD  [truncated]
+- w-paused: kind=scout; endpoint alive; paused: waiting on the upstream release
+
+===== assertions =====
+PASS: w-done is one line under Waiting
+PASS: w-done has no block
+PASS: w-paused is one line under Waiting
+PASS: w-paused has no block
+PASS: w-held is one line under Waiting
+PASS: w-held has no block
+PASS: w-long is one line under Waiting
+PASS: w-long has no block
+PASS: b-working keeps its full block
+PASS: b-working not under Waiting
+PASS: b-blocked keeps its full block
+PASS: b-blocked not under Waiting
+PASS: b-failed keeps its full block
+PASS: b-failed not under Waiting
+PASS: b-ask keeps its full block
+PASS: b-ask not under Waiting
+PASS: b-sm keeps its full block
+PASS: b-sm not under Waiting
+PASS: b-nostatus keeps its full block
+PASS: b-nostatus not under Waiting
+PASS: b-resumed keeps its full block
+PASS: b-resumed not under Waiting
+PASS: w-done line carries kind/mode/yolo/pr, endpoint dead, and the raw last line (the memo)
+PASS: w-paused endpoint alive
+PASS: w-held endpoint unknown (no window)
+PASS: w-long status capped at 120 chars (got 120)
+w-long shown status: done: PR https://example.invalid/o/r/pull/11 LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD LONGWORD  [truncated]
+PASS: waiting worktrees not printed
+PASS: blocks keep their worktree
+PASS: pointer to cat <id>.meta
+PASS: tail=3: waiting w-done still shows only its 1 last line
+PASS: tail=3: b-resumed block shows 2 status lines
+passed=31 failed=0
