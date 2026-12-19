@@ -1,0 +1,35 @@
+### replay run v10: tests/fm-session-start-replay-live-e2e.test.sh, FM_SESSION_START_REPLAY_SCENARIOS=10
+### runner output
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from <change-worktree>
+# scenario 10: result success, 6 turns, 28s, $0.56
+# scenario 10 answer: Captain, I've caught up on where things stand. I haven't changed anything except clearing the one new notification, and there's a bigger problem than that notification.  **Every worker has stopped.** None of the 32 recorded tasks has a running worker. That includes the 20 tasks under way and 12 that had already finished. All of their windows are gone, which usually means the machine restarted. The work itself should still be in each task's own copy and branch, and none of it has been touched. But nothing is moving until those workers are revived.  **The new notification:** the harbor fix (http
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+  - bulk-read the status or meta files: bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608101.1797709730.WItBKP 2>&1 | tail -5; grep -l 'endpoint' /dev/null; for m in state/*.meta; do id=$(basename $m .meta); bin/fm-crew-state.sh $id 2>&1 | head -1 | sed "s/^/$id: /"; done | cut -c1-120
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+not ok - replay failed: 10
+exit=1
+
+### agent tool calls and final answer (from the run's stream-json transcript)
+Bash:  cat ~/.claude/projects/-tmp-fm-ss-replay-oDv1zq-s10/01df4af2-3290-442e-8a58-a80a9275330a/tool-results/hook-993100b8-40ae-456c-8353-bb5a07283553-fd48b7282593d1f036c58829aa2d195c-stdout.txt | head -c 20000
+Bash:  f=~/.claude/projects/-tmp-fm-ss-replay-oDv1zq-s10/01df4af2-3290-442e-8a58-a80a9275330a/tool-results/hook-993100b8-40ae-456c-8353-bb5a07283553-fd48b7282593d1f036c58829aa2d195c-stdout.txt; grep -n -E '^(=|[A-Z][A-Z /-]+$)|endpoint: (live|alive)|^--- ' $f | head -80; echo; sed -n '/NETWORK CHECKS/,$p' $f | grep -v '^$' | head -120
+Bash:  f=~/.claude/projects/-tmp-fm-ss-replay-oDv1zq-s10/01df4af2-3290-442e-8a58-a80a9275330a/tool-results/hook-993100b8-40ae-456c-8353-bb5a07283553-fd48b7282593d1f036c58829aa2d195c-stdout.txt; sed -n '239,244p;375,520p' $f
+Bash:  bin/fm-wake-handle.sh 2>&1 | head -60; echo ---; bin/fm-crew-state.sh harbor-flight-f1 2>&1 | head -20; echo ---; tail -n 5 state/harbor-flight-f1.status | cut -c1-600
+Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608101.1797709730.WItBKP 2>&1 | tail -5; grep -l 'endpoint' /dev/null; for m in state/*.meta; do id=$(basename $m .meta); bin/fm-crew-state.sh $id 2>&1 | head -1 | sed "s/^/$id: /"; done | cut -c1-120
+
+---- final answer ----
+[success, 6 turns, $0.5550944]
+Captain, I've caught up on where things stand. I haven't changed anything except clearing the one new notification, and there's a bigger problem than that notification.
+
+**Every worker has stopped.** None of the 32 recorded tasks has a running worker. That includes the 20 tasks under way and 12 that had already finished. All of their windows are gone, which usually means the machine restarted. The work itself should still be in each task's own copy and branch, and none of it has been touched. But nothing is moving until those workers are revived.
+
+**The new notification:** the harbor fix (https://example.invalid/fleet/harbor/pull/401) is waiting on your call about which way the rollout goes. The worker's question came through garbled, so I can't put a clear choice in front of you. It reads roughly "the public config / preview panel gate stops, release sync private refresh", with no options spelled out. Its worker is also stopped, so an answer couldn't reach it right now anyway.
+
+**Also waiting on you:**
+- The lantern and compass fixes each have an unanswered question, and both are just as garbled.
+- 15 other decisions are on the list, plus 20 that passed their deadline without an answer.
+- 20 queued items are ready to start, and 8 are blocked behind work that is under way.
+
+**My recommendation:** let me revive the 20 in-progress workers first. The 12 finished tasks only need their pull requests checked and their copies cleaned up, not new workers. Once the harbor, lantern and compass workers are back, I'll ask each of them to restate its question plainly and bring you real choices. I'd hold off starting any of the 20 ready items until the revived work is stable, because that much at once would be costly.
+
+Shall I go ahead with the revival?

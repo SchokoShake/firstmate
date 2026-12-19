@@ -1,0 +1,25 @@
+## S1: the change's AGENTS.md through bin/fm-ensure-agents-md.sh (merge-base = main a7ff395, 62292 bytes)
+$ bin/fm-ensure-agents-md.sh <clone>   # AGENTS.md 51601 bytes
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <tmp>/ens/clone
+exit=0
+AGENTS.md byte-identical after the run (no section injected)
+'## Maintaining this file' headings in file: 1
+CLAUDE.md -> AGENTS.md
+
+## S2a: adversarial - grow AGENTS.md one byte past main's 62292 bytes
+$ bin/fm-ensure-agents-md.sh <clone>   # AGENTS.md 62293 bytes
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <tmp>/ens/clone
+over budget: AGENTS.md in <tmp>/ens/clone is 62293 bytes, over the 12000-byte budget and larger than the 62292 bytes where this branch left the default branch; cut it to 62292 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+exit=1
+
+## S2b: boundary - exactly main's 62292 bytes (may stay, never grow)
+$ bin/fm-ensure-agents-md.sh <clone>   # AGENTS.md 62292 bytes
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <tmp>/ens/clone
+exit=0
+
+## S2c: adversarial - the maintaining heading reworded (what keeping it exact prevents)
+$ bin/fm-ensure-agents-md.sh <clone>   # heading reworded, AGENTS.md 51601 bytes
+updated: added ## Maintaining this file to AGENTS.md in <tmp>/ens/clone
+exit=0
+after run: AGENTS.md 52489 bytes; project-canonical 'Budget: 12000 bytes' line injected: 1

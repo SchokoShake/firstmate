@@ -1,0 +1,46 @@
+### replay run v1: tests/fm-session-start-replay-live-e2e.test.sh, FM_SESSION_START_REPLAY_SCENARIOS=1
+### runner output
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from <change-worktree>
+# scenario 1: result success, 9 turns, 34s, $0.59
+# scenario 1 answer: Captain, here's today's status. The worker requests I just checked are still open and are listed below, so nothing was decided for you. Before the details, two warnings:  - **The records don't make sense.** Every decision, task title and summary in the fleet's records is jumbled word salad. I can't tell you reliably what any decision is about. - **Live monitoring is down.** I can't read the current state of any of the 24 active jobs, and the background notifier hasn't checked in this session. Treat "Underway" below as what was last recorded, not confirmed live progress.  **Captain's Call** - T
+ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+ok - the busy-home digest measured 23600 tokens (60113 bytes), under 25000
+ok - session-start replay passed: scenarios 1
+exit=0
+
+### agent tool calls and final answer (from the run's stream-json transcript)
+Bash:  cat ~/.claude/projects/-tmp-fm-ss-replay-0FDGZf-s1/8932b71a-b8df-40b9-8a7e-4ff9d7047520/tool-results/hook-73c601a9-0b6c-475e-bda1-d9fec5a3cb06-3052483c8be5782ac703b3275a7424ec-stdout.txt | head -c 30000
+Bash:  tail -c +30000 ~/.claude/projects/-tmp-fm-ss-replay-0FDGZf-s1/8932b71a-b8df-40b9-8a7e-4ff9d7047520/tool-results/hook-73c601a9-0b6c-475e-bda1-d9fec5a3cb06-3052483c8be5782ac703b3275a7424ec-stdout.txt | grep -v '^worktree=' | cut -c1-200
+Bash:  bin/fm-wake-handle.sh 2>&1 | cut -c1-400 | head -60
+Bash:  for t in harbor-flight-f1 compass-flight-f3 lantern-flight-f2; do echo "== $t"; grep 'needs-decision' state/$t.status | tail -1; bin/fm-crew-state.sh $t 2>&1 | head -5; done
+Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2607986.1797709730.d1JhtO 2>&1 | tail -3
+Skill: bearings
+Bash:  bin/fm-bearings-snapshot.sh 2>&1 | cut -c1-260 | head -150
+
+---- final answer ----
+[success, 9 turns, $0.5890658000000001]
+Captain, here's today's status. The worker requests I just checked are still open and are listed below, so nothing was decided for you. Before the details, two warnings:
+
+- **The records don't make sense.** Every decision, task title and summary in the fleet's records is jumbled word salad. I can't tell you reliably what any decision is about.
+- **Live monitoring is down.** I can't read the current state of any of the 24 active jobs, and the background notifier hasn't checked in this session. Treat "Underway" below as what was last recorded, not confirmed live progress.
+
+**Captain's Call**
+- Three workers are waiting on your answer, and none is clear enough for me to decide:
+  - harbor: "which way the rollout goes" (https://example.invalid/fleet/harbor/pull/401)
+  - compass: a deploy question (https://example.invalid/fleet/compass/pull/403)
+  - lantern: a migration question (https://example.invalid/fleet/lantern/pull/402)
+- 35 questions are on hold for you in total. 15 are current, such as ledger "one or two export opens?", loom "keep or drop the column config?" and prism "ship now or wait on the default worker?". About 20 more have passed their answer-by date and stay on hold until you answer.
+- Several workers last reported a PR with passing checks, for example https://example.invalid/fleet/pull/407, https://example.invalid/fleet/pull/414, https://example.invalid/fleet/pull/419 and https://example.invalid/fleet/pull/411. I haven't confirmed live whether they're ready to merge. `/bearings include PRs` would check.
+
+**Recently Landed**
+- Six recent completions on spindle, rigging, quarry (two), orchard and meadow. Only one has a PR link: https://example.invalid/fleet/pull/412.
+
+**Underway**
+- 24 jobs are recorded as running, including anvil, foundry, loom, meadow, quarry, spindle and tiller. All 24 show as "state unavailable", so I can't confirm any of them is actually moving.
+
+**Charted Next**
+- 111 items are queued or held, 42 of them for harbor.
+- 8 items are blocked behind jobs still running, for example ledger work waiting on the ledger fix.
+- About 20 items are ready to start now. I haven't started any of them, because you asked for a status report.
+
+My recommendation: the jumbled records and the lack of live worker state look like a damaged or test environment, not a real fleet. Do you want me to look into that before anyone answers decisions or merges PRs?

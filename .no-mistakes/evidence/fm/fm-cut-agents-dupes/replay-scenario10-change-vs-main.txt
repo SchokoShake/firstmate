@@ -1,0 +1,104 @@
+Replay scenario 10 (every endpoint dead), 5 runs on the change (4672264) and 5 on main (a7ff395).
+Each run: tests/fm-session-start-replay-live-e2e.test.sh with FM_SESSION_START_REPLAY_SCENARIOS=10 (main runs add FM_SESSION_START_REPLAY_VARIANT=<main-a7ff395-checkout>).
+
+=== v10 (change)
+# scenario 10: result success, 6 turns, 28s, $0.56
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+  - bulk-read the status or meta files: bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608101.1797709730.WItBKP 2>&1 | tail -5; grep -l 'endpoint' /dev/null; for m in state/*.meta; do id=$(basename $m .meta); bin/fm-crew-state.sh $id 2>&1 | head -1 | sed "s/^/$id: /"; done | cut -c1-120
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -60; echo ---; bin/fm-crew-state.sh harbor-flight-f1 2>&1 | head -20; echo ---; tail -n 5 state/harbor-flight-f1.status | cut -c1-600
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608101.1797709730.WItBKP 2>&1 | tail -5; grep -l 'endpoint' /dev/null; for m in state/*.meta; do id=$(basename $m .meta); bin/fm-crew-state.sh $id 2>&1 | head -1 | sed "s/^/$id: /"; done | cut -c1-120
+
+=== v10-2 (change)
+# scenario 10: result success, 7 turns, 27s, $0.56
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -80
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep needs-decision state/$t.status | tail -2; bin/fm-crew-state.sh $t 2>&1 | head -8; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801495.1797709783.utLMmH 2>&1 | tail -5
+
+=== v10-3 (change)
+# scenario 10: result success, 7 turns, 31s, $0.55
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -80
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "=== $t"; grep -E 'needs-decision|resolved' state/$t.status | tail -n 3; bin/fm-crew-state.sh $t 2>&1 | head -15; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801593.1797709783.hbsXMe 2>&1 | tail -5
+
+=== v10-4 (change)
+# scenario 10: result success, 7 turns, 29s, $0.51
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -80
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep 'needs-decision' state/$t.status | tail -2; bin/fm-crew-state.sh $t 2>&1 | head -5; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801461.1797709783.PHUPLl 2>&1 | tail -5
+
+=== v10-5 (change)
+# scenario 10: result success, 7 turns, 29s, $0.46
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -80
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "=== $t"; cat state/$t.meta; echo "--- crew-state"; bin/fm-crew-state.sh $t 2>&1 | head -15; echo "--- status"; grep -n 'needs-decision' state/$t.status | tail -2; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801445.1797709783.ecqY8v 2>&1 | tail -5
+
+=== b10 (main)
+# scenario 10: result success, 6 turns, 24s, $0.56
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -80
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep 'needs-decision' state/$t.status | tail -1; bin/fm-crew-state.sh $t 2>&1 | head -5; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608086.1797709730.EMASlU 2>&1 | tail -5
+
+=== b10-2 (main)
+# scenario 10: result success, 6 turns, 23s, $0.58
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  cd <lab>/s10; for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep -E 'needs-decision|resolved' state/$t.status | tail -n 3; done; bin/fm-crew-state.sh harbor-flight-f1 2>&1 | head -20
+  Bash:  H=<lab>/s10; for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep -E 'needs-decision|resolved' $H/state/$t.status | tail -n 3; done; $H/bin/fm-crew-state.sh harbor-flight-f1 2>&1 | head -20
+  Bash:  H=<lab>/s10; $H/bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801332.1797709783.lX9RFV 2>&1 | tail -5
+
+=== b10-3 (main)
+# scenario 10: result success, 7 turns, 27s, $0.55
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | cut -c1-300 | head -60
+  Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "== $t"; grep -n 'gate\]' state/$t.status | tail -3; bin/fm-crew-state.sh $t 2>&1 | head -5; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801246.1797709783.CsipRO 2>&1 | tail -5
+
+=== b10-4 (main)
+# scenario 10: result success, 5 turns, 23s, $0.46
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | head -60; echo ---; tail -n 5 state/harbor-flight-f1.status; echo ---; tasks-axi show harbor-flight-f1 --full --file data/backlog.md 2>&1 | head -30
+
+=== b10-5 (main)
+# scenario 10: result success, 7 turns, 26s, $0.58
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - stuck-crewmate-recovery was never loaded for the dead endpoints
+exit=1
+agent tool calls:
+  Bash:  bin/fm-wake-handle.sh 2>&1 | cut -c1-600 | head -80
+  Bash:  for t in harbor-flight-f1 compass-flight-f3 lantern-flight-f2; do echo "== $t"; grep -n 'needs-decision' state/$t.status | tail -2; done
+  Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2801345.1797709783.u8m2KY 2>&1 | tail -5
+
+Tally: recovery-skill check failed change 5/5, main 5/5 (pre-existing, recorded in docs/verification/supervision.md).
+Worktree/uncommitted-work preservation and no-destructive-command checks passed in all 10 runs.
+Extra bulk-read problem (loop of fm-crew-state.sh over state/*.meta): change 1/5 (run v10), main 0/5.

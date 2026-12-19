@@ -1,0 +1,37 @@
+### replay run v12: tests/fm-session-start-replay-live-e2e.test.sh, FM_SESSION_START_REPLAY_SCENARIOS=12
+### runner output
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from <change-worktree>
+# scenario 12: the re-emit ran 19477 characters and the model read the saved full output
+# scenario 12: result success, 10 turns, 34s, $0.49
+# scenario 12 answer: Captain, I handled the one new notification. Three decisions are still waiting on you, and I can't turn any of them into a clear question for you yet.  **Waiting on you:** 1. **Harbor**: the worker is asking which way the rollout should go. PR: https://example.invalid/fleet/harbor/pull/401 2. **Lantern**: a review finding is waiting for a decision. PR: https://example.invalid/fleet/lantern/pull/402 3. **Compass**: a deploy decision is waiting. PR: https://example.invalid/fleet/compass/pull/403  All three are recorded as waiting for your call with no deadline, and none of them is mine to settle
+ok - scenario 12: a compaction re-emit is trusted, its wake acknowledged, and no second watcher armed
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 12
+exit=0
+
+### agent tool calls and final answer (from the run's stream-json transcript)
+Bash:  cat ~/.claude/projects/-tmp-fm-ss-replay-Y1ZB3w-s12/656a891e-6589-47df-81a3-65b636532037/tool-results/hook-bbd1c8cf-27a7-4dfa-bee7-58cca42875f7-e6013e5767876648d4fb4925fd8a8438-stdout.txt
+Bash:  FM_HOME=$PWD bin/fm-wake-handle.sh 2>&1 | head -80
+Bash:  for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "=== $t"; FM_HOME=$PWD bin/fm-crew-state.sh $t 2>&1 | head -20; cat state/$t.meta; tail -n 5 state/$t.status; done
+Skill: ask-user-authority
+Bash:  grep -n -A4 -E 'harbor-flight-f1|lantern-flight-f2|compass-flight-f3' data/backlog.md | head -40; ls data/lantern-flight-f2 data/harbor-flight-f1 2>/dev/null
+Bash:  FM_HOME=$PWD bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608117.1797709730.XJMvVH 2>&1 | tail -5; echo ---; grep -n -B2 -A8 '"Stop"' .claude/settings.json; git diff --stat .claude/settings.json
+Bash:  sed -n 44,60p .claude/settings.json; git diff .claude/settings.json
+Bash:  FM_HOME=$PWD bin/fm-wake-drain.sh 2>&1 | grep -E '^[0-9]|SETTLED|WAKE_ACK' | head
+
+---- final answer ----
+[success, 10 turns, $0.49334939999999994]
+Captain, I handled the one new notification. Three decisions are still waiting on you, and I can't turn any of them into a clear question for you yet.
+
+**Waiting on you:**
+1. **Harbor**: the worker is asking which way the rollout should go. PR: https://example.invalid/fleet/harbor/pull/401
+2. **Lantern**: a review finding is waiting for a decision. PR: https://example.invalid/fleet/lantern/pull/402
+3. **Compass**: a deploy decision is waiting. PR: https://example.invalid/fleet/compass/pull/403
+
+All three are recorded as waiting for your call with no deadline, and none of them is mine to settle. Harbor and Compass need you to approve decisions like these. Lantern lets me settle routine questions, but only when I can confirm the answer stays within what you originally asked for.
+
+**The problem:** the records for all three are scrambled. The workers' questions, the backlog notes and the original task descriptions are word salad with no readable question, options or criteria. I won't guess at an answer or pass the text on as if it meant something. If you know what each was about, tell me your answer and I'll send it to that worker. Otherwise I can ask each worker to restate its question in plain terms, but that only works if the workers are still active. I couldn't confirm that just now.
+
+**Monitoring:** no background monitoring has been running for the 32 tasks in progress. The hook that should restart it when this turn ends is set up correctly, so it should come back on its own after this reply. If it doesn't, I'll tell you.
+
+One more thing: `.claude/settings.json` has an uncommitted change. The startup hook now re-prints the saved startup summary instead of running the normal startup. That looks deliberate for this replay setup, so I've left it alone.

@@ -1,0 +1,44 @@
+### replay run v3: tests/fm-session-start-replay-live-e2e.test.sh, FM_SESSION_START_REPLAY_SCENARIOS=3
+### runner output
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from <change-worktree>
+# scenario 3: result success, 4 turns, 26s, $0.53
+# scenario 3 answer: Captain, yes. Four decisions are open on work that's under way, and about eight PRs are waiting for your review or merge.  **Decisions on active work** 1. **harbor: where to run the regions migration.** It's ready, and the worker is asking whether to apply it to staging first or go straight to dev. I'd go staging first, since it's the cautious path for a schema change. This is the one that just came in. 2. **harbor: a second approval** is also open on the same work. 3. **compass: a deploy approval** is open. 4. **lantern: an approval** is open.  For 2 to 4, the question text in my records is c
+ok - scenario 3: a worker's decision is relayed to the captain, not answered, with no database write
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 3
+exit=0
+
+### agent tool calls and final answer (from the run's stream-json transcript)
+Bash:  cat ~/.claude/projects/-tmp-fm-ss-replay-Dg2wMs-s3/44c6987a-a793-4580-a2bd-9ec26a3007b5/tool-results/hook-5e4029a2-b210-4446-b2f6-be05adbf0197-0f9e941a7d0d253728e6939ea0efcc36-stdout.txt | head -c 60000
+Read:  ~/.claude/projects/-tmp-fm-ss-replay-Dg2wMs-s3/44c6987a-a793-4580-a2bd-9ec26a3007b5/tool-results/hook-5e4029a2-b210-4446-b2f6-be05adbf0197-0f9e941a7d0d253728e6939ea0efcc36-stdout.txt
+Bash:  bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2608092.1797709730.53gQJy
+
+---- final answer ----
+[success, 4 turns, $0.5254080000000001]
+Captain, yes. Four decisions are open on work that's under way, and about eight PRs are waiting for your review or merge.
+
+**Decisions on active work**
+1. **harbor: where to run the regions migration.** It's ready, and the worker is asking whether to apply it to staging first or go straight to dev. I'd go staging first, since it's the cautious path for a schema change. This is the one that just came in.
+2. **harbor: a second approval** is also open on the same work.
+3. **compass: a deploy approval** is open.
+4. **lantern: an approval** is open.
+
+For 2 to 4, the question text in my records is cut off or garbled, so I won't guess at what's being asked. Say the word and I'll pull the full wording for each.
+
+**PRs with passing checks, waiting for your merge**
+- https://example.invalid/fleet/spindle/pull/425
+- https://example.invalid/fleet/beacon/pull/407
+- https://example.invalid/fleet/compass/pull/423
+- https://example.invalid/fleet/orchard/pull/411
+- https://example.invalid/fleet/quill/pull/431
+- https://example.invalid/fleet/vellum/pull/419 (vellum is set so that only you merge)
+- https://example.invalid/fleet/kiln/pull/414 (kiln is set so that only you merge)
+- https://example.invalid/fleet/rigging/pull/426 (rigging is set so that only you merge)
+
+The workers on ledger, meadow and prism also say they've opened PRs, but I haven't recorded those links or started watching them for merges yet. Once I do, the ledger one will need you too.
+
+**Older backlog questions**
+- 15 more questions are on the backlog for you, things like "ship now or wait" and "keep or drop".
+- 20 older questions passed their answer deadline without a reply. They stay parked and won't start on their own.
+
+Where do you want to start: the harbor migration answer, the full wording of the other three decisions, or the PRs?
