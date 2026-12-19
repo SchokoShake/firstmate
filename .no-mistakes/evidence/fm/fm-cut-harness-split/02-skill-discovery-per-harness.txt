@@ -1,0 +1,69 @@
+Which skills each real harness CLI discovers from the head tree's .agents/skills (no login, isolated home).
+Expected: one harness-adapters entry, and no entry for claude-code, codex, opencode, pi, grok, cursor, kimi or muse.
+
+== Claude Code 2.1.353 (Claude Code), skill listing inside the request it sent
+  - harness-adapters: Agent-only reference for firstmate harness operations. Use before spawning or recovering a crewmate or secondmate, handling a trust dialog, sending a harness-specific skill invocation, interrupting or exiting an agent, resuming an exited agent, or verifying a new harness adapter. Holds the shared core; verified facts for claude, codex, opencode, pi, pi-signed, grok, kimi, cursor, and muse are in one file per harness beside it.
+   reference files listed as skills: []
+== codex-cli 0.179.0: codex debug prompt-input
+  afk (file: r1/afk/SKILL.md)
+  ahoy (file: r1/ahoy/SKILL.md)
+  ask-user-authority (file: r1/ask-user-authority/SKILL.md)
+  bearings (file: r1/bearings/SKILL.md)
+  bootstrap-diagnostics (file: r1/bootstrap-diagnostics/SKILL.md)
+  decision-hold-lifecycle (file: r1/decision-hold-lifecycle/SKILL.md)
+  diagnostic-reasoning (file: r1/diagnostic-reasoning/SKILL.md)
+  firstmate-codexapp (file: r1/firstmate-codexapp/SKILL.md)
+  firstmate-coding-guidelines (file: r1/firstmate-coding-guidelines/SKILL.md)
+  firstmate-orca (file: r1/firstmate-orca/SKILL.md)
+  fmx-respond (file: r1/fmx-respond/SKILL.md)
+  harness-adapters (file: r1/harness-adapters/SKILL.md)
+  process-event-sources (file: r1/process-event-sources/SKILL.md)
+  project-management (file: r1/project-management/SKILL.md)
+  quota-array-dispatch (file: r1/quota-array-dispatch/SKILL.md)
+  secondmate-provisioning (file: r1/secondmate-provisioning/SKILL.md)
+  stow (file: r1/stow/SKILL.md)
+  stuck-crewmate-recovery (file: r1/stuck-crewmate-recovery/SKILL.md)
+  updatefirstmate (file: r1/updatefirstmate/SKILL.md)
+== pi-coding-agent 0.73.1: loadSkillsFromDir
+  exports: SkillInvocationMessageComponent,formatSkillsForPrompt,loadSkills,loadSkillsFromDir,parseSkillBlock
+  afk <- afk/SKILL.md
+  ahoy <- ahoy/SKILL.md
+  ask-user-authority <- ask-user-authority/SKILL.md
+  bearings <- bearings/SKILL.md
+  bootstrap-diagnostics <- bootstrap-diagnostics/SKILL.md
+  decision-hold-lifecycle <- decision-hold-lifecycle/SKILL.md
+  diagnostic-reasoning <- diagnostic-reasoning/SKILL.md
+  firstmate-codexapp <- firstmate-codexapp/SKILL.md
+  firstmate-coding-guidelines <- firstmate-coding-guidelines/SKILL.md
+  firstmate-orca <- firstmate-orca/SKILL.md
+  fmx-respond <- fmx-respond/SKILL.md
+  harness-adapters <- harness-adapters/SKILL.md
+  process-event-sources <- process-event-sources/SKILL.md
+  project-management <- project-management/SKILL.md
+  quota-array-dispatch <- quota-array-dispatch/SKILL.md
+  secondmate-provisioning <- secondmate-provisioning/SKILL.md
+  stow <- stow/SKILL.md
+  stuck-crewmate-recovery <- stuck-crewmate-recovery/SKILL.md
+  updatefirstmate <- updatefirstmate/SKILL.md
+  diagnostics: []
+== opencode 1.19.6: opencode debug skill
+  afk <- <tmp>/skillonly/.agents/skills/afk/SKILL.md
+  ahoy <- <tmp>/skillonly/.agents/skills/ahoy/SKILL.md
+  ask-user-authority <- <tmp>/skillonly/.agents/skills/ask-user-authority/SKILL.md
+  bearings <- <tmp>/skillonly/.agents/skills/bearings/SKILL.md
+  bootstrap-diagnostics <- <tmp>/skillonly/.agents/skills/bootstrap-diagnostics/SKILL.md
+  customize-opencode <- <built-in>
+  decision-hold-lifecycle <- <tmp>/skillonly/.agents/skills/decision-hold-lifecycle/SKILL.md
+  diagnostic-reasoning <- <tmp>/skillonly/.agents/skills/diagnostic-reasoning/SKILL.md
+  firstmate-codexapp <- <tmp>/skillonly/.agents/skills/firstmate-codexapp/SKILL.md
+  firstmate-coding-guidelines <- <tmp>/skillonly/.agents/skills/firstmate-coding-guidelines/SKILL.md
+  firstmate-orca <- <tmp>/skillonly/.agents/skills/firstmate-orca/SKILL.md
+  fmx-respond <- <tmp>/skillonly/.agents/skills/fmx-respond/SKILL.md
+  harness-adapters <- <tmp>/skillonly/.agents/skills/harness-adapters/SKILL.md
+  process-event-sources <- <tmp>/skillonly/.agents/skills/process-event-sources/SKILL.md
+  project-management <- <tmp>/skillonly/.agents/skills/project-management/SKILL.md
+  quota-array-dispatch <- <tmp>/skillonly/.agents/skills/quota-array-dispatch/SKILL.md
+  secondmate-provisioning <- <tmp>/skillonly/.agents/skills/secondmate-provisioning/SKILL.md
+  stow <- <tmp>/skillonly/.agents/skills/stow/SKILL.md
+  stuck-crewmate-recovery <- <tmp>/skillonly/.agents/skills/stuck-crewmate-recovery/SKILL.md
+  updatefirstmate <- <tmp>/skillonly/.agents/skills/updatefirstmate/SKILL.md

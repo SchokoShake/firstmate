@@ -1,0 +1,21 @@
+Case-insensitive filesystem (tmpfs mounted with casefold in a private user namespace), real Claude Code 2.1.353 (Claude Code), local API stand-in.
+The session loads harness-adapters and then reads codex.md. cf-head = the branch as is; cf-claudemd = same tree with claude-code.md renamed to the rejected claude.md.
+
+#### cf-head (last request)
+== req002.json model claude-opus-5-5 tools 12 msgs 6 total_msg_chars 96521
+   0 user text 22 'spawn a codex crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 19543 "Base directory for this skill: <tmp>/cf/cf-head/.claude/skills/harness-adapters\n\n# harness-adapters\n\n## Per-harness files\n\nThis file is the shared core; each verified harness's own facts - busy state, presence beat, exi"
+   4 assistant tool_use 85 '{"file_path": "<tmp>/cf/cf-head/.agents/skills/harness-adapters/codex.md"}'
+   5 user tool_result 3828 "1\t# codex (VERIFIED 2026-06-11, codex-cli 0.139.0)\n2\t\n3\tPart of the `harness-adapters` skill: [`SKILL.md`](SKILL.md) holds the shared core, and this file holds only codex's verified facts.\n4\t\n5\t| Fact | Value |\n6\t|---|---|\n7\t| Bus"
+
+#### cf-claudemd (last request)
+== req002.json model claude-opus-5-5 tools 12 msgs 6 total_msg_chars 107888
+   0 user text 22 'spawn a codex crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 19547 "Base directory for this skill: <tmp>/cf/cf-claudemd/.claude/skills/harness-adapters\n\n# harness-adapters\n\n## Per-harness files\n\nThis file is the shared core; each verified harness's own facts - busy state, presence beat,"
+   4 assistant tool_use 89 '{"file_path": "<tmp>/cf/cf-claudemd/.agents/skills/harness-adapters/codex.md"}'
+   5 user tool_result 3828 "1\t# codex (VERIFIED 2026-06-11, codex-cli 0.139.0)\n2\t\n3\tPart of the `harness-adapters` skill: [`SKILL.md`](SKILL.md) holds the shared core, and this file holds only codex's verified facts.\n4\t\n5\t| Fact | Value |\n6\t|---|---|\n7\t| Bus"
+   5 user text 11241 '<system-reminder>\nContents of <tmp>/cf/cf-claudemd/.agents/skills/harness-adapters/CLAUDE.md:\n\n# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)\n\nPart of the `harness-adapters` skill:'

@@ -1,0 +1,108 @@
+Real Claude Code 2.1.353 (Claude Code) in one long-lived process, driven against a local stand-in for the model API (fake key, isolated home, disposable copies of both trees).
+Turns: 'spawn a claude crewmate' -> loads the skill; '/compact'; 'spawn another crewmate' -> loads the skill again.
+base = 09692c2, head = f72ed41. Sizes are what the CLI itself put into the request.
+
+== base: skill body 77258 chars; kept after /compact: 19814 chars; complete: False
+   header: ' were live. Only continue to apply ongoing behavioral guidelines from these skills where still relevant.\n\n### Skill: harness-adapters\nPath: projectSettings:harness-adapters\n\nBase directory for this skill: <tmp>/base/.claude/skills/harness-adapters\n\n'
+   text after the kept part: "\n\n[... skill content truncated for compaction. Its Path is a label, not a file. Where the text above names the skill's base directory, the full text is normally in SKILL.md there]\n\nThe text of these skills was cut short or left out to save room: harness-adapters. The missing rules still apply, and you cannot see them until you r"
+   loading the skill again before the next spawn adds 77665 chars: '<system-reminder>\n(Reload of /harness-adapters: nothing was run. Below is the text loaded earlier in this conversation. Its arguments, requests and command output are fro'
+   skill text in context at the next spawn: 97479 chars
+== head: skill body 19450 chars; kept after /compact: 19450 chars; complete: True
+   header: ' were live. Only continue to apply ongoing behavioral guidelines from these skills where still relevant.\n\n### Skill: harness-adapters\nPath: projectSettings:harness-adapters\n\nBase directory for this skill: <tmp>/head/.claude/skills/harness-adapters\n\n'
+   text after the kept part: '\n\n\nThe following deferred tools are now available via ToolSearch. Their schemas are NOT loaded — calling them directly will fail with InputValidationError. Use ToolSearch with query "select:<name>[,<name>...]" to load tool schemas before calling them:\nCronCreate\nCronDelete\nCronList\nEnterWorktree\nExitWorktree\nMonitor\nNotebookEdit'
+   loading the skill again before the next spawn adds 168 chars: 'Skill /harness-adapters was loaded earlier (see the invoked-skills reminder above); this is a NEW invocation — follow those instructions now, including any setup steps.'
+   skill text in context at the next spawn: 19618 chars
+
+---- base: message parts of each request (index, role, type, bytes, start of text)
+== req000.json model claude-opus-5-5 tools 12 msgs 2 total_msg_chars 72464
+   0 user text 23 'spawn a claude crewmate'
+== req001.json model claude-opus-5-5 tools 12 msgs 4 total_msg_chars 150833
+   0 user text 23 'spawn a claude crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 77360 'Base directory for this skill: <tmp>/base/.claude/skills/harness-adapters\n\n# harness-adapters\n\nUse this refer'
+== req002.json model claude-opus-5-5 tools 12 msgs 6 total_msg_chars 157118
+   0 user text 23 'spawn a claude crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 77360 'Base directory for this skill: <tmp>/base/.claude/skills/harness-adapters\n\n# harness-adapters\n\nUse this refer'
+   4 assistant text 4 'done'
+   5 user text 6078 'CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\n\n- Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other'
+== req003.json model claude-opus-5-5 tools 12 msgs 5 total_msg_chars 95385
+   0 user text 771 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earli'
+   2 assistant text 4 'done'
+   3 user text 218 '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output go'
+   3 user text 135 '<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args><'
+   3 user text 56 '<local-command-stdout>Compacted </local-command-stdout>\n'
+   3 user text 22 'spawn another crewmate'
+   4 system text 39474 'The following skills were invoked EARLIER in this session (before the conversation was compacted), not on the current tu'
+== req004.json model claude-opus-5-5 tools 12 msgs 7 total_msg_chars 174078
+   0 user text 771 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earli'
+   2 assistant text 4 'done'
+   3 user text 218 '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output go'
+   3 user text 135 '<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args><'
+   3 user text 56 '<local-command-stdout>Compacted </local-command-stdout>\n'
+   3 user text 22 'spawn another crewmate'
+   4 system text 39474 'The following skills were invoked EARLIER in this session (before the conversation was compacted), not on the current tu'
+   5 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   6 user tool_result 33 'Launching skill: harness-adapters'
+   6 user text 77680 '<system-reminder>\n(Reload of /harness-adapters: nothing was run. Below is the text loaded earlier in this conversation. '
+
+---- head: message parts of each request (index, role, type, bytes, start of text)
+== req000.json model claude-opus-5-5 tools 12 msgs 2 total_msg_chars 72516
+   0 user text 23 'spawn a claude crewmate'
+== req001.json model claude-opus-5-5 tools 12 msgs 4 total_msg_chars 92534
+   0 user text 23 'spawn a claude crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 19537 'Base directory for this skill: <tmp>/head/.claude/skills/harness-adapters\n\n# harness-adapters\n\n## Per-harness'
+== req002.json model claude-opus-5-5 tools 12 msgs 6 total_msg_chars 104267
+   0 user text 23 'spawn a claude crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 19537 'Base directory for this skill: <tmp>/head/.claude/skills/harness-adapters\n\n# harness-adapters\n\n## Per-harness'
+   4 assistant tool_use 85 '{"file_path": "<tmp>/head/.claude/skills/harness-adapters/claude-code.md"}'
+   5 user tool_result 11305 '1\t# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)\n2\t\n3\tPart of the `harness-adapte'
+== req003.json model claude-opus-5-5 tools 12 msgs 6 total_msg_chars 109928
+   0 user text 23 'spawn a claude crewmate'
+   2 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   3 user tool_result 33 'Launching skill: harness-adapters'
+   3 user text 19537 'Base directory for this skill: <tmp>/head/.claude/skills/harness-adapters\n\n# harness-adapters\n\n## Per-harness'
+   4 assistant tool_use 85 '{"file_path": "<tmp>/head/.claude/skills/harness-adapters/claude-code.md"}'
+   5 user tool_result 11305 '1\t# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)\n2\t\n3\tPart of the `harness-adapte'
+   5 user text 5527 'CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\n\n- Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other'
+== req004.json model claude-opus-5-5 tools 12 msgs 5 total_msg_chars 94770
+   0 user text 777 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earli'
+   2 assistant text 4 'done'
+   3 user text 255 '<system-reminder>\nNote: the file "<tmp>/head/.claude/skills/harness-adapters/claude-code.md" was read or chan'
+   3 user text 218 '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output go'
+   3 user text 135 '<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args><'
+   3 user text 56 '<local-command-stdout>Compacted </local-command-stdout>\n'
+   3 user text 22 'spawn another crewmate'
+   4 system text 38549 'The following skills were invoked EARLIER in this session (before the conversation was compacted), not on the current tu'
+== req005.json model claude-opus-5-5 tools 12 msgs 7 total_msg_chars 95209
+   0 user text 777 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earli'
+   2 assistant text 4 'done'
+   3 user text 255 '<system-reminder>\nNote: the file "<tmp>/head/.claude/skills/harness-adapters/claude-code.md" was read or chan'
+   3 user text 218 '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output go'
+   3 user text 135 '<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args><'
+   3 user text 56 '<local-command-stdout>Compacted </local-command-stdout>\n'
+   3 user text 22 'spawn another crewmate'
+   4 system text 38549 'The following skills were invoked EARLIER in this session (before the conversation was compacted), not on the current tu'
+   5 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   6 user tool_result 33 'Launching skill: harness-adapters'
+   6 user text 170 'Skill /harness-adapters was loaded earlier (see the invoked-skills reminder above); this is a NEW invocation — follow th'
+== req006.json model claude-opus-5-5 tools 12 msgs 9 total_msg_chars 106942
+   0 user text 777 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earli'
+   2 assistant text 4 'done'
+   3 user text 255 '<system-reminder>\nNote: the file "<tmp>/head/.claude/skills/harness-adapters/claude-code.md" was read or chan'
+   3 user text 218 '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output go'
+   3 user text 135 '<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args><'
+   3 user text 56 '<local-command-stdout>Compacted </local-command-stdout>\n'
+   3 user text 22 'spawn another crewmate'
+   4 system text 38549 'The following skills were invoked EARLIER in this session (before the conversation was compacted), not on the current tu'
+   5 assistant tool_use 29 '{"skill": "harness-adapters"}'
+   6 user tool_result 33 'Launching skill: harness-adapters'
+   6 user text 170 'Skill /harness-adapters was loaded earlier (see the invoked-skills reminder above); this is a NEW invocation — follow th'
+   7 assistant tool_use 85 '{"file_path": "<tmp>/head/.claude/skills/harness-adapters/claude-code.md"}'
+   8 user tool_result 11305 '1\t# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)\n2\t\n3\tPart of the `harness-adapte'

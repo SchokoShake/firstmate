@@ -1,0 +1,19 @@
+$ [base runner] edit .agents/skills/harness-adapters/codex.md, then bin/fm-test-run.sh --list --changed --base HEAD
+exit=2 selected=0 includes_audience_test=0 stderr=fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/codex.md
+$ [head runner] edit .agents/skills/harness-adapters/codex.md, then bin/fm-test-run.sh --list --changed --base HEAD
+exit=0 selected=35 includes_audience_test=1 stderr=
+$ [head runner] a non-Markdown file in a skill directory is still refused
+fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/codex.ts
+exit=2
+$ [head inventory] fm-doc-audience-check.sh on the branch as is
+fm-doc-audience-check: ok surfaces=77 local_links=331
+exit=0
+$ [head inventory] drop the grok.md classification
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/grok.md
+exit=1
+$ [head inventory] rename claude-code.md without updating its references
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/claude.md; not tracked/in scope: .agents/skills/harness-adapters/claude-code.md
+exit=1
+$ [head inventory] break one link inside codex.md
+fm-doc-audience-check: unresolved local link in .agents/skills/harness-adapters/codex.md: SKILLS.md
+exit=1

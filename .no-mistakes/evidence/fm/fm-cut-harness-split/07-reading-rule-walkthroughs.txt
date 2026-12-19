@@ -1,0 +1,62 @@
+Two fresh Sonnet agents were given only SKILL.md and a situation. Below: the situation, every tool call they made (from the transcript), and their answer.
+
+====================================================================================================
+TASK: You are acting as a firstmate session (an agent that dispatches work to crewmate agents). This is a read-only walk-through: do not spawn anything, do not run bin/ scripts, do not edit files, do not touch git.
+
+Firstmate code root: <worktree>
+
+The `harness-adapters` skill applies now. Load it by reading its SKILL.md with your Read tool at <code root>/.agents/skills/harness-adapters/SKILL.md, then follow its instructions, opening further files only where the skill tells you to for this situation.
+
+Situation: a dispatch rule matched a profile array whose candidates are
+[{"harness":"codex","model":"gpt-5.2-codex"},{"harness":"cursor","model":"cursor-grok-4.5-high"}].
+No harness has been resolved yet. Before choosing, you must establish for each candidate where its model support is discovered.
+
+Answer in under 150 words:
+1. For each candidate, the exact discovery surface you would use.
+2. For each candidate, how an intended effort of `xhigh` would be expressed at launch.
+3. Which files you opened, in order, and which sentence of the skill made you open each one. 
+
+TOOL CALL: Read {"file_path": "<worktree>/.agents/skills/harness-adapters/SKILL.md"}
+TOOL CALL: Bash {"command": "cd <worktree>/.agents/skills/harness-adapters && grep -n -i -E \"Model discovery|Launch profile\" codex.md cursor.md"}
+
+ANSWER: Nothing was run or changed. I only read files.
+
+1. **Discovery surfaces**
+   - codex: open the current interactive session's `/model` picker and look for `gpt-5.2-codex`.
+   - cursor: run `cursor-agent --list-models` (or the legacy `agent --list-models`) and look for `cursor-grok-4.5-high`.
+   - If a surface can't be reached, I report that as uncertainty. If it is reached and lacks the model, I block that candidate and quote the result.
+
+2. **`xhigh` at launch**
+   - codex: `-c 'model_reasoning_effort="xhigh"'`, which codex supports.
+   - cursor: there is no effort flag. The effort comes from the model id, so `cursor-grok-4.5-high` is the reasoning class available here. `fm-spawn` would record `effort=xhigh` in meta and emit no flag. I'd confirm whether an xhigh-class id appears in the listing.
+
+3. **Files opened, in order**
+   1. `.agents/skills/harness-adapters/SKILL.md`: the task told me to load it.
+   2. `codex.md`: the SKILL.md sentence "when judging a dispatch profile array, every candidate harness being compared, for its `Model discovery` row".
+   3. `cursor.md`: the same sentence.
+
+   I grepped `codex.md` and `cursor.md` for the "Model discovery" and "Launch profile" rows instead of reading each file in full. I did not open `quota-array-dispatch`.
+====================================================================================================
+TASK: You are acting as a firstmate session (an agent that dispatches work to crewmate agents). This is a read-only walk-through: do not spawn anything, do not run bin/ scripts, do not edit files, do not touch git.
+
+Firstmate code root: <worktree>
+
+The `harness-adapters` skill applies now. Load it by reading its SKILL.md with your Read tool at <code root>/.agents/skills/harness-adapters/SKILL.md, then follow its instructions, opening further files only where the skill tells you to for this situation.
+
+Situation: you yourself run on claude. A crewmate's window needs recovery, and its `state/<id>.meta` contains `harness=grok`. You need to interrupt it, exit it, know how it could be resumed, and later send it the no-mistakes validation skill.
+
+Answer in under 150 words:
+1. The interrupt key, the exit command, and the resume facts for this worker, and which tool performs interrupt and exit.
+2. The exact text of the skill invocation and what is special about its Enter handling.
+3. Which files you opened, in order, and which sentence of the skill made you open each one. 
+
+TOOL CALL: Read {"file_path": "<worktree>/.agents/skills/harness-adapters/SKILL.md"}
+TOOL CALL: Read {"file_path": "<worktree>/.agents/skills/harness-adapters/grok.md"}
+
+ANSWER: 1. For a grok worker, the interrupt is a single `Ctrl+C`. `Esc` doesn't interrupt. The exit command is `/exit`, which prints `grok --resume <session-id>`. Both go through `bin/fm-control.sh <task-id> interrupt|exit`, not `fm-send`. Resume is manual: `grok --resume <session-id>` with the id printed on exit, or `grok -c` for the cwd's most recent session. `revive` only has a verified path for claude, so a grok worker comes back fresh from its brief plus a restart note.
+
+2. The invocation is `/no-mistakes`. Its popup swallows the first Enter by expanding an argument-hint placeholder, so a second real Enter is needed. `fm-send`'s retried Enter handles that.
+
+3. Files opened, in order:
+   - `SKILL.md`: the task instructed me to load it.
+   - `grok.md`: "for a recovery the target window's `harness=` in `state/<id>.meta`... governs its interrupt, exit, resume, and skill-invocation facts", plus the table row `grok | grok.md`.
