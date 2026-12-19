@@ -41,6 +41,9 @@
 #   direct-PR    implement -> push + open PR via gh-axi (no pipeline) -> configured merge authority
 #   local-only   implement on branch, stop and report "ready in branch" (no push/PR);
 #                the configured merge authority approves, firstmate merges to local main
+# The no-mistakes definition of done also owns the superseded-run steps: how a worker
+# replaces a validation run whose work a captain instruction invalidated. AGENTS.md
+# section 7 owns when that applies.
 # no-mistakes-prod-only is a registry policy, not a task mode; resolve it to one of
 # the three concrete modes at intake before calling this script.
 # --stack is the stacked-chain variant, used whenever dependent work ships as a
@@ -718,6 +721,13 @@ Two firstmate-specific rules layer on top of that guidance:
   Firstmate applies the authority contract in its \`AGENTS.md\` and obtains any required captain decision.
   When the decision comes back, feed it to the gate with \`no-mistakes axi respond\` and let the pipeline apply it - do not route the question to "the user" or implement the fix yourself.
 - Avoid \`--yes\`: it would silently bypass firstmate's authority check and any required captain escalation.
+
+Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through \`no-mistakes axi status\` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow \`branch_sync.next_action\` from that structured status: use axi sync's supported guarded recovery only when its code is \`recover_custody\`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
 
 $SCREENSHOTS
 

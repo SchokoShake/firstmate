@@ -2,7 +2,7 @@
 name: ask-user-authority
 description: >-
   Agent-only decision procedure for ask-user findings.
-  Use before deciding any ask-user finding, regardless of the project's yolo posture, to distinguish corrections within accepted intent from product or engineering contract expansion that requires the captain.
+  Use before deciding any ask-user finding or sending a worker its answer, regardless of the project's yolo posture, to distinguish corrections within accepted intent from product or engineering contract expansion that requires the captain.
 user-invocable: false
 metadata:
   internal: true
@@ -10,7 +10,7 @@ metadata:
 
 # ask-user-authority
 
-This skill is the single owner of the decision procedure for ask-user findings.
+This skill is the single owner of the decision procedure for ask-user findings and of the steps for answering one.
 The concise standing authority boundary remains always loaded in `AGENTS.md` section 7.
 
 ## Decide who has authority
@@ -44,6 +44,17 @@ State all five of these elements in one concise, evidence-first escalation:
 5. A recommendation with the reason it best serves the accepted intent.
 
 Do not relay reviewer labels or gate output as if they settled the decision.
+
+## Answer the worker
+
+Whoever made the decision, send the same worker one exact answer through `bin/fm-send.sh`:
+
+1. Name the decision key, step, action, affected finding IDs, instructions where needed, and exact response command.
+2. Pass `--resolve-key` so the worker's open decision record closes at answer time.
+3. Forbid `--yes`, and require the matching `resolved` event.
+4. Require the worker to process every synchronous return until completion or a genuinely new escalation.
+
+Resume fleet supervision immediately after the answer lands.
 
 ## Classification examples
 

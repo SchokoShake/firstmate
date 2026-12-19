@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # Bind an intentional custom watcher check to its current bytes.
+# This header owns the rules for a custom state/<id>.check.sh that firstmate writes:
+#   - keep it an ordinary single-link file (no symlink, no hard link), mode 0700;
+#   - print one line only when firstmate should wake, and nothing otherwise;
+#   - finish before FM_CHECK_TIMEOUT (docs/configuration.md);
+#   - run this script after writing it and again after every edit: the watcher runs
+#     only the registered bytes and reports any other check as unauthenticated.
 # Usage: fm-check-register.sh <id>
 set -u
 

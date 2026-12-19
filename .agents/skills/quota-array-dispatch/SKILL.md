@@ -12,9 +12,9 @@ metadata:
 # quota-array-dispatch
 
 This skill is the single owner of the completion-aware profile-array selection procedure.
-`AGENTS.md` section 4 owns the always-loaded intake boundary, load trigger, malformed-config refusal, every-candidate accounting, and strongest-reasoning/tie safety rules.
+Firstmate alone resolves a matched array; `AGENTS.md` section 4 keeps only the load trigger, the routing precedence, and the malformed-config refusal.
 `harness-adapters` owns harness verification, model/provider discovery, and effort fallback.
-`quota-axi` remains data-only, reports whatever granularity the vendor supplies, and never recommends, selects, ranks, or infers a route.
+`quota-axi` owns how model or product windows relate to bounding account windows, remains data-only, reports whatever granularity the vendor supplies, and never recommends, selects, ranks, or infers a route.
 Do not add a daemon, opaque composite score, routing wrapper, hard-coded model-specific policy, or producer-side route recommendation.
 Deterministic shell owns only schema, configuration, and version validation plus concrete spawn safeguards; every model-to-provider, provider-to-credential, and quota-applicability relation is yours to establish transparently and to show your evidence for.
 
@@ -56,6 +56,7 @@ A listed account whose folder is missing on this host is concrete evidence that 
 
 Deterministic shell must never map a model to a provider, a provider to a credential store, or a name prefix to a family.
 You establish those relations yourself, in the open, from the candidate's own authoritative catalog (`harness-adapters` owns the per-harness discovery surface) plus the one intake snapshot.
+Never infer a credential store, provider family, or quota mapping from a harness, model, or source name.
 Name the evidence for each relation you assert so the conclusion is inspectable.
 
 1. Confirm the catalog lists the candidate's model and record the provider family it reports.
@@ -76,7 +77,7 @@ A Pi-hosted family may authenticate through the vendor's own store with no `pi:`
 Uncertainty and ineligibility are different findings:
 
 - No model-level window, no matching auth source, an absent `state.authStatus`, an unmeasurable or `unknown` scope, or a surface quota-axi does not model at all is disclosed uncertainty.
-  Keep the candidate eligible, state the unknown, and prefer known sustainable evidence when otherwise comparable.
+  Keep the candidate eligible, state the unknown, never turn it into a credential or login escalation, and prefer known sustainable evidence when otherwise comparable.
 - An expired credential is a short-lived session token the owning vendor renews on next use, not a sign-out.
 - Only concrete contradictory evidence blocks: an authoritative catalog proving the model unsupported, or proof that the credential the candidate actually selects is unusable.
 - Reserve login wording for that proven-unusable case, and name the harness, model, surface, and evidence.
@@ -84,7 +85,7 @@ Uncertainty and ineligibility are different findings:
 When a credential's local classification is the only thing standing between a candidate and a block, get ground truth before blocking.
 `bin/fm-vendor-auth-probe.sh` is the only approved vendor-credential probe; its `--help` owns the registered probes and mechanics.
 It takes no harness, model, or provider and returns a fact, not a route: only `authenticated` and `unauthenticated` are ground truth, while `indeterminate`, `timeout`, and `unavailable` establish nothing and must never be read as either outcome.
-Never launch a vendor CLI yourself, and never probe a credential store the candidate does not use.
+Never launch a vendor CLI yourself or another harness's CLI to judge a candidate, and never probe a credential store the candidate does not use.
 
 ## Pace semantics
 
@@ -125,5 +126,6 @@ Never use headroom, runway, pace, or reserve to silently replace that reasoning 
    Report duplicate concrete profiles as a configuration error.
 
 Account for every candidate visibly before selecting or escalating, naming its catalog evidence, provider relation, applicable quota and authentication facts, remaining uncertainty, fit and reasoning class, effective headroom, usable runway, likely-completion reasoning, and later pace or reserve evidence when used.
+Never omit a candidate, guess, fall back silently, or call the result quota-informed without that account.
 A blocked credential report must name `harness`, `model`, authentication surface, and concrete failure evidence; never emit a bare `Grok unauthenticated` statement.
 Never conclude with an unexplained "best quota" label.
