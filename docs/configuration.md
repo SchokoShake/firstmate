@@ -309,8 +309,9 @@ There is no shared learnings file by captain decision.
 
 ## On-demand notes (data/notes/&lt;topic&gt;.md)
 
-Captain preferences and fleet-local facts that matter only when one topic comes up live as plain notes in a home's gitignored `data/notes/<topic>.md`, out of the startup memory files.
-Each note keeps one index line in the memory file its entries left, naming the note and when to read it, and firstmate reads the note with its file tool when that topic comes up.
+Entries of a home's own `data/captain.md` and `data/learnings.md` that matter only when one topic comes up live as plain notes in that home's gitignored `data/notes/<topic>.md`, out of the startup memory files.
+Each note keeps one index line in the file its entries left, naming the note and when to read it, and firstmate reads the note with its file tool when that topic comes up.
+An entry of `data/captain-shared.md` never moves to a note, because notes are per-home and nothing propagates them to a secondmate.
 The internal [`stow` skill](../.agents/skills/stow/SKILL.md) owns when an entry moves into a note, why a note is preferred over a local skill, and how the move is made.
 
 ## Worker brief standards (data/brief-standards.md / data/project-notes/&lt;repo&gt;.md)

@@ -147,7 +147,7 @@ Every test must hold for a candidate:
 Approved project-level destinations are not produced by stow: they ship normally through that project's own registered delivery path.
 Resolve `home_root` to `$FM_HOME` when it is set and otherwise to the Firstmate code root, and anchor every destination path and git check below to that root with `git -C "$home_root"`.
 
-- A plain on-demand note at `data/notes/<topic>.md` in the active home, the preferred destination for a conditional captain preference or fleet-local fact.
+- A plain on-demand note at `data/notes/<topic>.md` in the active home, the preferred destination for a conditional entry of this home's own `data/captain.md` or `data/learnings.md`.
   Claude Code re-attaches every invoked skill after each compaction for the rest of the session, while a file read is not re-attached, so a note costs context only in the turns that read it.
   `data/` is gitignored as a whole, so the note needs no exclude rule, but confirm with `git -C "$home_root" check-ignore` that its path is ignored before writing private content into it.
   Keep one note per topic; its trigger is exactly one short index line in the memory file its entries left, naming the note and when to read it with the file tool, such as "Read `data/notes/<topic>.md` before dispatching or deciding on <topic> work", and that line stays and counts against the budget.
@@ -164,7 +164,8 @@ Resolve `home_root` to `$FM_HOME` when it is set and otherwise to the Firstmate 
 - A project-level skill in the project's own repository, for situation-conditional knowledge within one project, through the same ship-task path.
 
 Forbidden destinations: any firstmate-repo-tracked skill per the hard rule; firstmate's own `AGENTS.md`, which is always-loaded for every fleet session; `docs/` alone, which is never agent-loaded on demand, though a skill body may point into docs for depth; and any committed surface for private content.
-A note, brief-standards file, or local skill exists only in this home, so offloading an entry out of `data/captain-shared.md` removes it from every inheriting home's always-injected memory: the proposal must say so, and the default for shared entries is keep.
+A note or brief-standards file takes entries only from this home's own `data/captain.md` and `data/learnings.md`, never from `data/captain-shared.md`, because it exists only in this home and nothing propagates it to a secondmate.
+A local skill exists only in this home too, so offloading an entry out of `data/captain-shared.md` removes it from every inheriting home's always-injected memory: the proposal must say so, and the default for shared entries is keep.
 
 ### Flow: reduce, approve, migrate, remove
 
@@ -173,13 +174,13 @@ A note, brief-standards file, or local skill exists only in this home, so offloa
    Autonomously relocate it only by adding it to an already-existing allowed JIT note, or by routing it through a project's established delivery path to its existing owning `AGENTS.md`, then confirming that destination holds the quoted entry before removing the memory entry.
    A destination that needs creation, uncompleted project delivery, or any other future work is not live and cannot count as relief, so continue with the next archival or eviction rung instead of leaving an over-budget proposal pending.
 2. Propose pinned relocation only.
-   For a pinned candidate, propose a `data/notes/` note, or the brief-standards files for a worker standard, unless the captain has asked for a skill.
+   For a pinned candidate of `data/captain.md` or `data/learnings.md`, propose a `data/notes/` note, or the brief-standards files for a worker standard, unless the captain has asked for a skill.
    Append a `proposed-offload` section with the same fields to the completion receipt and create or refresh one durable captain-held backlog item using `tasks-axi add`, `bin/fm-captain-hold.sh <id> --reason "<reason>"`, `tasks-axi show <id> --full`, and `tasks-axi update <id> --body-file <path>` as appropriate.
    Hold it through that script rather than `tasks-axi hold` so the item carries the same lapse deadline every other captain hold does, and so a refresh keeps a deadline the clock has not reached.
    Preserve each candidate's approval state in that item, and require explicit plain-chat approval for that named item before any migration.
    If the captain never answers, nothing migrates and the held item persists, but it is never treated as budget relief.
 3. Migrate an approved pinned candidate outside this pass.
-   For a note or brief-standards destination, confirm with `git -C "$home_root" check-ignore` that its path is ignored, then add the quoted entry to that file, creating it when absent, and for a `data/notes/` note write its one index line into the memory file the entry is leaving unless the note already has one.
+   For a note or brief-standards destination, confirm with `git -C "$home_root" check-ignore` that its path is ignored, then add the quoted entry to that file, creating it when absent, and for a `data/notes/` note write its one index line into the `data/captain.md` or `data/learnings.md` the entry is leaving unless the note already has one.
    For an approved local skill, re-validate the destination under `home_root` for both index absence with `git -C "$home_root"` and filesystem collision absence.
    Before creating the destination or writing any private content, resolve the exclude file with `git -C "$home_root" rev-parse --git-path info/exclude`, append the destination directory path to it, and verify the future `SKILL.md` path is ignored with `git -C "$home_root" check-ignore`.
    Only after that verification succeeds, create the destination and write the `SKILL.md` with its precise description trigger, then confirm the skill appears in a fresh session's skill index.
