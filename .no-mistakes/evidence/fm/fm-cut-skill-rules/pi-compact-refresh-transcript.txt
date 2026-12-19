@@ -1,0 +1,15 @@
+startup: baseline file = 2946749 sha256:8a19f5bd921802aea87769302b67db5b5d4d597bb4eaf6fdeba7ffe2dc99fdf0 
+startup: base AGENTS.md sha256 = 8a19f5bd921802aea87769302b67db5b5d4d597bb4eaf6fdeba7ffe2dc99fdf0
+landed: target AGENTS.md sha256 = 1be23a3ff913c46a3610686bfbefa9b9068859ed1f86ab63522292c4b186b308
+compact digest saved to ~/.no-mistakes/evidence/01MA7VKQDPTG74T1W0NH9H2AK2/pi-compact-refresh-digest.txt (668 lines)
+PASS: refresh header emitted (present)
+PASS: rule 1 (in-context skill counts as loaded) delivered verbatim (present)
+PASS: rule 2 (no large reference skill in primary) delivered verbatim (present)
+PASS: trimmed section 12 trigger keeps the projects/ boundary (present)
+PASS: '## Maintaining this file' heading delivered (present)
+PASS: Maintaining pointer at firstmate-coding-guidelines delivered (present)
+PASS: removed section 12 sentence no longer delivered (absent)
+PASS: removed Maintaining sentence no longer delivered (absent)
+PASS: rules sit at the top of section 13 (header line 512 < rule1 515 < rule2 516 < first bullet 518)
+PASS: delivered contract is byte-identical to the target AGENTS.md (62209 bytes)
+driver result: rc=0

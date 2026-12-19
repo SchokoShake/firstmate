@@ -1,0 +1,40 @@
+=== sizes (git object sizes of AGENTS.md) ===
+base   a7ff39596b28df87de0ffca8599dadd747ef1a0f AGENTS.md: 62292 bytes
+target 5b5c38e3124db57ff1056017c9008f5b46ce202d AGENTS.md: 62209 bytes
+
+=== S1: helper on this branch's AGENTS.md (origin/HEAD = base) ===
+merge-base HEAD origin/HEAD: a7ff39596b28df87de0ffca8599dadd747ef1a0f
+exit=0
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-agentsmd-drive.77T3NB/s1
+AGENTS.md sha256 before=1be23a3ff913c46a3610686bfbefa9b9068859ed1f86ab63522292c4b186b308 after=1be23a3ff913c46a3610686bfbefa9b9068859ed1f86ab63522292c4b186b308 size_after=62209
+AGENTS.md byte-identical after helper run: yes
+git status --porcelain: []
+
+=== S2 (adversarial): the two new rules added WITHOUT the section 12 / Maintaining cuts ===
+inserted rule lines: 2; additions-only AGENTS.md size: 62807 bytes
+exit=1
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-agentsmd-drive.77T3NB/s2
+over budget: AGENTS.md in /tmp/fm-agentsmd-drive.77T3NB/s2 is 62807 bytes, over the 12000-byte budget and larger than the 62292 bytes where this branch left the default branch; cut it to 62292 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+
+=== S3 (adversarial): this branch's AGENTS.md with the kept '## Maintaining this file' heading renamed ===
+mutant size before helper: 62213
+exit=1
+updated: added ## Maintaining this file to AGENTS.md in /tmp/fm-agentsmd-drive.77T3NB/s3
+over budget: AGENTS.md in /tmp/fm-agentsmd-drive.77T3NB/s3 is 63101 bytes, over the 12000-byte budget and larger than the 62292 bytes where this branch left the default branch; cut it to 62292 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+mutant size after helper: 63101
+tail of mutant AGENTS.md after helper:
+
+## Maintaining this file
+
+This file holds only what almost every session needs and the code cannot show: what the project is in one short paragraph, plain commands to set up, test, lint, and run, hard rules, pitfalls that already cost someone time, and a short map with one line per folder or entry point.
+It never holds how a feature works, feature lists or history, design narrative, balance numbers or measurement results, or long tool option lists; those live in the code, tests, PRs, the README, or a `docs/` file with a one-line pointer here saying when to read it.
+A normal feature change does not touch this file: add a line only for a new command, hard rule, or pitfall the next session would otherwise hit, and cut something when the file nears its budget.
+Budget: 12000 bytes; a file over it may shrink but never grow, and one under it may not cross it, so cut before adding.
+
+=== S3 control: unmodified target tail (heading kept) ===
+
+## Maintaining this file
+
+`firstmate-coding-guidelines` owns what belongs here and its size discipline; every edit preserves every safety boundary.
