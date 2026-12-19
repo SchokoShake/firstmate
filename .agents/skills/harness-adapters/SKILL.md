@@ -19,7 +19,7 @@ The files sit in `.agents/skills/harness-adapters/` under the firstmate code roo
 
 | Harness | File |
 |---|---|
-| claude | [`claude.md`](claude.md) |
+| claude | [`claude-code.md`](claude-code.md) |
 | codex | [`codex.md`](codex.md) |
 | opencode | [`opencode.md`](opencode.md) |
 | pi, pi-signed | [`pi.md`](pi.md) |
@@ -97,7 +97,7 @@ When changing any watcher-arm PreToolUse hook, validate the real harness behavio
 
 Claude exposes built-in delegation, scheduling, and worktree tools that a primary session can use to create work with no `state/<id>.meta`, which makes the whole guard stack inert because every guard counts that metadata.
 The shipped mechanism is `bin/fm-subagent-pretool-check.sh`, a primary-home PreToolUse guard that denies a delegation-SHAPED tool name.
-Claude primaries should also use an untracked per-home local `permissions.deny` list as hardening for known Claude delegation tools, because it removes them from the model's schema so they are never offered; `claude.md` records the verified deny keys.
+Claude primaries should also use an untracked per-home local `permissions.deny` list as hardening for known Claude delegation tools, because it removes them from the model's schema so they are never offered; `claude-code.md` records the verified deny keys.
 That deny list must not ship in tracked `.claude/settings.json` because it is Claude-only rather than harness-agnostic, and because tracked project settings propagate into linked worktrees where they disarm legitimate crewmates.
 `docs/subagent-guard.md` owns the full contract, the local deny-list recommendation, the `FM_ALLOW_SUBAGENT=1` escape hatch, and the per-harness applicability review.
 

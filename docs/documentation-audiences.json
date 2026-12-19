@@ -157,7 +157,7 @@
       "audience": "agent-runtime"
     },
     {
-      "path": ".agents/skills/harness-adapters/claude.md",
+      "path": ".agents/skills/harness-adapters/claude-code.md",
       "audience": "agent-runtime"
     },
     {

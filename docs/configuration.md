@@ -488,7 +488,7 @@ It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`,
    Run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude`, complete login with `/login` and the onboarding it walks through, then `/exit`.
    Then start it there once more the way workers launch, `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude --dangerously-skip-permissions`, accept its one-time confirmation if it shows one, and `/exit`.
    Run that second start inside the main checkout of a project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks); if Claude Code asks whether to trust that folder, answer yes, because a worker cannot answer that prompt itself.
-   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as the [`harness-adapters` claude file](../.agents/skills/harness-adapters/claude.md) describes.
+   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as the [`harness-adapters` claude file](../.agents/skills/harness-adapters/claude-code.md) describes.
 4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
 5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
 
