@@ -1,0 +1,10 @@
+## new regression tests with bin/fm-spawn.sh put back to the base commit
+ok - fm-spawn: a spawn that stops before publishing its record hands its clean lease back
+ok - fm-spawn: an aborted spawn keeps the lease on a slot with uncommitted work rather than discarding it
+not ok - the worker's copy still passes for a live home, so its idle session gets keep-warm turns
+exit 1
+## new regression tests with bin/fm-home-seed.sh put back to the base commit
+ok - fm-spawn: an aborted spawn keeps the lease on a slot with uncommitted work rather than discarding it
+ok - fm-spawn: a worker in a retired secondmate home's slot is not taken for that home
+not ok - after a worker used the slot, seeding home '-' adopted the retired one's records
+exit 1

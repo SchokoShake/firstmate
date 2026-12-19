@@ -1,0 +1,82 @@
+{"t":"22:35:11","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:35:20","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:35:23","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:27","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:30","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:37","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:35:40","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:43","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:46","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:49","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:49","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:35:50","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"watcher wake","reason":["check: rearm-resurface"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:35:50","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2788481.1797716121.4EMRu2"}
+{"t":"22:35:50","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:35:53","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:35:56","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:00","cwd":null,"tools":0,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:00","cwd":"<lab>/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:00","cwd":null,"tools":0,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:03","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:07","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:10","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:13","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:14","cwd":"<lab>/firstmate","tools":13,"kind":"watcher wake","reason":["check: rearm-resurface"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:36:14","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2922991.1797716161.PfooYM"}
+{"t":"22:36:14","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:36:14","cwd":null,"tools":0,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:15","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:18","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:18","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:21","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:22","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:24","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:25","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:27","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:28","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:30","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:31","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:34","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:34","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:37","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:38","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:40","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:41","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:43","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:44","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:46","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:49","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:52","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:55","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:36:55","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"watcher wake","reason":["check: rearm-resurface"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:36:55","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:55","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2965577.1797716176.nEriZj"}
+{"t":"22:36:55","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:36:56","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"watcher wake","reason":["check: rearm-resurface"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:36:56","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 4 --recovery-generation 3028508.1797716215.z9073A"}
+{"t":"22:36:56","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:36:59","cwd":"<lab>/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:36:59","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:00","cwd":"<lab>/firstmate","tools":13,"kind":"watcher wake","reason":["signal: <lab>/firstmate/state/kwbase-worker.turn-ended <lab>/firstmate/state/kwbase-worker2.turn-ended"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:37:00","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3036966.1797716220.iB3XQa"}
+{"t":"22:37:00","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:37:02","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:05","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:09","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:12","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:15","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:18","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:21","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:25","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:28","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:31","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:34","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:39","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"prompt","reason":[],"ran":null}
+{"t":"22:37:42","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:45","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:46","cwd":"<lab>/firstmate","tools":13,"kind":"watcher wake","reason":["signal: <lab>/firstmate/state/kwbase-worker2.turn-ended"],"ran":"bin/fm-wake-handle.sh"}
+{"t":"22:37:46","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":"bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 3069472.1797716266.0xppah"}
+{"t":"22:37:46","cwd":"<lab>/firstmate","tools":13,"kind":"tool result","reason":[],"ran":null}
+{"t":"22:37:48","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:51","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}
+{"t":"22:37:55","cwd":"<lab>/h/.treehouse/firstmate-be0e62/1/firstmate","tools":13,"kind":"keep-warm notice","reason":[],"ran":null}

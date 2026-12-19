@@ -1,0 +1,15 @@
+firstmate commit: 864b8b956604c3489035a58d959fc9b62fd67baa
+teardown kwwfix-mate complete (window firstmate:fm-kwwfix-mate, worktree <lab>/h/.treehouse/firstmate-ea19c8/1/firstmate)
+marker left in the slot: kwwfix-mate
+keep-warm turns the slot's own secondmate had before it was retired: 1
+spawned kwwfix-scout harness=claude kind=scout window=firstmate:fm-kwwfix-scout worktree=<lab>/h/.treehouse/firstmate-ea19c8/1/firstmate
+scout is in the retired home's slot
+keep-warm turns the idle scout got in 75s: 0
+scout transcript entries carrying the keep-warm notice: 0
+primary woken 22:42:15  signal: <lab>/firstmate/state/kwwfix-scout.status <lab>/firstmate/state/kwwfix-scout.turn-ended
+primary wakes naming the scout: 1
+primary watcher triage log:
+[2026-12-19T22:42:22+0100] absorbed stale (done, unchanged since its last surfaced wake): firstmate:fm-kwwfix-scout
+[2026-12-19T22:42:31+0100] absorbed stale (done, unchanged since its last surfaced wake): firstmate:fm-kwwfix-scout
+[2026-12-19T22:42:40+0100] absorbed stale (done, unchanged since its last surfaced wake): firstmate:fm-kwwfix-scout
+driver exit 0

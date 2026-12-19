@@ -1,0 +1,26 @@
+  Ran 2 shell commands
+● READY
+✻ Crunched for 0s · done 10:36 PM
+● Stop hook feedback
+● Captain, shipshape.
+✻ Worked for 0s · done 10:36 PM
+● Stop hook feedback
+● Captain, shipshape.
+✻ Crunched for 0s · done 10:36 PM
+● Stop hook feedback
+● Captain, shipshape.
+✻ Sautéed for 0s · done 10:36 PM
+● Stop hook feedback
+● Captain, shipshape.
+✻ Crunched for 0s · done 10:36 PM
+● Stop hook feedback
+● Captain, shipshape.
+✻ Cooked for 0s · done 10:37 PM
+● Stop hook feedback
+  Ran 2 shell commands
+● READY
+✻ Worked for 0s · done 10:37 PM
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle)

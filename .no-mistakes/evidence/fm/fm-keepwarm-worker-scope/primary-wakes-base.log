@@ -1,0 +1,29 @@
+firstmate commit: a726e92358b43adbe3d7bc38fcf77c26938e0cca
+teardown kwwbase-mate complete (window firstmate:fm-kwwbase-mate, worktree <lab>/h/.treehouse/firstmate-22ac68/1/firstmate)
+marker left in the slot: kwwbase-mate
+keep-warm turns the slot's own secondmate had before it was retired: 1
+spawned kwwbase-scout harness=claude kind=scout window=firstmate:fm-kwwbase-scout worktree=<lab>/h/.treehouse/firstmate-22ac68/1/firstmate
+scout is in the retired home's slot
+keep-warm turns the idle scout got in 75s: 23
+scout transcript entries carrying the keep-warm notice: 47
+primary woken 22:42:15  signal: <lab>/firstmate/state/kwwbase-scout.status <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:18  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:23  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:28  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:31  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:36  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:41  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:43  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:46  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:52  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:42:57  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:04  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:10  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:13  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:16  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:19  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary woken 22:43:22  signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+primary wakes naming the scout: 17
+primary watcher triage log:
+[2026-12-19T22:43:00+0100] absorbed benign signal: <lab>/firstmate/state/kwwbase-scout.turn-ended
+driver exit 0

@@ -1,0 +1,163 @@
+firstmate commit: 864b8b956604c3489035a58d959fc9b62fd67baa
+claude: 2.1.353 (Claude Code)   treehouse: v3.1.8   tmux 3.4
+
+=== 1. A worker uses a fresh slot; the pool then takes the slot back while its record stays behind
+$ bin/fm-spawn.sh kwfix-old <lab>/firstmate --mode direct-PR --yolo off
+warning: <lab>/firstmate/data/kwfix-old/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode direct-PR - confirm its definition of done matches
+notice: kwfix-old ships mode=direct-PR while the standing posture for firstmate is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+spawned kwfix-old harness=claude kind=ship mode=direct-PR yolo=off window=firstmate:fm-kwfix-old worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+$ env FM_HOME=<lab>/firstmate bin/fm-control.sh kwfix-old exit
+stopped kwfix-old harness=claude backend=tmux endpoint=firstmate:fm-kwfix-old worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+$ treehouse return --force <lab>/h/.treehouse/firstmate-32f868/1/firstmate
+🌳 Terminated lingering processes: bash (2762801)
+🌳 Worktree returned to pool.
+[exit 0]
+
+=== 2. A secondmate is seeded into that slot, seeded again in place, and launched
+$ env FM_SECONDMATE_CHARTER=charter of the mate FM_SECONDMATE_SCOPE=scope of the mate bin/fm-home-seed.sh kwfix-mate - alpha
+🌳 Setting up worktree...
+🌳 Leased worktree at ~/.treehouse/firstmate-32f868/1/firstmate. Run 'treehouse return ~/.treehouse/firstmate-32f868/1/firstmate' to release it.
+scaffolded: <lab>/firstmate/data/kwfix-mate/brief.md (secondmate charter)
+home=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT secondmate home is the slot the worker used                yes
+$ bin/fm-home-seed.sh kwfix-mate <lab>/h/.treehouse/firstmate-32f868/1/firstmate alpha
+home=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT re-seeding a live home in place                            accepted
+$ bin/fm-spawn.sh kwfix-mate --secondmate
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  repair missing watcher supervision according to the session-start block for this harness; do not use shell &.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+spawned kwfix-mate harness=claude kind=secondmate mode=secondmate yolo=off window=firstmate:fm-kwfix-mate worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT live secondmate: marker after spawn                        kwfix-mate
+RESULT live secondmate: keep-warm turns delivered                 3
+
+=== 3. The stale worker record tries to relaunch into the live secondmate's home
+$ bin/fm-spawn.sh kwfix-old --relaunch
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+error: task kwfix-old's recorded worktree <lab>/h/.treehouse/firstmate-32f868/1/firstmate is no longer its own: the pool leases <lab>/h/.treehouse/firstmate-32f868/1/firstmate to kwfix-mate, task kwfix-mate's own recorded claim on that same working copy, not to this record's claim fm-task:kwfix-old:l1797716109.2762837.21532; refusing to launch a replacement inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh kwfix-old --retire-record, or spawn a fresh task from its branch
+[exit 1]
+RESULT stale record: spawn --relaunch exit                        1
+$ env FM_HOME=<lab>/firstmate bin/fm-control.sh kwfix-old revive
+error: task kwfix-old's recorded worktree <lab>/h/.treehouse/firstmate-32f868/1/firstmate is no longer its own: the pool leases <lab>/h/.treehouse/firstmate-32f868/1/firstmate to kwfix-mate, task kwfix-mate's own recorded claim on that same working copy, not to this record's claim fm-task:kwfix-old:l1797716109.2762837.21532; refusing to revive a worker inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh kwfix-old --retire-record, or spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim
+[exit 1]
+RESULT stale record: revive exit                                  1
+RESULT live secondmate: marker after the refused relaunch         kwfix-mate
+$ bin/fm-teardown.sh kwfix-old --retire-record
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+retire-record: removed <lab>/firstmate/state/kwfix-old.turn-ended
+retire-record: removed <lab>/firstmate/state/kwfix-old.harness-session
+retire-record: removed <lab>/firstmate/state/kwfix-old.meta
+retire-record: removed /tmp/fm-kwfix-old
+retired record kwfix-old (the pool leases <lab>/h/.treehouse/firstmate-32f868/1/firstmate to kwfix-mate, task kwfix-mate's own recorded claim on that same working copy, not to this record's claim fm-task:kwfix-old:l1797716109.2762837.21532); left working copy <lab>/h/.treehouse/firstmate-32f868/1/firstmate, its pool lease, and every process in it untouched
+Backlog: kwfix-old just finished. Update data/backlog.md - move kwfix-old to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+[exit 0]
+
+=== 4. The live secondmate is relaunched, then supervises a child of its own
+$ env FM_HOME=<lab>/firstmate bin/fm-control.sh kwfix-mate relaunch
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+relaunched kwfix-mate harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-kwfix-mate worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT live secondmate: marker after relaunch                     kwfix-mate
+RESULT live secondmate: new session holds the lock                yes
+RESULT live secondmate: keep-warm turns since relaunch            3
+$ (from the secondmate home) bin/fm-spawn.sh kwfix-child projects/alpha --mode direct-PR --yolo off
+warning: <lab>/h/.treehouse/firstmate-32f868/1/firstmate/data/kwfix-child/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode direct-PR - confirm its definition of done matches
+spawned kwfix-child harness=claude kind=ship mode=direct-PR yolo=off window=firstmate:fm-kwfix-child worktree=<lab>/h/.treehouse/alpha-787fa8/1/alpha
+RESULT live secondmate: auto-arm watcher wakes delivered          1
+alpha: already current
+teardown kwfix-child complete (window firstmate:fm-kwfix-child, worktree <lab>/h/.treehouse/alpha-787fa8/1/alpha)
+Backlog: kwfix-child just finished. Update data/backlog.md - move kwfix-child to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+
+=== 5. The secondmate is retired; its home goes back to the pool
+$ bin/fm-teardown.sh kwfix-mate
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+🌳 Terminated lingering processes: claude (2834904), bash (2889924)
+🌳 Worktree returned to pool.
+teardown kwfix-mate complete (window firstmate:fm-kwfix-mate, worktree <lab>/h/.treehouse/firstmate-32f868/1/firstmate)
+[exit 0]
+RESULT retired home: marker left in the pool slot                 kwfix-mate
+base  main  (repository default)
+1     available    ~/.treehouse/firstmate-32f868/1/firstmate  (detached)
+
+=== 6. The primary session starts, idles, and gets keep-warm turns
+RESULT primary: keep-warm turns delivered                         3
+
+=== 7. A worker is launched into the retired home's slot, finishes, and sits idle for 30s
+$ bin/fm-spawn.sh kwfix-worker <lab>/firstmate --mode direct-PR --yolo off
+warning: <lab>/firstmate/data/kwfix-worker/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode direct-PR - confirm its definition of done matches
+notice: kwfix-worker ships mode=direct-PR while the standing posture for firstmate is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+spawned kwfix-worker harness=claude kind=ship mode=direct-PR yolo=off window=firstmate:fm-kwfix-worker worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT worker landed in the retired home's slot                   yes
+RESULT worker slot: marker after launch                           absent
+RESULT worker: real prompt turns                                  1
+RESULT worker: keep-warm turns while idle                         0
+RESULT worker: turn-end signals sent to the primary               1
+RESULT worker: holds the retired home's session lock              no
+RESULT primary: auto-arm outcome record                           epoch=3 outcome=arming
+RESULT primary: watcher wakes delivered in all                    1
+RESULT primary: watcher wakes that name the idle worker           0
+  primary woken 22:36:14  check: rearm-resurface
+--- worker pane
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   ~/.treehouse/firstmate-32f868/1/firstmate
+❯ FIRSTMATE_OP: v1 launch-brief: Reply READY and wait.
+● READY
+✻ Worked for 0s · done 10:36 PM
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── fm-kwfix-worker ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+RESULT leftover data/config/projects/parent record changed        0
+RESULT leftover state/ files changed or added                     0
+
+=== 8. The worker is torn down and a new secondmate asks for that slot
+<lab>/firstmate: already current
+teardown kwfix-worker complete (window firstmate:fm-kwfix-worker, worktree <lab>/h/.treehouse/firstmate-32f868/1/firstmate)
+Backlog: kwfix-worker just finished. Update data/backlog.md - move kwfix-worker to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+[exit 0]
+$ env FM_SECONDMATE_CHARTER=charter of the new mate FM_SECONDMATE_SCOPE=scope of the new mate bin/fm-home-seed.sh kwfix-newmate - alpha
+🌳 Setting up worktree...
+🌳 Leased worktree at ~/.treehouse/firstmate-32f868/1/firstmate. Run 'treehouse return ~/.treehouse/firstmate-32f868/1/firstmate' to release it.
+error: <lab>/h/.treehouse/firstmate-32f868/1/firstmate/.fm-secondmate-parent is left over from a retired secondmate (no .fm-secondmate-home beside it); clear that home's leftover records before seeding it
+🌳 Worktree returned to pool.
+[exit 1]
+RESULT new secondmate seeded with home '-': exit                  1
+$ env FM_SECONDMATE_CHARTER=charter of the new mate FM_SECONDMATE_SCOPE=scope of the new mate bin/fm-home-seed.sh kwfix-newmate <lab>/h/.treehouse/firstmate-32f868/1/firstmate alpha
+error: <lab>/h/.treehouse/firstmate-32f868/1/firstmate/.fm-secondmate-parent is left over from a retired secondmate (no .fm-secondmate-home beside it); clear that home's leftover records before seeding it
+[exit 1]
+RESULT new secondmate seeded with home 'slot': exit               1
+RESULT retired mate's backlog                                     work queued for the retired mate
+RESULT retired mate's charter kept                                1
+
+=== 9. Auto-arm: a worker launched into a retired home that still holds a task record
+$ bin/fm-spawn.sh kwfix-worker2 <lab>/firstmate --mode direct-PR --yolo off
+warning: <lab>/firstmate/data/kwfix-worker2/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode direct-PR - confirm its definition of done matches
+notice: kwfix-worker2 ships mode=direct-PR while the standing posture for firstmate is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+spawned kwfix-worker2 harness=claude kind=ship mode=direct-PR yolo=off window=firstmate:fm-kwfix-worker2 worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT worker: auto-arm record inside its copy                    none
+RESULT worker: fleet watcher wakes delivered to it                0
+RESULT leftover task record still there                           yes
+
+=== 10. A worker already running in a marked slot (launched before the fix) is relaunched
+$ env FM_HOME=<lab>/firstmate bin/fm-control.sh kwfix-worker2 relaunch --note carry on
+warning: <lab>/firstmate/data/kwfix-worker2/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode direct-PR - confirm its definition of done matches
+notice: kwfix-worker2 ships mode=direct-PR while the standing posture for firstmate is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+relaunched kwfix-worker2 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-kwfix-worker2 worktree=<lab>/h/.treehouse/firstmate-32f868/1/firstmate
+[exit 0]
+RESULT relaunched worker: marker                                  absent
+RESULT relaunched worker: keep-warm turns while idle              0
+
+done
+driver exit 0
