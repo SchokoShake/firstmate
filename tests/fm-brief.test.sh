@@ -1080,6 +1080,127 @@ test_commit_hygiene_rules_in_both_crewmate_scaffolds() {
   pass "fm-brief.sh: both crewmate scaffolds carry the standing commit-hygiene rules, the charter does not"
 }
 
+# The captain's private worker standards reach every ship and scout brief by
+# construction: data/brief-standards.md for every worker, then
+# data/project-notes/<repo>.md for that project, verbatim, under one heading at
+# the end. A missing or blank file adds nothing, the charter and print-only modes
+# never carry them, and a file the scaffold cannot read stops it rather than
+# leaving the standards out silently.
+test_captain_standards_reach_ship_and_scout_briefs() {
+  local home override brief id_args id args out err status baseline
+  home="$TMP_ROOT/standards-home"
+  mkdir -p "$home/data/project-notes"
+  # shellcheck disable=SC2016 # The note must keep its shell syntax literal.
+  printf '%s\n' '## Comments' '- STANDARD-EVERY-WORKER keep comments short.' '' > "$home/data/brief-standards.md"
+  # shellcheck disable=SC2016 # The note must keep its shell syntax literal.
+  printf '%s\n' '- NOTE-ALPHA-ONLY run $(echo expanded) and `pnpm test` literally.' > "$home/data/project-notes/alpha.md"
+  printf '%s\n' '- NOTE-BETA-ONLY' > "$home/data/project-notes/beta.md"
+
+  for id_args in "std-nm|--mode no-mistakes" "std-dp|--mode direct-PR" "std-lo|--mode local-only" \
+    "std-stack|--mode direct-PR --stack" "std-lr|--mode direct-PR --lookout-review" "std-scout|--scout"; do
+    id=${id_args%%|*}
+    args=${id_args#*|}
+    # shellcheck disable=SC2086 # args is an intentional word-split flag list.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" alpha $args >/dev/null 2>&1 \
+      || fail "$id: scaffold with captain standards present exited non-zero"
+    brief="$home/data/$id/brief.md"
+    [ "$(grep -c "^# Captain's standards\$" "$brief")" = 1 ] \
+      || fail "$id: brief must carry exactly one captain's standards heading"
+    assert_grep "Follow them like the rest of this brief" "$brief" \
+      "$id: brief does not tell the worker to follow the standards like the rest of it"
+    assert_grep "STANDARD-EVERY-WORKER" "$brief" "$id: brief left out data/brief-standards.md"
+    # shellcheck disable=SC2016 # The note must match with its shell syntax literal.
+    assert_grep 'NOTE-ALPHA-ONLY run $(echo expanded) and `pnpm test` literally.' "$brief" \
+      "$id: project notes were not appended verbatim"
+    assert_no_grep "NOTE-BETA-ONLY" "$brief" "$id: brief carries another project's notes"
+    # The heading follows every generated section, general standards before the
+    # project's own, and the project's notes end the brief.
+    out=$(awk '
+      /^# Definition of done$/ { dod = NR }
+      /^# Captain.s standards$/ { head = NR }
+      /STANDARD-EVERY-WORKER/ { every = NR }
+      /NOTE-ALPHA-ONLY/ { alpha = NR }
+      END { print (dod && dod < head && head < every && every < alpha && alpha == NR) ? "ok" : "bad" }
+    ' "$brief")
+    [ "$out" = ok ] || fail "$id: standards are not appended in order at the end of the brief"
+  done
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-beta beta --mode no-mistakes >/dev/null 2>&1 \
+    || fail "scaffold for a second project exited non-zero"
+  assert_grep "NOTE-BETA-ONLY" "$home/data/std-beta/brief.md" "beta brief left out its own project notes"
+  assert_no_grep "NOTE-ALPHA-ONLY" "$home/data/std-beta/brief.md" "beta brief carries alpha's notes"
+
+  err="$TMP_ROOT/standards-slash.err"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-slash owner/alpha --mode no-mistakes >/dev/null 2>"$err" \
+    || fail "a repo name with a slash must still scaffold"
+  assert_grep "STANDARD-EVERY-WORKER" "$home/data/std-slash/brief.md" \
+    "a repo name with a slash dropped the every-worker standards"
+  assert_no_grep "NOTE-ALPHA-ONLY" "$home/data/std-slash/brief.md" \
+    "a repo name with a slash looked up project notes"
+  assert_grep "no project notes looked up for 'owner/alpha'" "$err" \
+    "skipping project notes for a non-plain repo name was silent"
+
+  FM_HOME="$home" FM_SECONDMATE_CHARTER='sample scope' \
+    "$ROOT/bin/fm-brief.sh" std-mate --secondmate alpha >/dev/null 2>&1 \
+    || fail "secondmate charter scaffold exited non-zero"
+  assert_no_grep "STANDARD-EVERY-WORKER" "$home/data/std-mate/brief.md" \
+    "the secondmate charter carries worker standards"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --pr-decisions --mode no-mistakes 2>&1)
+  assert_not_contains "$out" "STANDARD-EVERY-WORKER" "--pr-decisions printed worker standards"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" --lookout-review-step 2>&1)
+  assert_not_contains "$out" "STANDARD-EVERY-WORKER" "--lookout-review-step printed worker standards"
+
+  override="$TMP_ROOT/standards-data-override"
+  mkdir -p "$override/project-notes"
+  printf '%s\n' '- OVERRIDE-STANDARD' > "$override/brief-standards.md"
+  FM_HOME="$home" FM_DATA_OVERRIDE="$override" "$ROOT/bin/fm-brief.sh" std-override alpha --scout >/dev/null 2>&1 \
+    || fail "scaffold under FM_DATA_OVERRIDE exited non-zero"
+  assert_grep "OVERRIDE-STANDARD" "$override/std-override/brief.md" \
+    "standards were not read from the FM_DATA_OVERRIDE data directory"
+  assert_no_grep "STANDARD-EVERY-WORKER" "$override/std-override/brief.md" \
+    "standards were read from the home data directory despite FM_DATA_OVERRIDE"
+
+  # Absent and whitespace-only files add nothing: the brief is byte-identical.
+  home="$TMP_ROOT/standards-absent-home"
+  mkdir -p "$home/data"
+  for args in "--mode no-mistakes" "--scout"; do
+    rm -rf "$home/data/project-notes" "$home/data/brief-standards.md" "$home/data/std-same"
+    # shellcheck disable=SC2086 # args is an intentional word-split flag list.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-same alpha $args >/dev/null 2>&1 \
+      || fail "$args: scaffold without standards exited non-zero"
+    baseline="$TMP_ROOT/standards-baseline"
+    cp "$home/data/std-same/brief.md" "$baseline"
+    assert_no_grep "Captain's standards" "$baseline" "$args: brief without standards files grew a standards heading"
+    rm -rf "$home/data/std-same"
+    mkdir -p "$home/data/project-notes"
+    printf '  \n\n\t\n' > "$home/data/brief-standards.md"
+    : > "$home/data/project-notes/alpha.md"
+    # shellcheck disable=SC2086 # args is an intentional word-split flag list.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-same alpha $args >/dev/null 2>&1 \
+      || fail "$args: scaffold with blank standards files exited non-zero"
+    cmp -s "$baseline" "$home/data/std-same/brief.md" \
+      || fail "$args: blank standards files changed the brief"
+  done
+
+  # A path that exists but cannot be read as a file stops the scaffold.
+  home="$TMP_ROOT/standards-unreadable-home"
+  mkdir -p "$home/data/brief-standards.md" "$home/data/project-notes"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-dir alpha --mode no-mistakes 2>&1); status=$?
+  expect_code 1 "$status" "a directory at data/brief-standards.md must stop the scaffold"
+  assert_contains "$out" "$home/data/brief-standards.md is not a readable regular file" \
+    "the refusal did not name the unreadable standards path"
+  assert_absent "$home/data/std-dir/brief.md" "a refused scaffold still wrote a brief"
+  rmdir "$home/data/brief-standards.md"
+  ln -s "$home/data/missing-target.md" "$home/data/project-notes/alpha.md"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" std-dangling alpha --scout 2>&1); status=$?
+  expect_code 1 "$status" "a dangling project-notes symlink must stop the scaffold"
+  assert_contains "$out" "$home/data/project-notes/alpha.md is not a readable regular file" \
+    "the refusal did not name the dangling project-notes path"
+  assert_absent "$home/data/std-dangling/brief.md" "a refused scout scaffold still wrote a brief"
+
+  pass "fm-brief.sh: ship and scout briefs end with the captain's standards and project notes, verbatim and only when present"
+}
+
 test_commit_hygiene_rules_in_both_crewmate_scaffolds
 
 test_no_mistakes_dod_wording
@@ -1094,3 +1215,4 @@ test_secondmate_directory_paths_are_absolute_and_output_is_stable
 test_pause_verb_override_renders_all_brief_scaffolds
 test_scout_and_secondmate_load_decision_hold_policy
 test_scout_and_secondmate_scaffold
+test_captain_standards_reach_ship_and_scout_briefs
