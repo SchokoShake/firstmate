@@ -203,6 +203,28 @@ fm_startup_memory_measure_file() {
   printf '%s %s present\n' "$bytes" "$tokens"
 }
 
+# The startup prompt-memory surface the budget covers, under data/, in the
+# order bin/fm-startup-memory-budget.sh report prints it.
+FM_STARTUP_MEMORY_FILES="captain.md captain-shared.md learnings.md"
+
+# fm_startup_memory_over_budget <config-dir> <data-dir>
+# Returns 0 only when the valid budget is known and the estimate summed over
+# FM_STARTUP_MEMORY_FILES is above it, setting FM_STARTUP_MEMORY_TOTAL_TOKENS
+# beside FM_STARTUP_MEMORY_BUDGET_VALUE.  Within budget, an invalid budget, or
+# a file it cannot measure all return 1: the report command names those.
+fm_startup_memory_over_budget() {
+  local config_dir=$1 data_dir=$2 file total=0
+  FM_STARTUP_MEMORY_TOTAL_TOKENS=""
+  fm_startup_memory_budget_read "$config_dir" >/dev/null || return 1
+  for file in $FM_STARTUP_MEMORY_FILES; do
+    fm_startup_memory_measure_file "$data_dir/$file" >/dev/null || return 1
+    total=$((total + FM_STARTUP_MEMORY_MEASURE_TOKENS))
+  done
+  # shellcheck disable=SC2034 # Public result consumed by the caller after sourcing.
+  FM_STARTUP_MEMORY_TOTAL_TOKENS=$total
+  ! fm_startup_memory_decimal_le "$total" "$FM_STARTUP_MEMORY_BUDGET_VALUE"
+}
+
 # fm_startup_memory_decimal_le <left> <right>
 # Decimal comparison without shell arithmetic overflow.  Inputs are normalized
 # non-negative decimal strings.

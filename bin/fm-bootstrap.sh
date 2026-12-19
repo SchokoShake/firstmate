@@ -9,6 +9,7 @@
 #                 "MISSING_MANUAL: <tool> (instructions: <url>)", "NEEDS_GH_AUTH",
 #                 "BACKEND_INVALID: <name> (known: <names>)",
 #                 "STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - <reason>",
+#                 "STARTUP_MEMORY_BUDGET: over budget - <files> estimate <n> of <budget> tokens; curate with /stow",
 #                 "CREW_DISPATCH: invalid config/crew-dispatch.json - <reason>",
 #                 "CREW_DISPATCH: invalid config/claude-accounts - <reason>",
 #                 "FLEET_SYNC: <repo>: skipped|recovered|STUCK: <detail>",
@@ -71,7 +72,10 @@
 #          default config/startup-memory-budget=7500 when absent. It never
 #          guesses at malformed or unsafe existing files, and secondmate homes
 #          await the primary-authoritative inherited value instead of creating
-#          their own.
+#          their own. The same primary path then prints the over-budget line
+#          when the startup memory files estimate above that budget, so a
+#          session start shows it once while it holds the lock and never on a
+#          re-emit; /stow's cascade accounts secondmate homes.
 #          X mode is OPTIONAL and inert unless FM_HOME/.env has a non-empty
 #          FMX_PAIRING_TOKEN. When opted in, bootstrap requires curl+jq, writes
 #          the relay poll shim and 30s cadence config, and prints an FMX line.
@@ -1234,6 +1238,12 @@ startup_memory_budget_setup() {
   fi
   if ! fm_startup_memory_budget_materialize "$CONFIG"; then
     echo "STARTUP_MEMORY_BUDGET: invalid config/$FM_STARTUP_MEMORY_BUDGET_FILE - $FM_STARTUP_MEMORY_BUDGET_ERROR"
+    return 0
+  fi
+  # Every session start prints these files in full, so an overflow costs every
+  # start until a /stow pass curates it; this line is what makes it visible.
+  if fm_startup_memory_over_budget "$CONFIG" "$DATA"; then
+    echo "STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate $FM_STARTUP_MEMORY_TOTAL_TOKENS of $FM_STARTUP_MEMORY_BUDGET_VALUE tokens; curate with /stow"
   fi
 }
 
