@@ -145,20 +145,28 @@ Every test must hold for a candidate:
 **Hard rule: the stow process never creates or writes a firstmate-repo-tracked skill.**
 **Every skill stow's offload produces for a Firstmate home is user-owned and local, excluded through that active home's repository-local exclude file resolved with `git -C "$home_root" rev-parse --git-path info/exclude`; contributing a lesson to the shared tracked template is a separate deliberate captain action, never automatic.**
 Approved project-level destinations are not produced by stow: they ship normally through that project's own registered delivery path.
+Resolve `home_root` to `$FM_HOME` when it is set and otherwise to the Firstmate code root, and anchor every destination path and git check below to that root with `git -C "$home_root"`.
 
-- A user-owned local skill: a directory under `.agents/skills/<freeform-name>/` whose path is appended to the active home clone's repository-local exclude file, never to a `.gitignore`.
-  Resolve `home_root` to `$FM_HOME` when it is set and otherwise to the Firstmate code root, and anchor every destination index check, exclude-path lookup, and ignore verification to that root with `git -C "$home_root"`.
+- A plain on-demand note at `data/notes/<topic>.md` in the active home, the preferred destination for a conditional entry of this home's own `data/captain.md` or `data/learnings.md`.
+  Claude Code re-attaches every invoked skill after each compaction for the rest of the session, while a file read is not re-attached, so a note costs context only in the turns that read it.
+  `data/` is gitignored as a whole, so the note needs no exclude rule, but confirm with `git -C "$home_root" check-ignore` that its path is ignored before writing private content into it.
+  Keep one note per topic; its trigger is exactly one short index line in the memory file its entries left, naming the note and when to read it with the file tool, such as "Read `data/notes/<topic>.md` before dispatching or deciding on <topic> work", and that line stays and counts against the budget.
+  An index line written into `data/learnings.md` carries the `<!--P-->` marker, because that file defaults to `aging`; one in `data/captain.md` needs no marker, because that file defaults to `pinned`.
+- For a standard every worker should follow, `data/brief-standards.md`, or `data/project-notes/<repo>.md` when it applies to one project's workers.
+  `bin/fm-brief.sh` appends both to every ship and scout brief, so the entry reaches each worker by construction, needs no index line, and leaves firstmate's startup memory entirely; [`docs/configuration.md`](../../../docs/configuration.md) owns the files.
+- A user-owned local skill, only when the captain's approval names a skill rather than a note for that entry: a directory under `.agents/skills/<freeform-name>/` whose path is appended to the active home clone's repository-local exclude file, never to a `.gitignore`.
   Before approval and again before migration, validate that the chosen freeform destination under `home_root` is absent from that home's git index and collides with no existing file or directory, and reject the destination if either check fails.
   The name is freeform with no user-vs-firstmate naming convention, the skill stays per-home and untracked, and the harness still lists and JIT-loads it because skill discovery scans the filesystem and ignores git status (verified in `docs/verification/stow-memory.md`).
   Its precise, condition-stated description line is its entire trigger; it gets no `AGENTS.md` declaration because `AGENTS.md` is shared tracked material.
-  Because this destination is local and untracked, it is also the JIT home for private conditional knowledge that no committed surface may hold.
-- An already-existing user-owned local on-demand note with an established trigger, after confirming it is untracked, private, and able to hold the quoted entry.
+  Like a note, this destination is local and untracked, so it may hold private conditional knowledge that no committed surface may hold.
+- An already-existing note or brief-standards file above, or another already-existing user-owned local on-demand note with an established trigger, after confirming it is untracked, private, and able to hold the quoted entry.
   The pass may add the entry to that existing owner but never creates a new note, skill, or trigger for this purpose.
 - A project's existing committed `AGENTS.md`, for project-intrinsic knowledge useful to nearly every session of that project, through a normal crewmate ship task using `bin/fm-ensure-agents-md.sh` and the project's registered delivery mode.
 - A project-level skill in the project's own repository, for situation-conditional knowledge within one project, through the same ship-task path.
 
 Forbidden destinations: any firstmate-repo-tracked skill per the hard rule; firstmate's own `AGENTS.md`, which is always-loaded for every fleet session; `docs/` alone, which is never agent-loaded on demand, though a skill body may point into docs for depth; and any committed surface for private content.
-A local skill exists only in this home, so offloading an entry out of `data/captain-shared.md` removes it from every inheriting home's always-injected memory: the proposal must say so, and the default for shared entries is keep.
+A note or brief-standards file takes entries only from this home's own `data/captain.md` and `data/learnings.md`, never from `data/captain-shared.md`, because it exists only in this home and nothing propagates it to a secondmate.
+A local skill exists only in this home too, so offloading an entry out of `data/captain-shared.md` removes it from every inheriting home's always-injected memory: the proposal must say so, and the default for shared entries is keep.
 
 ### Flow: reduce, approve, migrate, remove
 
@@ -167,21 +175,23 @@ A local skill exists only in this home, so offloading an entry out of `data/capt
    Autonomously relocate it only by adding it to an already-existing allowed JIT note, or by routing it through a project's established delivery path to its existing owning `AGENTS.md`, then confirming that destination holds the quoted entry before removing the memory entry.
    A destination that needs creation, uncompleted project delivery, or any other future work is not live and cannot count as relief, so continue with the next archival or eviction rung instead of leaving an over-budget proposal pending.
 2. Propose pinned relocation only.
-   For a pinned candidate, append a `proposed-offload` section with the same fields to the completion receipt and create or refresh one durable captain-held backlog item using `tasks-axi add`, `bin/fm-captain-hold.sh <id> --reason "<reason>"`, `tasks-axi show <id> --full`, and `tasks-axi update <id> --body-file <path>` as appropriate.
+   For a pinned candidate of `data/captain.md` or `data/learnings.md`, propose a `data/notes/` note, or the brief-standards files for a worker standard, unless the captain has asked for a skill.
+   Append a `proposed-offload` section with the same fields to the completion receipt and create or refresh one durable captain-held backlog item using `tasks-axi add`, `bin/fm-captain-hold.sh <id> --reason "<reason>"`, `tasks-axi show <id> --full`, and `tasks-axi update <id> --body-file <path>` as appropriate.
    Hold it through that script rather than `tasks-axi hold` so the item carries the same lapse deadline every other captain hold does, and so a refresh keeps a deadline the clock has not reached.
    Preserve each candidate's approval state in that item, and require explicit plain-chat approval for that named item before any migration.
    If the captain never answers, nothing migrates and the held item persists, but it is never treated as budget relief.
 3. Migrate an approved pinned candidate outside this pass.
-   Resolve `home_root` to `$FM_HOME` when it is set and otherwise to the Firstmate code root, then re-validate the approved local-skill destination under that root for both index absence with `git -C "$home_root"` and filesystem collision absence.
+   For a note or brief-standards destination, confirm with `git -C "$home_root" check-ignore` that its path is ignored, then add the quoted entry to that file, creating it when absent, and for a `data/notes/` note write its one index line into the `data/captain.md` or `data/learnings.md` the entry is leaving unless the note already has one.
+   For an approved local skill, re-validate the destination under `home_root` for both index absence with `git -C "$home_root"` and filesystem collision absence.
    Before creating the destination or writing any private content, resolve the exclude file with `git -C "$home_root" rev-parse --git-path info/exclude`, append the destination directory path to it, and verify the future `SKILL.md` path is ignored with `git -C "$home_root" check-ignore`.
    Only after that verification succeeds, create the destination and write the `SKILL.md` with its precise description trigger, then confirm the skill appears in a fresh session's skill index.
-   If any migration step fails, remove the destination content and the exclude rule written by this attempt, leaving neither partial private content nor a partial rule behind.
+   If any migration step fails, remove what this attempt wrote - the note text, the index line, or the skill's content and exclude rule - leaving no partial private content, index line, or rule behind.
    An approved project destination ships as a normal task through that project's registered delivery mode.
    The migration's source of truth is the entry as quoted in the proposal.
 4. Remove only once live.
-   The memory entry leaves its always-injected file only after the destination is live: the local skill exists with its verified line in the active home's resolved repository-local exclude file, or the project change has landed.
+   The memory entry leaves its always-injected file only after the destination is live: the note or brief-standards file holds the quoted entry and a `data/notes/` note has its index line, the local skill exists with its verified line in the active home's resolved repository-local exclude file, or the project change has landed.
    Until then the entry stays, so knowledge is never in limbo between owners.
-   Leave no pointer behind by default, and at most one line only when the destination's discoverability is genuinely doubtful.
+   A `data/notes/` note keeps its one index line, because that line is its trigger; otherwise leave no pointer behind by default, and at most one line only when the destination's discoverability is genuinely doubtful.
 
 ## Knowledge sweep and routing
 
