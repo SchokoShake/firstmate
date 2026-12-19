@@ -1,0 +1,38 @@
+# Documentation audience inventory over the disposable clone at 8a2eedd
+$ bin/fm-doc-audience-check.sh   # target as shipped
+fm-doc-audience-check: ok surfaces=77 local_links=328
+exit=0
+
+## Adversarial: drop the codex.md entry from the shipped inventory
+surfaces 77 -> 76
+$ bin/fm-doc-audience-check.sh   # inventory missing codex.md
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/codex.md
+exit=1
+
+## Adversarial: base a7ff395 inventory with the 8 new per-harness files present
+$ bin/fm-doc-audience-check.sh   # pre-change inventory
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/claude-code.md, .agents/skills/harness-adapters/codex.md, .agents/skills/harness-adapters/cursor.md, .agents/skills/harness-adapters/grok.md, .agents/skills/harness-adapters/kimi.md, .agents/skills/harness-adapters/muse.md, .agents/skills/harness-adapters/opencode.md, .agents/skills/harness-adapters/pi.md
+exit=1
+clone status: ''
+
+## Adversarial: break the SKILL.md table link to codex.md (point it at a missing file)
+ .agents/skills/harness-adapters/SKILL.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ bin/fm-doc-audience-check.sh
+fm-doc-audience-check: unresolved local link in .agents/skills/harness-adapters/SKILL.md: codex-missing.md
+exit=1
+
+## Adversarial: break the back-pointer from pi.md to SKILL.md
+ .agents/skills/harness-adapters/pi.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ bin/fm-doc-audience-check.sh
+fm-doc-audience-check: unresolved local link in .agents/skills/harness-adapters/pi.md: SKILLS.md
+exit=1
+
+## Adversarial: docs/configuration.md link to the old claude.md name (the pre-rename file)
+ docs/configuration.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ bin/fm-doc-audience-check.sh
+fm-doc-audience-check: unresolved local link in docs/configuration.md: ../.agents/skills/harness-adapters/claude.md
+exit=1
+clone status: ''

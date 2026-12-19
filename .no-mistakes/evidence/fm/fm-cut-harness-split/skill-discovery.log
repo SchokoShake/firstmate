@@ -1,0 +1,36 @@
+# Skill discovery through the harness discovery path (.claude/skills -> ../.agents/skills, glob skills/*/SKILL.md)
+$ ls -l .claude/skills
+.claude/skills -> ../.agents/skills
+$ for f in .claude/skills/*/SKILL.md: print skill name from front matter (harness-adapters rows only)
+discovered skills: 19
+.claude/skills/harness-adapters/SKILL.md -> name=harness-adapters
+$ per-harness reference files: front matter? (a skill loader keys a skill on SKILL.md + front matter)
+  claude-code.md: front-matter=no first-line='# claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)'
+  codex.md: front-matter=no first-line='# codex (VERIFIED 2026-06-11, codex-cli 0.139.0)'
+  cursor.md: front-matter=no first-line='# cursor (VERIFIED CREWMATE/SCOUT 2026-08-11 on tmux and 2026-08-12 on Herdr, and SECONDMATE/PRIMARY 2026-08-13, Cursor Agent CLI 2026.08.11-e8db854)'
+  grok.md: front-matter=no first-line='# grok (VERIFIED 2026-06-29, grok 0.2.73; slash-submit re-verified 2026-07-03 on 0.2.82; reasoning-effort ceiling re-verified 2026-07-13 on 0.2.99; exit paths re-verified 2026-07-19 on grok 0.2.103)'
+  kimi.md: front-matter=no first-line='# kimi (VERIFIED 2026-07-25, kimi 0.29.1)'
+  muse.md: front-matter=no first-line='# muse (VERIFIED 2026-08-05, Muse Code 0.1.0-R708.1, build sha 427a430436)'
+  opencode.md: front-matter=no first-line='# opencode (VERIFIED 2026-06-11, v1.15.7-1.17.6; 1.18.4 busy-queue re-verified 2026-07-20)'
+  pi.md: front-matter=no first-line='# pi and pi-signed (VERIFIED 2026-07-27)'
+$ case-insensitive collision with an agent memory file name (CLAUDE.md, CLAUDE.local.md, AGENTS.md)?
+  (no output above = no collision)
+
+$ tests/fm-local-skills.test.sh
+ok - an installed skill carrying its own .gitignore is invisible to git status
+ok - an installed skill is reachable through the one-level harness discovery glob
+ok - the skills root itself stays tracked and unignored
+exit=0
+
+$ tests/fm-documentation-audiences.test.sh
+ok - documentation inventory classifies every maintained prose surface exactly once
+ok - classification, setup routing, and maintained-prose scope fail safely
+ok - required documentation owner pointers cannot silently disappear
+ok - local links resolve while dates, versions, commands, and incident prose remain semantically reviewed
+exit=0
+
+# SKILL.md front matter parsed with yaml.safe_load
+  name: 'harness-adapters'
+  description (430 chars): Agent-only reference for firstmate harness operations. Use before spawning or recovering a crewmate or secondmate, handling a trust dialog, sending a harness-specific skill invocation, interrupting or exiting an agent, resuming an exited agent, or verifying a new harness adapter. Holds the shared core; verified facts for claude, codex, opencode, pi, pi-signed, grok, kimi, cursor, and muse are in one file per harness beside it.
+  user-invocable: False
+  metadata: {'internal': True}

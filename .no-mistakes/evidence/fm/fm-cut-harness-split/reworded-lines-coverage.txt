@@ -1,0 +1,94 @@
+non-verbatim old lines: 81; lines with a code span absent from every new file: 1
+
+cov4=0.02 missing_spans=['DEFAULT_BEAT_TIMEOUT_MS']
+  OLD: Its output is discarded and its status is swallowed, so a refused or failing beat cannot fail a turn; that wrapper bounds the beat's output and status rather than its duration, and the duration bound has one owner, bridge-axi, which caps every beat at its `DEFAULT_BEAT_TIMEOUT_MS` of 2000 ms and applies that cap to any rail configured slower.
+
+cov4=0.00 missing_spans=[]
+  OLD: Use this reference before any harness-specific firstmate operation: spawn, recovery, trust-dialog handling, skill invocation, interrupt, exit, resume, or adapter verification.
+
+cov4=0.00 missing_spans=[]
+  OLD: The supervision knowledge lives here: busy state, exit command, interrupt, dialogs, resume behavior, skill invocation, and quirks.
+
+cov4=0.00 missing_spans=[]
+  OLD: Two verified facts worth pinning here.
+
+cov4=0.00 missing_spans=[]
+  OLD: Claude's Stop `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`) owns tokenless re-arm around `bin/fm-watch-arm.sh`, and Grok uses tracked background-notify cycles around `bin/fm-watch-arm.sh`.
+
+cov4=0.00 missing_spans=[]
+  OLD: OpenCode uses `.opencode/plugins/fm-primary-watch-arm.js`, which coordinates with the turn-end guard plugin and wakes the TUI with `client.session.promptAsync`.
+
+cov4=0.00 missing_spans=[]
+  OLD: Pi and pi-signed use the tracked `.pi/extensions/fm-primary-turnend-guard.ts` plus the tracked `.pi/extensions/fm-primary-pi-watch.ts`, both project-local extensions the Pi engine auto-discovers once trusted.
+
+cov4=0.00 missing_spans=[]
+  OLD: | Harness | Authoritative discovery surface |
+
+cov4=0.00 missing_spans=[]
+  OLD: For Grok's supported reasoning-effort values and omission behavior, see the [launch-profile-axes table](#launch-profile-axes).
+
+cov4=0.00 missing_spans=[]
+  OLD: | Effort | `--reasoning-effort`, default `high`; see the launch-profile table above for the mapping. |
+
+cov4=0.04 missing_spans=[]
+  OLD: It runs only when `agent-presence` is on the worker's PATH, so a home without bridge-axi installed is a silent no-op rather than a broken hook.
+
+cov4=0.06 missing_spans=[]
+  OLD: Three properties hold for every adapter and are what make the beat safe to add to a lifecycle hook.
+
+cov4=0.08 missing_spans=[]
+  OLD: The primary-session "no turn ends blind" guard contract and harness hook installation paths live in `docs/turnend-guard.md`.
+
+cov4=0.10 missing_spans=[]
+  OLD: Firstmate passes nothing about the work: the consumer identity and the subject are resolved by the CLI from the worker's own session and worktree, so no presence field is text firstmate typed.
+
+cov4=0.13 missing_spans=[]
+  OLD: | cursor | `--model <model>` | none | Verified 2026-08-11 on Cursor Agent CLI 2026.08.11-e8db854. No effort flag exists, so firstmate records the requested effort in task metadata and omits it from the launch. Validate ids against `cursor-agent --list-models` rather than assuming a low/medium/high family: the live catalog carries only `-high` Grok ids. |
+
+cov4=0.16 missing_spans=[]
+  OLD: An absent or `default` `config/secondmate-harness` therefore behaves exactly as the crew harness did before this knob existed (secondmates launched on the crew harness); setting it splits the two.
+
+cov4=0.18 missing_spans=[]
+  OLD: For stuck recovery, the target window's harness is recorded as `harness=` in `state/<id>.meta`.
+
+cov4=0.25 missing_spans=[]
+  OLD: The primary-session watcher wake protocols are rendered from `docs/supervision-protocols/` by `bin/fm-supervision-instructions.sh`.
+
+cov4=0.29 missing_spans=[]
+  OLD: - cursor: `/<skill>`, for example `/no-mistakes`. Cursor discovers firstmate's user-level skills. Its slash popup swallows the first Enter, so a genuine second Enter submits; the shared submit retry handles it.
+
+cov4=0.30 missing_spans=[]
+  OLD: The supported launch-profile flags below are verified locally; each row records its evidence.
+
+cov4=0.33 missing_spans=[]
+  OLD: - claude: `/<skill>`, for example `/no-mistakes`.
+
+cov4=0.33 missing_spans=[]
+  OLD: - kimi: `/<skill>`, for example `/no-mistakes`.
+
+cov4=0.40 missing_spans=[]
+  OLD: It cannot: a task's branch does not exist at spawn, because the worker creates it as its first action, after the launch brief has already been submitted as the first turn and fired the first beat, so resolving at spawn would cache a pre-branch answer for the whole session.
+
+cov4=0.43 missing_spans=[]
+  OLD: Use that value for interrupt, exit, resume, and skill-invocation facts.
+
+cov4=0.43 missing_spans=[]
+  OLD: `bin/fm-spawn.sh` refuses a `--secondmate` launch on muse for that reason.
+
+cov4=0.49 missing_spans=[]
+  OLD: That costs nothing on a board that joins branches, and it was measured rather than assumed: a branch-keyed row does light the per-card chip, because a board reaches the card through the workstream row that shares the card's id and carries the crew's branch.
+
+cov4=0.52 missing_spans=[]
+  OLD: - grok: `/<skill>`, for example `/no-mistakes` (same form as claude). Verified end to end: grok discovers the user-level `no-mistakes` skill, `/no-mistakes` invokes it, and grok drives a real `no-mistakes axi run`. Like codex's `$`/`/` popups, typing `/<skill>` opens grok's slash-autocomplete, so a too-fast Enter selects the popup entry instead of sending, and for an argument-taking command (like 
+
+cov4=0.52 missing_spans=[]
+  OLD: `bin/fm-spawn.sh`'s header owns the contract; the per-adapter tables below record only which states each adapter can reach, because they differ and the gaps are the useful part.
+
+cov4=0.53 missing_spans=[]
+  OLD: Codex uses bounded foreground checkpoints through `bin/fm-watch-checkpoint.sh` because Codex cannot reason while a foreground tool call is running.
+
+cov4=0.55 missing_spans=[]
+  OLD: `config/secondmate-harness` is the harness the primary uses to launch SECONDMATE agents, resolved through the fallback chain `config/secondmate-harness` -> `config/crew-harness` -> firstmate's own.
+
+cov4=0.57 missing_spans=[]
+  OLD: The one case it does not cover is a board whose card carries no such branch row; there the worker appears on the fleet listing of agents that joined no card, which is the correct place for it.

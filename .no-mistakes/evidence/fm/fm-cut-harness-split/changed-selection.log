@@ -1,0 +1,40 @@
+# Disposable clone of the worktree (target 8a2eedd). Every command output is written OUTSIDE the clone so it cannot pollute the changed set.
+
+## 1. Real branch diff a7ff395..8a2eedd (adds 8 per-harness files)
+$ git diff --name-only a7ff395 -- .agents
+.agents/skills/harness-adapters/SKILL.md
+.agents/skills/harness-adapters/claude-code.md
+.agents/skills/harness-adapters/codex.md
+.agents/skills/harness-adapters/cursor.md
+.agents/skills/harness-adapters/grok.md
+.agents/skills/harness-adapters/kimi.md
+.agents/skills/harness-adapters/muse.md
+.agents/skills/harness-adapters/opencode.md
+.agents/skills/harness-adapters/pi.md
+$ bin/fm-test-run.sh --list --changed --base a7ff395   # BASE (pre-fix) runner
+exit=2
+fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/claude-code.md
+$ bin/fm-test-run.sh --list --changed --base a7ff395   # TARGET runner
+exit=0 selected=56 scripts
+
+## 2. Only one per-harness file changed (codex.md)
+$ bin/fm-test-run.sh --list --changed --base HEAD~1   # BASE runner
+exit=2
+fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/codex.md
+$ bin/fm-test-run.sh --list --changed --base HEAD~1   # TARGET runner
+exit=0 selected=35 scripts
+
+## 3. Oracle: a SKILL.md-only change, mapped by the BASE runner too, must select the same scripts
+$ bin/fm-test-run.sh --list --changed --base HEAD~1   # BASE runner, SKILL.md only
+exit=0 selected=35 scripts
+$ diff <SKILL.md-only, base runner> <codex.md-only, target runner>
+identical selections
+$ bin/fm-test-run.sh --list --family pure-contract-unit | diff - <codex.md-only selection>
+codex.md change selects exactly the pure-contract-unit family
+
+## 4. Adversarial: a non-Markdown file beside a skill must still fail closed
+$ bin/fm-test-run.sh --list --changed --base HEAD~1   # TARGET runner, change = .agents/skills/harness-adapters/probe.py
+exit=2
+fm-test-run: no changed-test mapping for source path: .agents/skills/harness-adapters/probe.py
+
+clone status after reset: ''
