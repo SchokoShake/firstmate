@@ -2500,13 +2500,14 @@ task_plain_record_files() {  # <state> <id> <target>
     "$state/$id.pr-review-surfaced" "$state/$id.meta"
   fm_herdr_waiting_record_files "$state" "$id"
   # Supervision markers keyed to this task, in the formats owned by
-  # fm_wake_signal_seen_path, bin/fm-push-transition-lib.sh, bin/fm-watch.sh, and
-  # bin/fm-supervise-daemon.sh. Left behind they are litter, and a later task
-  # reusing the id would inherit a stale pause flag or stale-hash suppressor.
+  # fm_wake_signal_seen_path, bin/fm-push-transition-lib.sh, bin/fm-watch.sh,
+  # bin/fm-classify-lib.sh surfaced_facts_path, and bin/fm-supervise-daemon.sh.
+  # Left behind they are litter, and a later task reusing the id would inherit a
+  # stale pause flag, stale-hash suppressor, or surfaced-facts record.
   key=$(printf '%s' "$id" | tr ':/.' '___')
   printf '%s\n' "$(fm_wake_signal_seen_path "$state" "$state/$id.status")" \
     "$(fm_wake_signal_seen_path "$state" "$state/$id.turn-ended")" \
-    "$state/.hb-surfaced-$key" "$state/.subsuper-paused-$key" \
+    "$state/.hb-surfaced-$key" "$state/.surfaced-facts-$key" "$state/.subsuper-paused-$key" \
     "$state/.subsuper-stale-$key" "$state/.subsuper-seen-status-$key"
   [ -n "$target" ] || return 0
   fm_watch_window_marker_paths "$state" "$target"

@@ -2,18 +2,20 @@
 # Firstmate watcher.
 # Classifies supervision wakes in bash. In normal mode it absorbs benign wakes
 # and keeps blocking; it queues and exits only for actionable wakes.
-# The no-verb signal and stale path is absorb-only-when-provably-working: a wake
-# is absorbed only when the crew shows POSITIVE evidence it is still working (an
-# actively-running no-mistakes step, or a backend busy signal), and surfaced
-# otherwise, so a crew that finishes (or stops and waits) without a current
-# working signal is never silently swallowed. A declared external-wait pause is
-# the separate idle absorb case and re-surfaces only on its long bounded cadence,
-# although its initial no-verb status signal still surfaces in normal mode.
+# A no-verb signal is absorbed only when the crew shows POSITIVE evidence it is
+# still working (an actively-running no-mistakes step, or a backend busy signal),
+# and surfaced otherwise, so a crew that finishes (or stops and waits) without a
+# current working signal is never silently swallowed. The stale path absorbs on
+# the same evidence, and also when a wake only repeats facts firstmate already
+# saw (the repeat proofs in fm-classify-lib.sh own those rules). A declared
+# external-wait pause is the separate idle absorb case and re-surfaces only on its
+# long bounded cadence, although its initial no-verb status signal still surfaces
+# in normal mode.
 # While state/.afk exists, the daemon owns triage and this watcher queues and exits
 # on every wake. Printed reason lines:
 #   signal: <file>...      status/turn-end signals, surfaced when a listed status
-#                          has a captain-relevant verb OR a no-verb signal's crew
-#                          is not provably working, unless afk is active
+#                          has a captain-relevant verb, OR a no-verb signal's crew
+#                          is not provably working, OR afk is active
 #   stale: <window>        a provably-working stale is ALWAYS absorbed (with a wedge
 #                          timer) regardless of what the status log says - an active
 #                          run-step or busy pane outranks even a captain-relevant log
@@ -23,9 +25,12 @@
 #                          re-surface cadence, never as a wedge. Only when neither
 #                          absorb class applies does the log's last line decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
-#                          both surfaced at once. A provably-working stale past the
-#                          wedge threshold also surfaces, with an "escalation N"
-#                          count in the reason; at FM_WEDGE_DEMAND_INSPECT_COUNT
+#                          both surfaced at once unless, under a terminal line, a
+#                          repeat proof absorbs a resting crew's redrawn pane. A
+#                          provably-working stale past the wedge threshold also
+#                          surfaces, unless a repeat proof shows progress since
+#                          the previous check, with an "escalation N" count in
+#                          the reason; at FM_WEDGE_DEMAND_INSPECT_COUNT
 #                          consecutive escalations on the SAME pane, the reason
 #                          also carries a "demand-deep-inspection" marker so the
 #                          wake payload itself, not just repetition, forces a
@@ -88,6 +93,9 @@ mkdir -p "$STATE"
 . "$SCRIPT_DIR/fm-pending-reply-lib.sh"
 # shellcheck source=bin/fm-busy-lib.sh
 . "$SCRIPT_DIR/fm-busy-lib.sh"
+# fm_run_timed bounds the repeat proofs' git reads and the PR activity read.
+# shellcheck source=bin/fm-timeout-lib.sh
+. "$SCRIPT_DIR/fm-timeout-lib.sh"
 
 WATCH_LOCK="$STATE/.watch.lock"
 WATCH_PATH="$SCRIPT_DIR/fm-watch.sh"
@@ -134,16 +142,20 @@ SIGNAL_GRACE=${FM_SIGNAL_GRACE:-30}   # seconds to linger after a signal so trai
 # than wake firstmate's LLM for each, this watcher classifies every wake in bash
 # and ABSORBS the benign majority - it advances the suppression marker, logs to a
 # debug log, and keeps blocking WITHOUT enqueuing or exiting. The no-verb signal
-# / stale path is absorb-only-when-provably-working: such a wake is absorbed ONLY
-# while the crew shows positive evidence it is still working (an actively-running
-# no-mistakes step, or a busy pane, via crew_is_provably_working over
-# fm-crew-state.sh); a crew that stopped its turn with no running pipeline and no
-# busy pane is SURFACED, so a finish reported only through interactive pane menus
-# (no done: status) is never swallowed. An ACTIONABLE wake (a captain-relevant
-# signal, a no-verb signal whose crew is not provably working, any check, a stale
-# pane whose crew is not provably working, a provably-working stale past the
-# threshold, or anything unknown) is written to the durable queue and exits, which
-# is what wakes the LLM through the background-task completion. The same classifier
+# / stale path absorbs such a wake ONLY on positive evidence: the crew is still
+# working (an actively-running no-mistakes step, or a busy pane, via
+# crew_absorb_class over fm-crew-state.sh), or, on the stale path, the wake only
+# repeats facts firstmate already saw (the repeat proofs in fm-classify-lib.sh
+# own those rules; re-engaging a worker - its pane seen busy, a delivered steer,
+# a relaunch or revive - drops what firstmate was last shown through
+# task_reengaged, so a re-engaged worker never reads as a repeat). A crew that
+# stopped its turn with none of that evidence is SURFACED, so a finish reported
+# only through interactive pane menus (no done: status) is never swallowed. An
+# ACTIONABLE wake (a captain-relevant signal, a no-verb signal whose crew is not
+# provably working, any check, a stale pane none of that evidence absorbs, a
+# wedge check with no proven progress, or anything unknown) is written to the
+# durable queue and exits, which is what wakes the LLM through the
+# background-task completion. The same classifier
 # (fm-classify-lib.sh) backs the away-mode daemon; while state/.afk exists the
 # daemon owns triage, so this watcher reverts to one-shot (enqueue + exit on every
 # wake) and never double-triages - and never runs the costly provably-working read.
@@ -166,9 +178,13 @@ BUSY_TURN_MAX_SECS=${FM_BUSY_TURN_MAX_SECS:-3600}
 # alive. A captain-held or paused crew whose agent has confidently exited recovers
 # the same cadence after fm-crew-state falls back to a state crew_absorb_class
 # classes `none` - typically `unknown`, once the endpoint reads as a bare shell.
-# These cases re-surface once for a recheck every PAUSE_RESURFACE_SECS - far
-# longer than the wedge threshold, but finite so a forgotten hold cannot rot invisibly.
+# These cases come due for a recheck every PAUSE_RESURFACE_SECS - far longer than
+# the wedge threshold. Outside away mode a due recheck that only repeats the one
+# firstmate was last shown is absorbed, but only while that shown recheck is under
+# PAUSE_RECHECK_HOLD_SECS (one day) old, so a forgotten hold still reaches
+# firstmate at least that often and cannot rot invisibly.
 PAUSE_RESURFACE_SECS=${FM_PAUSE_RESURFACE_SECS:-$FM_PAUSE_RESURFACE_SECS_DEFAULT}
+PAUSE_RECHECK_HOLD_SECS=86400
 # Consecutive event-path failures (fm_backend_wait_transition returning 2 -
 # connect/subscribe failure) before the push fast-path is disabled for the rest
 # of this watcher process and the loop reverts to pure polling (report section
@@ -278,6 +294,39 @@ recorded_windows() {
 # below).
 FM_WEDGE_DEMAND_INSPECT_COUNT=${FM_WEDGE_DEMAND_INSPECT_COUNT:-3}
 
+FM_WEDGE_PROGRESS_MOVED=
+
+wedge_progress_baseline_path() {  # <window>
+  printf '%s/.wedge-progress-%s' "$STATE" "$(printf '%s' "$1" | tr ':/.' '___')"
+}
+
+# Progress proof for a repeated wedge check, always-on only. Each check records
+# the worker's structural progress fingerprint (fm-classify-lib.sh
+# task_progress_fingerprint) as the next check's baseline. The first check of a
+# streak always escalates. A later check in the same streak - its escalation-count
+# file exists, so an earlier check already reached firstmate - returns 0 when the
+# fingerprint moved since the previous check: it sets FM_WEDGE_PROGRESS_MOVED to
+# the fields that moved and resets the consecutive escalation count, so
+# demand-deep-inspection still means that many checks in a row with no proven
+# progress. An unreadable or unchanged fingerprint returns 1, and the check
+# escalates exactly as before.
+wedge_progress_proven() {  # <window> <escalation-count-file>
+  local win=$1 escalation_file=$2 baseline_file baseline progress
+  FM_WEDGE_PROGRESS_MOVED=
+  baseline_file=$(wedge_progress_baseline_path "$win")
+  baseline=$(cat "$baseline_file" 2>/dev/null || true)
+  progress=$(task_progress_fingerprint "$STATE" "$(window_to_task "$win" "$STATE")")
+  if [ -z "$progress" ]; then
+    rm -f "$baseline_file"
+    return 1
+  fi
+  printf '%s\n' "$progress" > "$baseline_file"
+  [ -e "$escalation_file" ] && [ -n "$baseline" ] && [ "$progress" != "$baseline" ] || return 1
+  FM_WEDGE_PROGRESS_MOVED=$(task_progress_changed_fields "$baseline" "$progress")
+  echo 0 > "$escalation_file"
+  return 0
+}
+
 # Repeat-poll wedge-timer bookkeeping for an already-classified stale hash
 # absorbed as provably-working - repairs a missing/corrupt timer (self-heals a
 # watcher restart between recording the hash and recording the timer), or
@@ -285,7 +334,9 @@ FM_WEDGE_DEMAND_INSPECT_COUNT=${FM_WEDGE_DEMAND_INSPECT_COUNT:-3}
 # state (the costly check already ran once, at classification time). Shared by
 # both places a hash can be absorbed this way: the plain non-terminal path,
 # and the stale_is_terminal-overridden path (a captain-relevant status-log
-# line that an active run/busy pane outranked).
+# line that an active run/busy pane outranked). In away mode a check reads no
+# worktree and drops the progress baseline, so the first check after away mode
+# starts a fresh comparison and escalates.
 wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-file>
   local win=$1 since_file=$2 label=$3 escalation_file=$4 since age n reason
   since=$(cat "$since_file" 2>/dev/null || true)
@@ -297,6 +348,13 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
     *)
       age=$(( $(date +%s) - since ))
       if [ "$age" -ge "$STALE_ESCALATE_SECS" ]; then
+        if afk_present; then
+          rm -f "$(wedge_progress_baseline_path "$win")"
+        elif wedge_progress_proven "$win" "$escalation_file"; then
+          date +%s > "$since_file"
+          triage_log "absorbed $label wedge check (progress proven since the last check: $FM_WEDGE_PROGRESS_MOVED): $win"
+          return 0
+        fi
         n=$(( $(cat "$escalation_file" 2>/dev/null || echo 0) + 1 ))
         echo "$n" > "$escalation_file"
         reason="stale: $win (idle ${age}s, possible wedge, escalation $n)"
@@ -326,17 +384,24 @@ busy_turn_over_age() {  # <task>
 }
 
 # Absorb a stale pane under a declared external-wait pause (paused:) or a
-# dead-agent captain-held transfer, and re-surface it once every
-# PAUSE_RESURFACE_SECS for a recheck so it cannot rot invisibly. Called on any
+# dead-agent captain-held transfer, and bring it due for a recheck once every
+# PAUSE_RESURFACE_SECS so it cannot rot invisibly. Called on any
 # stale poll once pause_state_class permits the bounded cadence, so it must be
-# cheap: it NEVER re-reads crew state. The re-surface age is anchored on the
+# cheap: only a due recheck, at most once per window per PAUSE_RESURFACE_SECS,
+# reads crew state and PR activity. The re-surface age is anchored on the
 # status file mtime, not a per-hash marker, so a churny idle pane (a ticking
 # clock, a token counter) cannot keep resetting the cadence the way a hash-tied
 # timer would. A .paused-resurfaced-<key> throttle marker records the last
 # re-surface epoch so, once past the window, it fires once per window rather than
 # every poll. Advances the stale suppressor to <hash> and flags the key paused.
+# Outside away mode, a due recheck whose facts all match the recheck it last
+# presented (.paused-presented-<key>) is absorbed instead while that presented
+# recheck is under PAUSE_RECHECK_HOLD_SECS old. So the first recheck of every
+# pause reaches firstmate, a later one does when its status, turn end, current
+# state, or PR activity moved, and an unchanged one does again once the recheck
+# firstmate was last shown is a day old, becoming the new presented record.
 handle_paused_stale() {  # <window> <task> <hash>
-  local win=$1 task=$2 h=$3 key statusf mtime age rf rf_age reason
+  local win=$1 task=$2 h=$3 key statusf mtime age rf rf_age reason facts shown_at
   key=$(printf '%s' "$win" | tr ':/.' '___')
   printf '%s' "$h" > "$STATE/.stale-$key"
   : > "$STATE/.paused-$key"
@@ -348,12 +413,55 @@ handle_paused_stale() {  # <window> <task> <hash>
   rf="$STATE/.paused-resurfaced-$key"
   rf_age=$(age_of "$rf")   # 999999 when no prior re-surface
   if [ "$age" -ge "$PAUSE_RESURFACE_SECS" ] && [ "$rf_age" -ge "$PAUSE_RESURFACE_SECS" ]; then
+    facts=
+    if ! afk_present; then
+      facts=$(paused_recheck_facts "$task")
+      shown_at=$(sed -n 's/^at=//p' "$STATE/.paused-presented-$key" 2>/dev/null | head -n 1)
+      case "$shown_at" in ''|*[!0-9]*) shown_at=0 ;; esac
+      if [ -n "$facts" ] && [ $(( $(date +%s) - shown_at )) -lt "$PAUSE_RECHECK_HOLD_SECS" ] \
+        && [ "$facts" = "$(grep -v '^at=' "$STATE/.paused-presented-$key" 2>/dev/null)" ]; then
+        date +%s > "$rf"
+        triage_log "absorbed paused recheck (nothing changed since the recheck it last presented, age ${age}s): $win"
+        return 0
+      fi
+    fi
     reason="stale: $win (paused ${age}s, awaiting external - declared pause, rechecked on a long cadence not a wedge; confirm the wait still holds)"
     fm_wake_append stale "$win" "$reason" || exit 1
     date +%s > "$rf"
+    if [ -n "$facts" ]; then
+      printf 'at=%s\n%s\n' "$(date +%s)" "$facts" > "$STATE/.paused-presented-$key"
+    else
+      rm -f "$STATE/.paused-presented-$key"
+    fi
     wake "$reason"
   fi
   triage_log "absorbed stale (paused, awaiting external, age ${age}s): $win"
+}
+
+# The facts a declared-pause recheck of <task> presents (fm-classify-lib.sh
+# paused_recheck_facts_render), or nothing when they cannot all be read - no
+# current-state verdict, or a recorded PR whose activity is unreadable - so an
+# unreadable fact never lets a recheck be absorbed as unchanged.
+paused_recheck_facts() {  # <task>
+  local task=$1 verdict pr activity=
+  verdict=$(crew_state_line "$task")
+  [ -n "$verdict" ] || return 0
+  pr=$(grep '^pr=' "$STATE/$task.meta" 2>/dev/null | tail -1 | cut -d= -f2-)
+  if [ -n "$pr" ]; then
+    activity=$(fm_pr_activity_fingerprint "$pr") || return 0
+  fi
+  paused_recheck_facts_render "$STATE" "$task" "$verdict" "$pr" "$activity"
+}
+
+# Record the facts a just-enqueued signal wake carries for the task its status or
+# turn-end file names (fm-classify-lib.sh surfaced_facts_record).
+record_signal_facts() {  # <status-or-turn-ended-file>
+  local base
+  base=$(basename "$1")
+  case "$base" in
+    *.status) surfaced_facts_record "$STATE" "${base%.status}" signal ;;
+    *.turn-ended) surfaced_facts_record "$STATE" "${base%.turn-ended}" signal ;;
+  esac
 }
 
 clear_pause_state() {  # <window>
@@ -361,7 +469,8 @@ clear_pause_state() {  # <window>
   key=${win//:/_}
   key=${key//\//_}
   key=${key//./_}
-  rm -f "$STATE/.paused-$key" "$STATE/.paused-rechecked-$key" "$STATE/.paused-resurfaced-$key"
+  rm -f "$STATE/.paused-$key" "$STATE/.paused-rechecked-$key" "$STATE/.paused-resurfaced-$key" \
+    "$STATE/.paused-presented-$key"
 }
 
 clear_pause_tracking() {  # <window>
@@ -1060,6 +1169,7 @@ EOF
         [ -n "$sf" ] || continue
         printf '%s' "$sig" > "$sf"
         mark_surfaced "$f"
+        afk_present || record_signal_facts "$f"
       done <<EOF
 $pending
 EOF
@@ -1107,7 +1217,12 @@ EOF
     # harness renders its busy indicator) so busy-looking strings in displayed
     # content cannot suppress stale detection. Read once per window per poll and
     # reused below so a busy verdict is consistent within one cycle.
-    if window_is_busy "$w" "$tail40"; then busy_now=0; else busy_now=1; fi
+    if window_is_busy "$w" "$tail40"; then
+      busy_now=0
+      task_reengaged "$STATE" "$task" "$w"
+    else
+      busy_now=1
+    fi
     if [ "$h" = "$prev" ]; then
       n=$(( $(cat "$cf" 2>/dev/null || echo 0) + 1 ))
       echo "$n" > "$cf"
@@ -1141,16 +1256,25 @@ EOF
           # line. On a NEW hash, give an active run/busy pane (the same
           # authoritative source fm-crew-state.sh itself already prioritizes
           # over the log) a chance to override before trusting the log.
+          # A resting crew (done, parked, or paused) whose facts all match its
+          # last surfaced wake, which found its turn ended after its last own
+          # status line, is only a redrawn pane, so that hash is absorbed.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
-            if crew_is_provably_working "$(window_to_task "$w" "$STATE")"; then
+            crew_line=$(crew_state_line "$task")
+            if [ "$(crew_absorb_class_of_line "$crew_line")" = working ]; then
               printf '%s' "$h" > "$sf"
               date +%s > "$ssf"
               triage_log "absorbed stale (provably working, overriding a stale captain-relevant status): $w"
+            elif stale_repeats_resting_facts "$STATE" "$task" "$crew_line"; then
+              printf '%s' "$h" > "$sf"
+              rm -f "$ssf"
+              triage_log "absorbed stale ($(crew_state_field "$crew_line" state), unchanged since its last surfaced wake): $w"
             else
               fm_wake_append stale "$w" "stale: $w" || exit 1
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
-              mark_surfaced "$STATE/$(window_to_task "$w" "$STATE").status"
+              mark_surfaced "$STATE/$task.status"
+              surfaced_facts_record "$STATE" "$task" stale "$crew_line"
               wake "stale: $w"
             fi
           elif [ -e "$ssf" ]; then

@@ -5,6 +5,8 @@
 #
 # Keep sequence-bound row consumption independent from generation-bound episode
 # retirement; docs/watcher-continuity.md owns the recovery contract.
+# A supervising session drains through bin/fm-wake-handle.sh, which wraps this
+# presentation and acknowledgement; session start and away mode call it directly.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -5,11 +5,14 @@
 # well-formed backend target must fail loudly. These tests pin the historical
 # silent-fallback failures: missing FM_HOME, unresolved selectors, prefixless
 # herdr pane ids, dead explicit endpoints, and the healthy exact/fm-id paths.
-# They also verify that a key send reports whether delivery actually succeeded.
+# They also verify that a key send reports whether delivery actually succeeded,
+# and that a confirmed delivery drops what firstmate was last shown for the task.
 set -u
 
 # shellcheck source=tests/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=bin/fm-classify-lib.sh
+. "$ROOT/bin/fm-classify-lib.sh"
 
 SEND="$ROOT/bin/fm-send.sh"
 TMP_ROOT=$(fm_test_tmproot fm-send-strict)
@@ -265,6 +268,47 @@ test_key_send_exit_status_follows_delivery() {
   pass "fm-send --key: exit status follows delivery, and an undelivered key never reports success"
 }
 
+# A confirmed delivery re-engages the task, so the watcher must stop reading what
+# firstmate was last shown as a resting worker's: a delivered steer or key drops
+# the task's surfaced-facts record and its window's presented declared-pause
+# recheck (keyed with ':', '/', and '.' mapped to '_', as bin/fm-wake-lib.sh
+# documents), while a key that never landed keeps both.
+test_confirmed_delivery_drops_what_firstmate_was_last_shown() {
+  local dir fb home err log rc facts presented
+  dir="$TMP_ROOT/forget-facts"; mkdir -p "$dir"
+  fb=$(make_stubs "$dir"); home=$(setup_home forgetfacts); err="$dir/send.err"; log="$dir/tmux.log"; : > "$log"
+  fm_write_meta "$home/state/rework.meta" "window=sess:fm-rework" "kind=ship"
+  printf 'done: PR https://example.test/pr/11\n' > "$home/state/rework.status"
+  facts=$(surfaced_facts_path "$home/state" rework)
+  presented="$home/state/.paused-presented-sess_fm-rework"
+
+  surfaced_facts_record "$home/state" rework signal
+  printf 'at=1\nstatus=fixture\n' > "$presented"
+  [ -s "$facts" ] || fail "the fixture recorded no surfaced facts to drop"
+  PATH="$fb:$PATH" FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_TMUX_LOG="$log" FM_SEND_SETTLE=0 \
+    FM_FAKE_TMUX_SEND_KEY_FAIL=Escape \
+    "$SEND" rework --key Escape >/dev/null 2>"$err"; rc=$?
+  [ "$rc" -ne 0 ] || fail "an undelivered key reported success"
+  [ -s "$facts" ] || fail "a key that never landed dropped the task's surfaced facts"
+  [ -s "$presented" ] || fail "a key that never landed dropped the window's presented recheck"
+
+  PATH="$fb:$PATH" FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_TMUX_LOG="$log" FM_SEND_SETTLE=0 \
+    "$SEND" rework "please rework the API" >/dev/null 2>"$err"; rc=$?
+  expect_code 0 "$rc" "the steer to the task should be delivered"
+  assert_contains "$(cat "$log")" "target=sess:fm-rework literal=0 arg=Enter" "the steer should be submitted"
+  [ ! -e "$facts" ] || fail "a confirmed steer left the task's surfaced facts in place"
+  [ ! -e "$presented" ] || fail "a confirmed steer left the window's presented recheck in place"
+
+  surfaced_facts_record "$home/state" rework signal
+  printf 'at=1\nstatus=fixture\n' > "$presented"
+  PATH="$fb:$PATH" FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_TMUX_LOG="$log" FM_SEND_SETTLE=0 \
+    "$SEND" rework --key Escape >/dev/null 2>"$err"; rc=$?
+  expect_code 0 "$rc" "the key to the task should be delivered"
+  [ ! -e "$facts" ] || fail "a delivered key left the task's surfaced facts in place"
+  [ ! -e "$presented" ] || fail "a delivered key left the window's presented recheck in place"
+  pass "fm-send: a confirmed steer or key drops what firstmate was last shown, and an undelivered key keeps it"
+}
+
 test_exact_lane_id_send_still_works
 test_key_send_exit_status_follows_delivery
 test_unset_fm_home_fails
@@ -274,3 +318,4 @@ test_unmatched_single_colon_target_must_exist
 test_fm_prefixed_herdr_session_is_an_explicit_target
 test_herdr_composer_holding_a_draft_gets_nothing_typed
 test_healthy_fm_id_send_still_works
+test_confirmed_delivery_drops_what_firstmate_was_last_shown

@@ -1,8 +1,9 @@
 Mode: Codex foreground checkpoint.
 
 When this session owns supervision and away mode is not active:
-1. Drain first with `bin/fm-wake-drain.sh`.
+1. Drain first with `bin/fm-wake-handle.sh`, which runs `bin/fm-wake-drain.sh` and adds the current state each drained record's task needs.
    After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interruption.
+   When it prints `SETTLED` instead, nothing needed a decision and it already ran that acknowledgement.
 2. First cycle: run one foreground watcher checkpoint with `bin/fm-watch-checkpoint.sh --seconds "${FM_CODEX_WATCH_CHECKPOINT:-180}"`.
    The checkpoint applies this home's watcher-cadence carriers itself, so never source them by hand first.
 3. Ordinary wake: if the command prints `signal:`, `stale:`, `check:`, or `heartbeat`, drain queued wakes, handle that wake, then start the next checkpoint.

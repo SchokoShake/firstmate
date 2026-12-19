@@ -26,16 +26,21 @@
 # In a secondmate home, that receipt is an idempotent parent-channel status
 # append.
 # In a main home, a presentation-stage record is acknowledged by fm-wake-drain
-# only after its corresponding inactive-outcome wake is handled.
+# only after its corresponding inactive-outcome wake is handled, unless, outside
+# away mode, an earlier task-specific wake already carried the exact terminal line
+# after the worker's turn had ended (fm-classify-lib.sh
+# inactive_outcome_repeats_surfaced); that record becomes presented at once, and
+# its presented_by field names the wake that carried it.
 # A receipt is intentionally independent of .hb-surfaced-* bookkeeping.
 #
 # New fm-terminal-outcome.v1 receipts contain schema, fingerprint, task_id,
 # incarnation, state, outcome_key, origin, phase, pr, created_epoch, and
 # notice_emitted; the fingerprint binds the spawn incarnation, task id, terminal
 # state, PR text, and sanitized last status.
-# Pending atomically becomes reported after parent append or presented after
-# main-home acknowledgement. The atomic epoch/cursor marker's mtime gates scans,
-# and its cursor records the last child visited within the aggregate budget.
+# Pending atomically becomes reported after parent append, or presented after
+# main-home acknowledgement or a settled repeat as above. The atomic epoch/cursor
+# marker's mtime gates scans, and its cursor records the last child visited
+# within the aggregate budget.
 #
 # The scan reads only durable local state and fm-crew-state.sh; it never invokes
 # gh, gh-axi, curl, fm-pr-check.sh, fm-pr-poll.sh, or a state *.check.sh.
@@ -207,6 +212,20 @@ queue_notice_once() { # <record> <key> <payload>
   return 0
 }
 
+# Settle a presentation-stage record whose terminal line an earlier task-specific
+# wake already carried to firstmate after the worker's turn had ended
+# (fm-classify-lib.sh inactive_outcome_repeats_surfaced): the receipt names that
+# wake, then becomes presented without queueing a duplicate wake. Away mode never
+# settles here, so its daemon still receives every inactive-outcome wake.
+settle_repeated_presentation() { # <record> <task>
+  local record=$1 task=$2 facts via at
+  facts=$(surfaced_facts_path "$STATE" "$task")
+  via=$(surfaced_facts_value "$facts" via)
+  at=$(surfaced_facts_value "$facts" at)
+  record_field_set "$record" presented_by "${via:-wake} wake at ${at:-unknown}" || return 1
+  mv -f "$record" "${record%.pending}.presented"
+}
+
 queue_presentation() { # <record> <fingerprint> <payload>
   local record=$1 fingerprint=$2 payload=$3 key
   key="inactive-outcome:$fingerprint"
@@ -363,6 +382,10 @@ reconcile_direct_child_locked() { # <id> <meta> <secondmate-id-or-empty> <timeou
     return 0
   fi
   record_phase_set "$RECORD_PENDING" presentation || return 1
+  if [ ! -e "$STATE/.afk" ] && inactive_outcome_repeats_surfaced "$STATE" "$id" "$state" \
+    && settle_repeated_presentation "$RECORD_PENDING" "$id"; then
+    return 0
+  fi
   payload="inactive terminal outcome awaiting captain presentation: child=$id state=$state"
   [ -z "$pr" ] || payload="$payload pr=$pr"
   queue_presentation "$RECORD_PENDING" "$fingerprint" "$payload" || true

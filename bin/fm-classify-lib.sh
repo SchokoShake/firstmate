@@ -1123,9 +1123,38 @@ signal_reason_is_actionable() {  # <file> ...
 # run it only on no-verb signal and first-sighting stale paths, never every wake.
 # FM_CREW_STATE_BIN lets tests stub the verdict.
 crew_absorb_class() {  # <id> [<declared-line>]
-  local id=$1 declared=${2-} line state src
-  [ -n "$id" ] || { printf 'none'; return; }
-  line=$("$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
+  [ -n "$1" ] || { printf 'none'; return; }
+  crew_absorb_class_of_line "$(crew_state_line "$1")" "${2-}"
+}
+
+# One authoritative current-state read for <id>: bin/fm-crew-state.sh's verdict
+# line, or nothing when the reader gave no verdict. A caller that needs both the
+# absorb class and the verdict itself reads once here and classifies the line
+# with crew_absorb_class_of_line.
+crew_state_line() {  # <id>
+  local line
+  [ -n "$1" ] || return 0
+  line=$("$FM_CREW_STATE_BIN" "$1" 2>/dev/null) || true
+  case "$line" in state:*) printf '%s' "$line" ;; esac
+}
+
+# The state or source token of a verdict line, or nothing for a non-verdict.
+crew_state_field() {  # <verdict-line> <state|source>
+  local line=$1 value
+  case "$line" in state:*) ;; *) return 0 ;; esac
+  case "$2" in
+    state) value=${line#state: } ;;
+    source)
+      case "$line" in *'source: '*) value=${line#*source: } ;; *) return 0 ;; esac
+      ;;
+    *) return 0 ;;
+  esac
+  printf '%s' "${value%% *}"
+}
+
+# crew_absorb_class's decision for an already-read verdict line.
+crew_absorb_class_of_line() {  # <verdict-line> [<declared-line>]
+  local line=$1 declared=${2-} state src
   case "$line" in state:*) ;; *) printf 'none'; return ;; esac
   state=${line#state: }; state=${state%% *}
   if [ "$state" = paused ]; then printf 'paused'; return; fi
@@ -1158,6 +1187,25 @@ crew_is_paused() {  # <id>
   [ "$(crew_absorb_class "$1")" = paused ]
 }
 
+# 0 when <status-file> holds a captain-relevant line firstmate has not been
+# shown: any line past the drain's presentation cursor
+# (status_new_lines_since_cursor), not only the newest, because the signal
+# classification reads only the last line. An unreadable cursor counts as
+# unread. 1 for a missing log or an unread span with nothing captain-relevant.
+status_unread_captain_relevant() {  # <status-file>
+  local lines line
+  [ -e "$1" ] || return 1
+  lines=$(status_new_lines_since_cursor "$1") || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    case "$line" in 'note: firstmate:'*) continue ;; esac
+    status_is_captain_relevant "$line" && return 0
+  done <<EOF
+$lines
+EOF
+  return 1
+}
+
 # 0 (benign/absorb) if EVERY task referenced by a no-verb "signal:" wake is provably
 # working; 1 (actionable/surface) if any is not, or no task can be resolved. Pass the
 # same space-separated file list as signal_reason_is_actionable. Files are mapped to
@@ -1169,6 +1217,9 @@ crew_is_paused() {  # <id>
 # raised decision, a mirrored remote line), and a busy mate agent makes its note
 # more current, not less deliverable. Scoped to .status files - a mate's bare
 # turn-ended ping still uses the ordinary provably-working absorb.
+# A task whose status log holds a captain-relevant line firstmate has not been
+# shown (status_unread_captain_relevant) is never absorbable, so a routine line
+# landing in the same grace window cannot shadow it.
 signal_crew_provably_working() {  # <file> ...
   local f base dir task seen=""
   for f in "$@"; do
@@ -1190,6 +1241,7 @@ signal_crew_provably_working() {  # <file> ...
     esac
     case " $seen " in *" $task "*) continue ;; esac
     seen="$seen $task"
+    status_unread_captain_relevant "$dir/$task.status" && return 1
     crew_is_provably_working "$task" || return 1
   done
   [ -n "$seen" ] || return 1
@@ -1198,7 +1250,7 @@ signal_crew_provably_working() {  # <file> ...
 
 # 0 (terminal/actionable) if a stale window's last status line is
 # captain-relevant; 1 otherwise, including the no-status case. A 1 only means
-# "non-terminal"; the always-on watcher then applies crew_is_provably_working,
+# "non-terminal"; the always-on watcher then applies crew_absorb_class,
 # while the away-mode daemon applies its persistence recheck.
 stale_is_terminal() {  # <window> <state>
   local win=$1 state=$2 last
@@ -1221,4 +1273,250 @@ scan_captain_relevant_statuses() {  # <state>
     printf '%s\t%s\t%s\n' "$f" "$task" "$last"
   done
   return 0
+}
+
+# ---------------------------------------------------------------------------
+# Repeat proofs for always-on triage
+# ---------------------------------------------------------------------------
+# Most routine wakes repeat something firstmate already saw: a resting task's
+# pane redrawn, a declared wait rechecked with nothing new, a worker visibly
+# progressing inside one long turn, an inactive outcome whose terminal line was
+# already relayed. These helpers prove such a repeat from durable facts, so the
+# always-on watcher, bin/fm-inactive-reconcile.sh, and bin/fm-wake-handle.sh can
+# settle it in bash. Each caller consults them only while away mode is off; the
+# away-mode daemon never does, so its triage is unchanged. Every proof reads as
+# "new" when a fact cannot be read, so uncertainty still wakes firstmate.
+
+# Portable mtime in epoch seconds, or nothing when unreadable.
+_fm_repeat_mtime() {  # <file>
+  if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+    LC_ALL=C stat -f %m "$1" 2>/dev/null
+  else
+    LC_ALL=C stat -c %Y "$1" 2>/dev/null
+  fi
+}
+
+# 0 when epoch <a> is not older than epoch <b>; 1 when either is not a number.
+_fm_repeat_not_older() {  # <a> <b>
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  case "$2" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$1" -ge "$2" ]
+}
+
+# Digest of a status log's worker-visible content: the lines last_status_line
+# considers, so a `note: firstmate:` memo written while handling a wake never
+# reads as a new fact. "none" for a missing log.
+status_content_digest() {  # <status-file>
+  [ -f "$1" ] || { printf 'none'; return 0; }
+  grep -v -e '^[[:space:]]*$' -e '^note: firstmate:' "$1" 2>/dev/null | cksum | awk '{ printf "%s.%s", $1, $2 }'
+}
+
+# Digest of only the status lines the worker itself wrote: status_content_digest
+# without the lines firstmate appends to a task's log - an answered decision's
+# close (bin/fm-send.sh --resolve-key), a by-hand close (bin/fm-status-note.sh
+# --resolve), a pending-reply close (bin/fm-pending-reply-lib.sh), and a
+# captain-held transfer (bin/fm-decision-hold.sh). "none" for a missing log.
+status_worker_digest() {  # <status-file>
+  local resolve held
+  [ -f "$1" ] || { printf 'none'; return 0; }
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
+  grep -v -E -e '^[[:space:]]*$' -e '^note: firstmate:' \
+    -e "^[[:space:]]*${held}[[:space:]]*\\[key=[^]]*\\][[:space:]]*:" \
+    -e "^[[:space:]]*${resolve}[[:space:]]*\\[key=[^]]*\\][[:space:]]*:[[:space:]]*(answered|firstmate|pending-reply-resolved):" \
+    "$1" 2>/dev/null | cksum | awk '{ printf "%s.%s", $1, $2 }'
+}
+
+# The task's turn-end mark: the mtime of the harness-neutral turn-ended marker
+# every verified harness's turn-end hook touches, or "none".
+task_turn_mark() {  # <state> <task>
+  local m
+  m=$(_fm_repeat_mtime "$1/$2.turn-ended")
+  case "$m" in ''|*[!0-9]*) printf 'none' ;; *) printf '%s' "$m" ;; esac
+}
+
+# A verdict line flattened to one field value.
+_fm_repeat_flat() {  # <text>
+  printf '%s' "$1" | tr '\t\r\n' '   '
+}
+
+surfaced_facts_path() {  # <state> <task>
+  printf '%s/.surfaced-facts-%s' "$1" "$(printf '%s' "$2" | tr ':/.' '___')"
+}
+
+surfaced_facts_value() {  # <record> <key>
+  grep "^$2=" "$1" 2>/dev/null | tail -1 | cut -d= -f2-
+}
+
+# Record the facts a just-enqueued task-specific wake carries to firstmate: the
+# task's status content digest, last status line, turn-end mark, the current-state
+# verdict when the caller read one, and whether the worker was at rest: rest=yes
+# only when its turn-end mark is not older than its last own status line. A log
+# keeps no line times, so its mtime bounds that line from above. A `note:
+# firstmate:` memo appended later moves that mtime, so while the status content,
+# which skips such memos, still matches the previous record, that record's time
+# bounds the line too, and that record's rest carries over under a turn-end mark
+# not older than its own. The durable queue guarantees an enqueued wake is
+# presented before it is acknowledged, so this records what firstmate sees.
+# <via> names the wake (signal or stale) for the record's reader. Best effort: a
+# failed write leaves the previous record or none, and a missing record only
+# ever reads as new facts.
+surfaced_facts_record() {  # <state> <task> <via> [<verdict-line>]
+  local state=$1 task=$2 via=$3 verdict=${4-} path tmp status turn rest=no
+  [ -n "$task" ] || return 0
+  path=$(surfaced_facts_path "$state" "$task")
+  tmp="$path.tmp.$$"
+  status=$(status_content_digest "$state/$task.status")
+  turn=$(task_turn_mark "$state" "$task")
+  if _fm_repeat_not_older "$turn" "$(_fm_repeat_mtime "$state/$task.status")"; then
+    rest=yes
+  elif [ "$(surfaced_facts_value "$path" status)" = "$status" ]; then
+    if _fm_repeat_not_older "$turn" "$(surfaced_facts_value "$path" at)"; then
+      rest=yes
+    elif [ "$(surfaced_facts_value "$path" rest)" = yes ] \
+      && _fm_repeat_not_older "$turn" "$(surfaced_facts_value "$path" turn)"; then
+      rest=yes
+    fi
+  fi
+  if {
+    printf 'at=%s\n' "$(date +%s)"
+    printf 'via=%s\n' "$via"
+    printf 'status=%s\n' "$status"
+    printf 'turn=%s\n' "$turn"
+    printf 'rest=%s\n' "$rest"
+    printf 'last=%s\n' "$(_fm_repeat_flat "$(last_status_line "$state/$task.status")")"
+    printf 'crew=%s\n' "$(_fm_repeat_flat "$verdict")"
+  } > "$tmp" 2>/dev/null; then
+    mv -f "$tmp" "$path" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+  else
+    rm -f "$tmp" 2>/dev/null
+  fi
+  return 0
+}
+
+# Drop what firstmate was last shown for <task> once it re-engages the worker -
+# the watcher sees its pane busy, a steer or key to it is confirmed delivered, or
+# its agent is relaunched or revived: the task's surfaced-facts record and the
+# declared-pause recheck record of its <window> (.paused-presented-<key>, keyed
+# as bin/fm-wake-lib.sh fm_watch_window_marker_paths keys every window marker).
+# A worker that resumes and then stops mid-turn writes no status line and ends no
+# turn, so both records would otherwise still match. Without them every repeat
+# proof reads as new facts, so the next wake reaches firstmate.
+task_reengaged() {  # <state> <task> <window>
+  [ -z "$2" ] || rm -f "$(surfaced_facts_path "$1" "$2")" 2>/dev/null
+  [ -z "$3" ] || rm -f "$1/.paused-presented-$(printf '%s' "$3" | tr ':/.' '___')" 2>/dev/null
+  return 0
+}
+
+# 0 when <task>'s facts are exactly what its last surfaced wake carried, and that
+# wake found the worker at rest (surfaced_facts_record rest=yes): the same status
+# content and turn-end mark, and a current-state verdict that matches the
+# recorded one or, when that wake recorded none, is itself derived from the
+# unchanged status log (source: status-log). A turn that ended after the wake, a
+# new status line, or a verdict from a run or pane that wake never read is new.
+surfaced_facts_unchanged() {  # <state> <task> <verdict-line>
+  local state=$1 task=$2 verdict=$3 rec recorded
+  rec=$(surfaced_facts_path "$state" "$task")
+  [ -f "$rec" ] || return 1
+  [ "$(surfaced_facts_value "$rec" rest)" = yes ] || return 1
+  case "$verdict" in state:*) ;; *) return 1 ;; esac
+  [ "$(surfaced_facts_value "$rec" status)" = "$(status_content_digest "$state/$task.status")" ] || return 1
+  [ "$(surfaced_facts_value "$rec" turn)" = "$(task_turn_mark "$state" "$task")" ] || return 1
+  recorded=$(surfaced_facts_value "$rec" crew)
+  if [ -n "$recorded" ]; then
+    [ "$recorded" = "$(_fm_repeat_flat "$verdict")" ]
+  else
+    [ "$(crew_state_field "$verdict" source)" = status-log ]
+  fi
+}
+
+# 0 when a stale wake for <task> would only repeat what firstmate already saw:
+# its current state rests - done, parked at a gate, or paused on a declared wait -
+# and none of its facts changed since its last surfaced wake.
+stale_repeats_resting_facts() {  # <state> <task> <verdict-line>
+  case "$(crew_state_field "$3" state)" in
+    done|parked|paused) ;;
+    *) return 1 ;;
+  esac
+  surfaced_facts_unchanged "$1" "$2" "$3"
+}
+
+# 0 when an inactive terminal outcome only repeats a result firstmate was already
+# shown: <task>'s last status line is the terminal line for <outcome> (done or
+# failed), a task-specific wake already carried that exact line and found the
+# worker at rest (surfaced_facts_record rest=yes), and the status content has not
+# changed since. A `done` reached only through a run step, with no matching
+# terminal line, is never a repeat.
+inactive_outcome_repeats_surfaced() {  # <state> <task> <done|failed>
+  local state=$1 task=$2 outcome=$3 rec last
+  case "$outcome" in done|failed) ;; *) return 1 ;; esac
+  rec=$(surfaced_facts_path "$state" "$task")
+  [ -f "$rec" ] || return 1
+  [ "$(surfaced_facts_value "$rec" rest)" = yes ] || return 1
+  last=$(last_status_line "$state/$task.status")
+  [ -n "$last" ] || return 1
+  [ "$(status_line_verb "$last")" = "$outcome" ] || return 1
+  [ "$(surfaced_facts_value "$rec" last)" = "$(_fm_repeat_flat "$last")" ] || return 1
+  [ "$(surfaced_facts_value "$rec" status)" = "$(status_content_digest "$state/$task.status")" ]
+}
+
+# The facts a declared-pause recheck presents, one key=value per line: status
+# content, turn-end mark, current-state verdict, and the recorded PR with its
+# activity fingerprint (bin/fm-pr-lib.sh fm_pr_activity_fingerprint). Two
+# rechecks repeat each other exactly when these lines are identical. The caller
+# passes an empty activity only for a task with no PR; it must not render facts
+# for a PR whose activity could not be read.
+paused_recheck_facts_render() {  # <state> <task> <verdict-line> <pr-url> <pr-activity>
+  printf 'status=%s\n' "$(status_content_digest "$1/$2.status")"
+  printf 'turn=%s\n' "$(task_turn_mark "$1" "$2")"
+  printf 'crew=%s\n' "$(_fm_repeat_flat "$3")"
+  printf 'pr=%s\n' "$(_fm_repeat_flat "$4")"
+  printf 'pr_activity=%s\n' "$(_fm_repeat_flat "$5")"
+}
+
+# Structural proof that a worker moved: its worktree's HEAD commit, the size and
+# mtime of every path git reports as changed, its own status lines
+# (status_worker_digest, so a line firstmate writes is never progress), and its
+# turn-end mark, as one line of named fields. Harness-neutral by construction:
+# nothing here reads a pane, a spinner, or vendor-rendered text, because a busy
+# pane's spinner keeps moving while its call is hung. Prints nothing when the
+# worktree cannot be read, so a missing proof escalates. Its git reads run under
+# fm_run_timed, so a hung git cannot stall the watcher's poll loop; the caller
+# sources bin/fm-timeout-lib.sh, and without it the reads fail and no proof prints.
+task_progress_fingerprint() {  # <state> <task>
+  local state=$1 task=$2 wt head porcelain changed
+  wt=$(grep '^worktree=' "$state/$task.meta" 2>/dev/null | tail -1 | cut -d= -f2-)
+  [ -n "$wt" ] && [ -d "$wt" ] || return 0
+  head=$(fm_run_timed 10 env GIT_OPTIONAL_LOCKS=0 git -C "$wt" rev-parse --verify -q HEAD 2>/dev/null) || head=none
+  porcelain=$(fm_run_timed 20 env GIT_OPTIONAL_LOCKS=0 git -C "$wt" status --porcelain=v1 --untracked-files=normal 2>/dev/null) || return 0
+  # One stat over the first changed paths catches a further edit to an already
+  # dirty file, which leaves the porcelain text itself unchanged.
+  changed=$(
+    printf '%s\n' "$porcelain" \
+      | awk 'length($0) > 3 { p = substr($0, 4); i = index(p, " -> "); if (i) p = substr(p, i + 4); print p }' \
+      | head -n 500 \
+      | {
+          cd "$wt" 2>/dev/null || exit 0
+          if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+            tr '\n' '\0' | LC_ALL=C xargs -0 stat -f '%N %z %m' 2>/dev/null
+          else
+            tr '\n' '\0' | LC_ALL=C xargs -0 stat -c '%n %s %Y' 2>/dev/null
+          fi
+          exit 0
+        }
+  )
+  printf 'head=%s files=%s status=%s turn=%s' "$head" \
+    "$(printf '%s\n%s' "$porcelain" "$changed" | cksum | awk '{ printf "%s.%s", $1, $2 }')" \
+    "$(status_worker_digest "$state/$task.status")" "$(task_turn_mark "$state" "$task")"
+}
+
+# Which named fields of two task_progress_fingerprint lines differ, e.g.
+# "head files", or nothing when they match.
+task_progress_changed_fields() {  # <before> <after>
+  local field out=''
+  for field in head files status turn; do
+    [ "$(printf '%s\n' "$1" | tr ' ' '\n' | grep "^$field=")" = "$(printf '%s\n' "$2" | tr ' ' '\n' | grep "^$field=")" ] \
+      || out="$out $field"
+  done
+  printf '%s' "${out# }"
 }

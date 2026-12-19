@@ -369,6 +369,27 @@ EOF
   return 0
 }
 
+# Fingerprint of a GitHub PR's reviewer-visible activity, as one line: state,
+# last update, head commit, review decision, and the review and comment counts,
+# so a new review, comment, push, or state change reads as new activity. The
+# always-on watcher compares it across declared-pause rechecks. GitHub only, read
+# through gh under a fixed 20-second bound by fm_run_timed, so the caller
+# sources bin/fm-timeout-lib.sh; any other forge, an
+# unparseable URL, or a failed or slow read prints nothing and returns 1, so the
+# caller treats the activity as unknown rather than unchanged.
+fm_pr_activity_fingerprint() {  # <pr-url>
+  local url=${1-} out
+  fm_pr_url_parse "$url" || return 1
+  [ "$FM_PR_PROVIDER" = github ] || return 1
+  command -v gh >/dev/null 2>&1 || return 1
+  set -- gh pr view "$url" --json state,updatedAt,headRefOid,reviewDecision,reviews,comments \
+    --jq '[.state, .updatedAt, .headRefOid, (.reviewDecision // ""), (.reviews | length), (.comments | length)] | map(tostring) | join(" ")'
+  out=$(fm_run_timed 20 "$@" 2>/dev/null) || return 1
+  out=$(printf '%s' "$out" | tr '\t\r\n' '   ')
+  [ -n "${out// /}" ] || return 1
+  printf '%s' "$out"
+}
+
 # fm_pr_review_record_surfaced <state> <task-id> <poll-line>
 # Record the line just queued, replacing the line of an older review of the same
 # PR, as a private single-link file written atomically. Teardown removes it with

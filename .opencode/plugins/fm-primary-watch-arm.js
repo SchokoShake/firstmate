@@ -215,7 +215,7 @@ async function sendPrompt(paths, client, sessionID, text, recovery) {
 }
 
 function wakePrompt(reason) {
-  return `WATCHER FIRED - drain queued wakes with bin/fm-wake-drain.sh and handle the reported wake. Watcher continuity is plugin-owned.\n\n${reason}`;
+  return `WATCHER FIRED - drain queued wakes with bin/fm-wake-handle.sh and handle the reported wake. Watcher continuity is plugin-owned.\n\n${reason}`;
 }
 
 function surfaceFailure(paths, client, sessionID, reason) {

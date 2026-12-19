@@ -503,6 +503,29 @@ test_relaunch_requires_a_note_for_a_ship_task() {
   pass "fm-control relaunch: a ship task refuses without the progress note its replacement needs"
 }
 
+# A relaunch re-engages the task, so the watcher must not read the replacement
+# agent's first rest as an unchanged repeat: once the new agent is published the
+# task's surfaced-facts record and its window's presented declared-pause recheck
+# are gone, while a refused relaunch leaves both in place.
+test_relaunch_drops_what_firstmate_was_last_shown() {
+  local dir out rc facts presented
+  dir=$(new_case reengage rl51)
+  add_ship_task "$dir" rl51 claude
+  facts="$dir/home/state/.surfaced-facts-rl51"
+  presented="$dir/home/state/.paused-presented-fmses_fm-rl51"
+  printf 'origin=stale\nstate=done\n' > "$facts"
+  printf 'at=1\nstatus=fixture\n' > "$presented"
+  out=$(run_control "$dir" rl51 relaunch); rc=$?
+  expect_code 1 "$rc" "a ship relaunch without a note should refuse"
+  [ -s "$facts" ] || fail "a refused relaunch dropped the task's surfaced facts"
+  [ -s "$presented" ] || fail "a refused relaunch dropped the window's presented recheck"
+  out=$(run_control "$dir" rl51 relaunch --note "continue after the pause"); rc=$?
+  expect_code 0 "$rc" "the relaunch should succeed"$'\n'"$out"
+  [ ! -e "$facts" ] || fail "a relaunch left the task's surfaced facts in place"
+  [ ! -e "$presented" ] || fail "a relaunch left the window's presented recheck in place"
+  pass "fm-control relaunch: a published relaunch drops what firstmate was last shown, and a refused one keeps it"
+}
+
 # The relaunched claude agent comes back under the same task name and with the
 # agent view still switched off, because the relaunch goes through the same
 # launch owner as the first spawn.
@@ -1854,6 +1877,7 @@ test_relaunch_serializes_concurrent_durable_metadata_publication
 test_disabled_relaunch_clears_prior_trace_context
 test_relaunch_appends_the_progress_note_to_the_instructions
 test_relaunch_requires_a_note_for_a_ship_task
+test_relaunch_drops_what_firstmate_was_last_shown
 test_harness_switch_moves_the_record_and_clears_prior_wiring
 test_harness_switch_does_not_carry_the_old_profile_axes
 test_harness_switch_resolves_a_prefixed_recorded_harness
