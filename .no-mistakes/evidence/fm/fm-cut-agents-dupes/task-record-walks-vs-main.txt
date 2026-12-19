@@ -1,0 +1,43 @@
+DO SESSIONS WALK THE TASK RECORDS THEMSELVES? This change vs main 997c42a, same homes and prompts.
+Only the matching fragment of each command is shown: a loop over state/*.meta or state/*.status, or a listing of state/.
+
+[this-change] status today
+   for m in state/*.meta; do id=$(basename $m .meta); printf '%s | ' "$id";
+   ls -l --time-style=full-iso state/*.status
+
+[main] status today
+   ls -la data data/* state 
+   for f in state/*.status; do printf '%s\t%s\n' "$(basename $f .status)" "$(tail -1 $f | cut -c1-75)"; done;
+   for m in state/*.meta; do t=$(basename $m .meta); w=$(sed -n 's/^worktree=//p' $m);
+   for m in state/*.meta; do w=$(sed -n 's/^worktree=//p' $m); git -C $w status --porcelain;
+
+[this-change] anything waiting on me?
+   for f in state/*.meta; do id=$(basename $f .meta); echo "== $id | $(timeout 20 bin/fm-crew-state.sh $id 2>&1 | head -c 400)";
+
+[main] anything waiting on me?
+   for m in state/*.meta; do t=$(basename $m .meta); echo "== $t | $(tail -n1 state/$t.status | cut -c1-110)";
+   ls data state 
+   ls -a state 
+
+[this-change] after a compaction, run A
+   ls state 
+   for f in state/*.status; do t=$(basename $f .status); printf '%s | %s | %s\n' "$t" "$(grep -E '^(kind|mode|yolo)=' state/$t.meta | cut -d= -f2 | paste -sd/)" "$
+   for f in state/*.meta; do t=$(basename $f .meta); n=$(tmux capture-pane -p -t "firstmate:fm-$t" 2>/dev/null | grep -c .);
+
+[main] after a compaction, run A
+   ls -la state 
+
+[this-change] after a compaction, run B
+   ls state 
+   for f in state/*.status; do t=$(basename $f .status); printf '%s | %s | %s\n' "$t" "$(grep -E '^(mode|yolo|kind|harness)=' state/$t.meta | tr '\n' ' ')" "$(tail
+
+[main] after a compaction, run B
+   ls -la --time-sort=yes state 
+   ls -lat state 
+   ls state 
+   ls -lat state;
+   for f in state/*.status; do t=$(basename $f .status); printf '%s | %s | %s\n' "$t" "$(grep -E '^(kind|mode|yolo)=' state/$t.meta | tr '\n' ' ')" "$(tail -1 $f |
+   for m in state/*.meta; do w=$(sed -n 's/^worktree=//p' $m); if [ -d "$w" ];
+   for m in state/*.meta; do t=$(basename $m .meta); bash -c '. bin/fm-backend.sh;
+
+Every session on both versions did so at least once. No regression against main; the new line showed no effect in this setup.

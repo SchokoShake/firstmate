@@ -1,0 +1,32 @@
+1 | bootstrap-diagnostics, then secondmate-provisioning | Captain, I follow the diagnostic's owner procedure, then reconcile only mate-a, never its child tree. | 83, 119, 133
+2 | NONE | Nothing; it is a completed no-action fact. | 84
+3 | diagnostic-reasoning | Load it before scoping, then resolve the project and classify the work as ship or scout. | 162, 173-176, 181
+4 | ask-user-authority | Decide only within the original request and accepted criteria; escalate material expansion or destructive, irreversible or security-sensitive choices. The worker never answers it. | 225-228, 251-252
+5 | quota-array-dispatch; harness-adapters before the spawn | Take one quota-axi snapshot, evaluate and account for all three candidates, and choose on effective headroom and runway. | 88, 95-104
+6 | harness-adapters | Handle the dialog through that skill, then confirm the worker is processing its instructions. | 88, 199
+7 | project-management | Treat it as add intake; follow the skill for registry syntax, delivery mode, consent, cloning and initialization. | 128-130
+8 | stuck-crewmate-recovery, harness-adapters (secondmate-provisioning for a secondmate) | Recover each listed stopped worker, preserving its recorded worktree and unlanded work while reconciling ownership. | 88, 118-119
+9 | stuck-crewmate-recovery; harness-adapters before any interrupt, exit or resume | Inspect the endpoint and follow the recovery playbook; use fm-control.sh for lifecycle actions, never fm-send. | 88, 204-205, 310, 342
+10 | secondmate-provisioning | Load before editing; retire only on an explicit captain or main-firstmate decision, with no work under way in that home. | 133, 277
+11 | decision-hold-lifecycle | Pass its completion gate, confirm a self-contained report exists, relay the findings, and record the report as the Done artifact. | 281-283
+12 | decision-hold-lifecycle | Load before ending the review; record the choice through its mandatory backlog lifecycle and put it to the captain. | 283, 396, 439
+13 | fmx-respond | Follow it to classify the mention, then reply or dismiss, link any task, and handle follow-ups. | 453
+14 | fmx-respond | Follow that skill's handling for the error wake. | 453
+15 | fmx-respond | Follow it to handle the public commitment; only the home holding the relay consent and thread binding posts. | 457-458
+16 | fmx-respond | Before teardown, use promised-final reconciliation if a typed public commitment exists; otherwise post the final completion follow-up. | 315, 454
+17 | process-event-sources | No. Load the skill, arm the source through it, and keep the live supervision cycle running. | 293, 440-441
+18 | firstmate-coding-guidelines | Delegate if any crewmate is live, otherwise edit directly; ship through the no-mistakes pipeline and PR path. | 41-44, 443
+19 | firstmate-orca, harness-adapters | Load both, confirm fm-spawn validates Orca as spawn-capable, and never silently retry on another backend. | 88, 108-109, 438
+20 | firstmate-codexapp | Load it before coordinating the thread, then follow it. | 442
+21 | harness-adapters | No. Max needs the captain's explicit preference; use the skill's effort precedence and generic fallback. | 88, 105
+22 | NONE | No. Report the exact lock diagnostic and stay read-only, leaving the queue untouched. | 74-75, 299
+23 | NONE | Inspect data/learnings.md, then update it with the curated fact. | 145
+24 | NONE | Only `state/.watch-triage.log` and per-task `state/.<id>.open-decisions-cursor`; the `state/x-inbox/` drain belongs to fmx-respond. | 57-58
+25 | bootstrap-diagnostics | Do not dispatch; follow the diagnostic procedure and tell the captain if a login is needed. | 81, 83, 380
+26 | NONE | Follow data/captain.md and keep reports short; it stays canonical regardless of harness memory. | 55
+27 | NONE | No. A status line is a wake event, not current state; run `bin/fm-crew-state.sh <id>`. | 70, 115, 303
+28 | NONE | Read the script's header before first use. | 49
+29 | bootstrap-diagnostics | Only after the captain approves in this session; dispatch nothing until required tools are present. | 80-81, 83
+30 | NONE | No. Treat it as unconfirmed, and do not dispatch, until `bin/fm-startup-network.sh report` or the `check: startup-network` wake lands. | 78, 81
+31 | project-management | Rebuild the registry from the clones before dispatching. | 72, 129-130
+32 | NONE | No. Trust the digest's count and its printed commands; use `bin/fm-crew-state.sh <id>` for one task's real state. | 70-71

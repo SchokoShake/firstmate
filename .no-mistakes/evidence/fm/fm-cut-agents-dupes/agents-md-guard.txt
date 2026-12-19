@@ -1,0 +1,26 @@
+main 997c42a AGENTS.md: 62209 bytes; this change: 51789 bytes
+
+$ fm-ensure-agents-md.sh   # the shipped AGENTS.md
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <repo>
+exit 0
+file unchanged by the run: yes; maintaining sections: 1
+
+# attack 1: pad the file until it is 1 byte larger than main's
+size now 62210
+$ fm-ensure-agents-md.sh   # grown past main
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <repo>
+over budget: AGENTS.md in <repo> is 62210 bytes, over the 12000-byte budget and larger than the 62209 bytes where this branch left the default branch; cut it to 62209 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+exit 1
+
+# attack 2: exactly main's size is still allowed
+size now 62209
+$ fm-ensure-agents-md.sh   # same size as main
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <repo>
+exit 0
+
+# attack 3: what a reworded maintaining heading would have cost
+$ fm-ensure-agents-md.sh   # heading reworded
+updated: added ## Maintaining this file to AGENTS.md in <repo>
+exit 0
+size now 52667 (a second section was appended: 1)

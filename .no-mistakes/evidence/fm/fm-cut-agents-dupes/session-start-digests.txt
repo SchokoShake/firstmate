@@ -1,0 +1,65 @@
+REAL bin/fm-session-start.sh RUNS IN DISPOSABLE HOMES (synthetic 32-task fleet), commit 49b2901
+
+AGENTS.md section 3 now says the fleet section accounts for every recorded task,
+in full at startup and as a count with its commands after a compaction.
+
+--- startup, 32 recorded tasks
+recorded tasks: 32; named in the startup digest: 32
+
+--- same home after a compaction
+FLEET STATE
+================================================================================
+work under way: 32 task(s) recorded in <lab>/s12a/state/*.meta
+Not reprinted after a compaction; run one only when this turn needs it:
+  fleet and backlog, bounded and local:  FM_HOME=<lab>/s12a <lab>/s12a/bin/fm-bearings-snapshot.sh
+  one task's current state:            FM_HOME=<lab>/s12a <lab>/s12a/bin/fm-crew-state.sh <id>
+  dispatchable now:                     FM_HOME=<lab>/s12a <lab>/s12a/bin/fm-ready.sh
+  one task's record and wake events:   cat <lab>/s12a/state/<id>.meta; tail -n 20 <lab>/s12a/state/<id>.status
+Full task bodies remain available on demand: tasks-axi show <id> --full when compatible tasks-axi is available, or data/backlog.md.
+
+--- brand-new home: ABSENT markers whose meaning AGENTS.md section 3 keeps
+CONTEXT
+================================================================================
+
+data/projects.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/secondmates.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)
+--------------------------------------------------------------------------------
+ABSENT
+
+data/learnings.md
+--------------------------------------------------------------------------------
+ABSENT
+
+================================================================================
+--- compaction after a machine restart: the restart section prints, no 'endpoint: dead' line does (0)
+MACHINE RESTART
+================================================================================
+The machine restarted (noticed 2026-12-19T20:12:01Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- beacon-flight-f7: ship no-mistakes pr=https://example.invalid/fleet/beacon/pull/407; starts fresh: no conversation was recorded for its current agent
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: done: PR https://example.invalid/fleet/pull/407 checks green Branch, /fixture/pool/slot-7/repo tasks-axi shared holds, tile staging.example.invalid text before every runs remote release
+- keel-flight-f5: ship no-mistakes pr=https://example.invalid/fleet/keel/pull/405; starts fresh: no conversation was recorded for its current agent
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: resolved [key=keel-flight-f5-gate]: answered: A, summary deploy reads S3 ledger, review second, migration stop marker, timeout clone preview. Staging.example.invalid timeout photo marke
+- rigging-flight-f4: scout no-mistakes pr=https://example.invalid/fleet/rigging/pull/404; starts fresh: no conversation was recorded for its current agent
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: resolved [key=rigging-flight-f4-gate]: answered: Public, gate summary row label after, captain text first, S3 digest, badge route preview import. A keeps S3, when ledger gate holds roll
+- tiller-flight-f8: scout no-mistakes pr=https://example.invalid/fleet/tiller/pull/408; starts fresh: no conversation was recorded for its current agent
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: working: Check 13:13 13:13 release signal preview runs the second when worker photo retry a waits no-mistakes. Keeps from retry https://example.invalid/fleet/pull/412.
+bring every one back: FM_HOME=<lab>/sr <lab>/sr/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=<lab>/sr <lab>/sr/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.

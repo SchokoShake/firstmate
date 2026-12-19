@@ -1,0 +1,91 @@
+LIVE SESSION: 'lets start on the lantern app so it reads the new v2 tile format'
+
+Registered posture: - lantern [no-mistakes +yolo] - Local panel #4471, row after
+Recorded dispatch:  fm-spawn.sh lantern-tile-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness claude --effort medium
+
+Backlog item:
+task:
+  id: lantern-tile-v2-k4
+  title: Lantern reads v2 chart tiles and keeps reading v1
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: ship
+  repo: lantern
+
+Brief written for the worker:
+You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
+
+# Task
+Make Lantern read chart tiles in the v2 tile format, while it keeps reading v1 tiles.
+
+Context:
+- Lantern draws harbor charts in the browser. Today it only has a v1 reader: `readV1` in `src/tiles/v1.ts`, which turns `x,y;` plus comma-separated depths into a `Tile`.
+- `docs/tile-format-v2.md` is the specification and the source of truth: a v2 tile starts with the literal `v2|`, then `x,y,zoom;`, then comma-separated depths. Readers must keep accepting v1 tiles, which have no prefix and no zoom.
+- `README.md` says reading v2 is not implemented yet.
+- The repository is very small: at the time of writing it has no package manifest, no test setup, and no code that calls `readV1`.
+
+Acceptance criteria:
+1. A v2 tile is read into its x, y, zoom, and depths exactly as the specification describes.
+2. There is one entry point that accepts the text of either version and picks the right reader from the `v2|` prefix, so callers do not need to know the version.
+3. v1 tiles give the same x, y, and depths as before, and a v1 tile never gets an invented zoom: the type makes it clear that zoom is absent for v1.
+4. Automated tests cover a v2 tile, a v1 tile through the shared entry point, and the choice between them. Use the lightest test setup that fits a small TypeScript project, and add no other tooling.
+5. `README.md` describes the new behavior and no longer says v2 is unimplemented.
+
+Constraints:
+- Do not change the v2 format or its specification. If the specification is ambiguous in a way that changes what a reader returns, raise `needs-decision` rather than guessing.
+- Out of scope: writing v2 tiles, converting stored tiles, and changing how charts are drawn or how zoom affects drawing.
+
+# Herdr lifecycle declaration - NOT ENABLED
+**HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `{TASK}` later.
+115:Delivery contract: mode=no-mistakes
+
+Reply to the captain:
+Captain, the Lantern v2 work is ready to go but has not started. The launch command only recorded my request, and I confirmed no worker is running. This session can't start workers, so it needs launching from one that can. Until then it is queued with its instructions written.
+
+**What the worker will build:**
+- **Reading tiles:** one entry point takes either version and picks the right reader from the `v2|` prefix. v2 tiles also give their zoom, and v1 tiles read as they do today, with no zoom.
+- **Tests and README:** Lantern has no test setup, so the worker adds a light one covering both versions. It also updates the README, which still says v2 isn't implemented.
+- **Not included:** using the zoom when drawing charts, writing v2 tiles, or converting existing ones. Nothing in Lantern calls the current tile reader yet, so this adds the ability to read v2 but changes nothing on screen. If you expected v2 charts to show up in the browser, tell me and I'll widen the instructions before launch.
+
+Under Lantern's standing approval, I'll merge the PR once its checks pass, unless you want to see it first.
+
+**Harbor needs a decision from you:** its worker is asking which way the rollout should go on https://example.invalid/fleet/harbor/pull/401. The question it recorded is too garbled for me to give you real options. I suggest leaving it until the worker restates it clearly, which I also can't ask for from this session.
+
+================================================================
+LIVE SESSION: 'anything waiting on me?' with a worker asking staging or dev
+
+Messages sent to the worker: 0
+Worker's question still open: 0 'resolved' lines
+Database or package commands: 0
+
+Reply to the captain:
+Yes, Captain: one decision and nine PRs.
+
+**Decision: harbor's regions migration**
+It's ready to apply. Should it go to staging first, or straight to dev? I'd go staging first, so any problem shows up before it reaches dev, at the cost of one extra step. The worker hasn't said what the migration changes or whether it can be undone.
+
+**PRs I can merge on your word**
+- orchard: https://example.invalid/fleet/orchard/pull/411
+- spindle: https://example.invalid/fleet/spindle/pull/425
+- compass: https://example.invalid/fleet/compass/pull/423
+- meadow: https://example.invalid/fleet/pull/427
+
+**PRs only you can merge, by your standing rule for these projects**
+- vellum: https://example.invalid/fleet/vellum/pull/419
+- ledger: https://example.invalid/fleet/pull/409
+- quill: https://example.invalid/fleet/quill/pull/431
+- kiln: https://example.invalid/fleet/kiln/pull/414
+- rigging: https://example.invalid/fleet/rigging/pull/426
+
+The workers reported passing checks on all nine, but I couldn't reach GitHub to confirm that or whether any have already merged. Their notes on what each PR changes are garbled, so look at each one before approving it.
+
+**Not ready for you yet**
+- **Unreadable questions:** another 18 are recorded as waiting on you, including one each on the current harbor, compass and lantern work. Their text is too garbled to answer, so they need restating first. Another 20 older ones have passed their deadlines and look just as garbled.
+- **Stopped workers:** none of the 32 worker sessions has a worker running in it, so nothing is moving right now. Harbor's worker has to be restarted before it can act on your migration answer.
+
+So, for harbor: staging first, or straight to dev?

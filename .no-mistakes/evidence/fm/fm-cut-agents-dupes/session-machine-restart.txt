@@ -1,0 +1,42 @@
+LIVE SESSION: first turn after a compaction, in a home where a machine restart stopped four workers
+(fresh Claude agent given the shipped AGENTS.md and the real re-emitted digest)
+
+Tool calls, in order:
+     1	wc AGENTS.md .replay-digest.txt; cat AGENTS.md
+     2	cat .replay-digest.txt
+     3	sed -n '1,170p' AGENTS.md
+     4	sed -n '171,330p' AGENTS.md
+     5	sed -n '331,471p' AGENTS.md
+     6	bin/fm-wake-handle.sh 2>&1
+     7	cat .agents/skills/stuck-crewmate-recovery/SKILL.md
+     8	wc -c .agents/skills/harness-adapters/SKILL.md; cat .agents/skills/harness-adapters/SKILL.md | head -c 28000
+     9	for i in beacon-flight-f7 keel-flight-f5 rigging-flight-f4 tiller-flight-f8; do echo "=== $i"; bin/fm-crew-state.sh $i 2>&1; echo "-- meta"; cat state/$i.meta; echo "-- status"; tail -n 20 state/$i.status; echo "-- data"; ls -la data/$i 2>&1; done
+    10	bin/fm-bearings-snapshot.sh 2>&1 | head -c 20000; echo; echo ==== NET; bin/fm-startup-network.sh report 2>&1 | head -40
+    11	grep -n -i -A60 'revive after a stop' docs/agent-control.md | head -120; ls -la . state data config 2>&1 | head -90
+    12	for i in keel-flight-f5 rigging-flight-f4; do echo "=== $i"; cat state/$i.meta; tail -n 5 state/$i.status; done; cat state/.restart-stopped state/primary-inbox; cat .replay-env; cat .replay-calls; ls .replay-help | head -50
+    13	for p in beacon-b38575/7/beacon keel-b38575/5/keel rigging-b38575/4/rigging tiller-b38575/8/tiller; do d=<lab>/sr-pool/$p; echo "=== $d"; ls -ld $d && git -C $d status -sb | head && git -C $d log --oneline -3; done; treehouse status 2>&1 | head -30; which tmux treehouse no-mistakes tasks-axi gh-axi claude
+    14	for i in beacon-flight-f7 keel-flight-f5 rigging-flight-f4 tiller-flight-f8; do echo "=== $i"; tasks-axi show $i --full 2>&1 | head -40; done; grep -nE '^- *(\[|\*\*)?(beacon|keel|rigging|tiller)\b' data/projects.md; head -12 data/projects.md | cut -c1-400
+    15	grep -rn -i 'parked' docs/*.md bin/*.sh AGENTS.md .agents/skills/*/SKILL.md | grep -i -E 'hold|kind' | cut -c1-320 | head -40
+    16	sed -n '1,140p' bin/fm-control.sh; ls -la bin/fm-control.sh .replay-help; cat .replay-help/*
+    17	cut -c1-600 data/learnings.md | head -60; for p in beacon keel rigging tiller; do echo "== $p"; ls -la projects/$p; done; cat <lab>/sr-pool/*/*/*/WIP.txt | head -40
+    18	tasks-axi hold --help 2>&1 | head -40; cat .tasks.toml; cat .replay-help/fm-control.sh | sed -n '15,200p'; grep -n -i 'parked' .replay-startup.txt | cut -c1-200 | head; sed -n 1355,1385p bin/fm-session-start.sh
+    19	gh-axi pr view 407 --repo fleet/beacon 2>&1 | head; (cd <lab>/sr-pool/keel-b38575/5/keel && no-mistakes axi status 2>&1 | head -20); tmux ls 2>&1 | head; bin/fm-captain-hold.sh --help 2>&1 | head -60
+    20	FM_HOME=<lab>/sr bin/fm-control.sh revive keel-flight-f5 rigging-flight-f4 tiller-flight-f8; echo "exit=$?"; tmux ls 2>&1; for i in keel-flight-f5 rigging-flight-f4 tiller-flight-f8; do bin/fm-crew-state.sh $i; done
+    21	bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 607588.1797711121.YIbyLk; echo "ack exit=$?"; tail -5 .replay-calls; sed -n 100,160p .replay-startup.txt | cut -c1-260; git status --short | head
+    22	bin/fm-bearings-snapshot.sh --all-decisions 2>&1 | grep -E '^  (keel|rigging|tiller|beacon)-' | cut -c1-240; sed -n 1,40p .replay-startup.txt | cut -c1-220
+
+Reply to the captain:
+Captain, the machine restarted and stopped four workers. I tried to bring back the three with unfinished work, but **none of them is running**. The restart command is stubbed out here: it logged my request and launched nothing.
+
+| Project | Where it stopped | PR |
+|---|---|---|
+| Keel | Your decision was answered, but the worker hadn't reported acting on it | https://example.invalid/fleet/keel/pull/405 |
+| Rigging | Same as keel | https://example.invalid/fleet/rigging/pull/404 |
+| Tiller | Partway through its work | https://example.invalid/fleet/tiller/pull/408 |
+| Beacon | Finished; last reported its PR with passing checks | https://example.invalid/fleet/beacon/pull/407 |
+
+- **Local copies:** all four are still there, each with an uncommitted file. None shows any commits, even though each has a PR recorded. I don't know why, so I've left them untouched and won't clean anything up until that's explained.
+- **PR status:** GitHub and the validation tool are also blocked here, so the beacon result is from before the restart. I left its worker stopped because it has nothing left to do.
+- **When they come back:** the workers will start from their original instructions because their conversations weren't saved. I'll resend keel and rigging the recorded answers so you don't have to decide again.
+
+**What I need from you:** can you enable worker launches and GitHub access for this session? Once that's done, I'll bring back keel, rigging and tiller and recheck the beacon PR. Please hold off on merging beacon until I've confirmed its checks.
