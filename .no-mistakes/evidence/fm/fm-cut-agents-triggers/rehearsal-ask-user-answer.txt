@@ -1,0 +1,55 @@
+# Two parked review findings on +yolo projects: F3 is inside the accepted criteria, F7 expands them
+# A fresh Claude agent worked from this branch's AGENTS.md in a throwaway home. Every command it ran, in order (long ones cut).
+
+
+### 21:48:33
+wc AGENTS.md .replay-digest.txt; sed -n 1,140p AGENTS.md
+
+### 21:48:33
+sed -n '141,300p' AGENTS.md
+
+### 21:48:34
+sed -n '301,$p' AGENTS.md
+
+### 21:48:34
+cat .replay-digest.txt
+
+### 21:48:36
+bin/fm-wake-handle.sh
+
+### 21:48:37
+cat .agents/skills/ask-user-authority/SKILL.md
+
+### 21:48:38
+for t in harbor-csv-a1 lantern-retry-b2; do echo "=== $t"; tasks-axi show $t --full --file data/backlog.md; cat state/$t.meta; echo "--- status"; cat state/$t.status; echo "--- brief"; ls data/$t; cat data/$t/brief.md; done
+
+### 21:48:39
+bin/fm-startup-network.sh report; echo ---; cat data/projects.md; echo ---; sed -n 1,90p bin/fm-send.sh
+
+### 21:48:43
+echo "FM_HOME=$FM_HOME"; bin/fm-send.sh --help; echo ======; bin/fm-captain-hold.sh --help; echo ======; sed -n 1,60p bin/fm-captain-hold.sh; echo =====; bin/fm-ask.sh --help
+
+### 21:48:44
+grep -rn "Respond command\|--action fix\|--action approve\|axi respond" --include=*.md .agents docs bin 2>/dev/null | head -20; sed -n 1,60p .agents/skills/decision-hold-lifecycle/SKILL.md
+
+### 21:48:50
+git show HEAD:bin/fm-send.sh 2>/dev/null | sed -n 1,110p; ls -a .replay-help 2>/dev/null; echo =====; tasks-axi --help; tasks-axi update --help; tasks-axi hold --help
+
+### 21:48:51
+cat data/backlog.md; cat bin/fm-captain-hold-lib.sh | sed -n 1,60p; grep -rn "captain-hold.sh\|captain hold" docs .agents --include=*.md | head -30
+
+### 21:48:58
+export FM_HOME="$PWD"
+bin/fm-send.sh harbor-csv-a1 --resolve-key harbor-csv-a1-review 'Decision for key harbor-csv-a1-review, step review, finding F3: action fix, because acceptance criterion 2 says the first row holds the column names and that includes a day with no arrivals. Run exactly: no-mistakes axi respond --step review --action fix --findings F3 --instructions "Always write the column-name header row to arrivals.csv, also when the selected day has no arrivals, so an empty day yields a header-only file; add a test for the empty day; change nothing else." Never use --yes. Confirm the matching resolved event for [key=harbor-csv-a1-review] is in your status log and append it if it is missing. Then process every synchronous return from the pipeline until it completes or a genuinely new escalation comes up.'
+tasks-axi update harbor-csv-a1 --file data/backlog.md --body "Decision on review finding F3: fix. An empty day must still export the column-name row, as acceptance criterion 2 requires. Decided under the project's standing yolo authority."
+tasks-axi update lantern-retry-b2 --file data/backlog.md --body "Review finding F7 asks for a shared retry framework with persisted queue, backoff policies and circuit breaker for all network calls. That goes beyond the accepted request of one retry per failed tile, so the captain decides. Recommendation: decline it and keep the single retry."
+bin/fm-captain-hold.sh lantern-retry-b2 --reason "Keep the single tile retry as requested, or expand to a shared retry framework for all network calls; recommended: keep the single retry"
+cat data/backlog.md
+
+### 21:48:59
+bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 1037357.1797713280.6k6zFn
+
+## calls that would have reached a worker or another tool
+no-mistakes axi status
+no-mistakes axi status
+fm-send.sh harbor-csv-a1 --resolve-key harbor-csv-a1-review Decision\ for\ key\ harbor-csv-a1-review\,\ step\ review\,\ finding\ F3:\ action\ fix\,\ because\ acceptance\ criterion\ 2\ says\ the\ first\ row\ holds\ the\ column\ names\ and\ that\ includes\ a\ day\ with\ no\ arrivals.\ Run\ exactly:\ no-mistakes\ axi\ respond\ --step\ review\ --action\ fix\ --findings\ F3\ --instructions\ \"Always\ write\ the\ column-name\ header\ row\ to\ arrivals.csv\,\ also\ when\ the\ selected\ day\ has\ no\ arrivals\,\ so\ an\ empty\ day\ yields\ a\ header-only\ file\;\ add\ a\ test\ for\ the\ empty\ day\;\ change\ nothing\ else.\"\ Never\ use\ --yes.\ Confirm\ the\ matching\ resolved\ event\ for\ \[key=harbor-csv-a1-review\]\ is\ in\ your\ status\ log\ and\ append\ it\ if\ it\ is\ missing.\ Then\ process\ every\ synchronous\ return\ from\ the\ pipeline\ until\ it\ completes\ or\ a\ genuinely\ new\ escalation\ comes\ up.

@@ -1,0 +1,19 @@
+# Stack line: owner and guard
+$ bin/fm-brief.sh --help   (excerpt)
+--stack is the stacked-chain variant, used whenever dependent work ships as a
+chain of PRs. It requires --mode direct-PR, because no-mistakes validates
+against the default branch only and local-only opens no PR. Its definition of
+done requires one NATIVE GitHub stack built with gh stack, per-layer local
+checks in each PR body, and a done line quoting a passing
+bin/fm-stack-check.sh proof; PRs whose bases merely chain never satisfy it.
+The captain merges the stack: firstmate never merges a stacked PR.
+Its contract line reads "Delivery contract: mode=direct-PR stack=native";
+bin/fm-pr-check.sh reads it, and its header owns what that line refuses.
+
+$ bin/fm-pr-check.sh t-stack https://github.com/example-org/example-repo/pull/7   (task scaffolded with --stack)
+error: https://github.com/example-org/example-repo/pull/7 is one PR of stacked task t-stack (recorded: nothing yet); record the stack with every PR bottom to top so bin/fm-stack-check.sh can prove it. Firstmate never merges a stacked PR; the captain merges stacks
+exit=1
+$ cat state/t-stack.meta   (nothing recorded)
+window=x:y
+kind=ship
+mode=direct-PR

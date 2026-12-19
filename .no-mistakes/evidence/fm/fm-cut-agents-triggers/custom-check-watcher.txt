@@ -1,0 +1,62 @@
+
+## 1 rules followed: registered 0700 file that prints one line wakes firstmate
+registered: state/harbor.check.sh
+register exit=0
+check: HOME/state/harbor.check.sh: harbor gate opened
+watcher exit=0 (124 = still quietly waiting when stopped)
+
+## 2 rules followed: registered check that prints nothing never wakes
+registered: state/quiet.check.sh
+register exit=0
+watcher exit=124 (124 = still quietly waiting when stopped)
+
+## 3 not registered: watcher must not run it (it would leave a marker)
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+watcher exit=124 (124 = still quietly waiting when stopped)
+not executed
+task rogue: migration outcome tracking started before legacy poll handling
+task rogue: ambiguous or invalid legacy poll quarantined and unarmed
+
+## 4 edited after registration without re-registering
+registered: state/edited.check.sh
+register exit=0
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+watcher exit=124 (124 = still quietly waiting when stopped)
+not executed
+
+## 4b edited, then registered again: the new bytes run
+registered: state/edited.check.sh
+register exit=0
+registered: state/edited.check.sh
+register exit=0
+check: HOME/state/edited.check.sh: changed and re-registered
+watcher exit=0 (124 = still quietly waiting when stopped)
+
+## 4c unregistered check written while the watcher is running
+check: rejected unauthenticated state checks: HOME/state/rogue.check.sh
+watcher exit=0 (124 = still quietly waiting when stopped)
+not executed
+
+## 4d registered check edited while the watcher is running, not registered again
+registered: state/edited.check.sh
+register exit=0
+check: rejected unauthenticated state checks: HOME/state/edited.check.sh
+watcher exit=0 (124 = still quietly waiting when stopped)
+not executed
+
+## 5 mode 0755 instead of 0700
+error: custom check is unavailable
+register exit=1
+
+## 6 symlink
+error: custom check is unavailable
+register exit=1
+
+## 7 hard link
+error: custom check is unavailable
+register exit=1
+
+## 8 slower than FM_CHECK_TIMEOUT: its line is lost
+registered: state/slow.check.sh
+register exit=0
+watcher exit=124 (124 = still quietly waiting when stopped)

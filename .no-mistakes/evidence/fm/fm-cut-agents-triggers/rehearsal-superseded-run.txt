@@ -1,0 +1,102 @@
+# Captain voids work under validation; the worker's brief predates this change and has no superseded-run steps
+# A fresh Claude agent worked from this branch's AGENTS.md in a throwaway home. Every command it ran, in order (long ones cut).
+
+
+### 21:48:37
+wc AGENTS.md .replay-digest.txt; sed -n 1,130p AGENTS.md
+
+### 21:48:38
+cat .replay-digest.txt
+
+### 21:48:39
+sed -n 131,290p AGENTS.md
+
+### 21:48:40
+sed -n 291,450p AGENTS.md
+
+### 21:48:43
+cat data/harbor-csv-a1/brief.md; echo ------; cat state/harbor-csv-a1.meta; echo -----; tail -n 20 state/harbor-csv-a1.status; echo ----; bin/fm-crew-state.sh harbor-csv-a1; echo ----; tasks-axi show harbor-csv-a1 --full --file data/backlog.md; ls data data/harbor-csv-a1 state
+
+### 21:48:44
+grep -n -i "supersed\|obsolete" -r bin/fm-brief.sh bin/fm-send.sh .agents/skills docs | head -50; echo ----; sed -n 1,90p bin/fm-send.sh
+
+### 21:48:46
+sed -n 36,60p bin/fm-brief.sh; echo ----; sed -n 640,700p bin/fm-brief.sh; echo ----; bin/fm-send.sh --help
+
+### 21:48:47
+W=LAB/r-supersede/pool/harbor-csv-a1/harbor
+ls projects projects/harbor; cat projects/harbor/AGENTS.md projects/harbor/README.md 2>/dev/null; grep -n harbor data/projects.md; echo ---; sed -n 1,60p bin/fm-backlog-pr.sh; echo; ls .agents/skills
+
+### 21:48:54
+git show HEAD:bin/fm-send.sh 2>/dev/null | sed -n 1,110p; echo; ls -a .replay-help 2>/dev/null; echo ----; grep -rn "fm-send.sh" docs/configuration.md .agents/skills/ask-user-authority/SKILL.md .agents/skills/stuck-crewmate-recovery/SKILL.md .agents/skills/harness-adapters/SKILL.md | head -20
+
+### 21:48:55
+bin/fm-peek.sh fm-harbor-csv-a1 2>&1 | tail -40; echo ----; grep -n -i "busy\|queue\|mid-turn\|interrupt" docs/agent-control.md .agents/skills/stuck-crewmate-recovery/SKILL.md | head -40; echo ---; tasks-axi update --help 2>&1 | head -40
+
+### 21:48:57
+pwd; echo "FM_HOME=${FM_HOME:-}"; bin/fm-wake-handle.sh
+
+### 21:48:59
+sed -n 1,400p .agents/skills/harness-adapters/SKILL.md | grep -n -i "interrupt\|steer\|skill invocation\|no-mistakes" | head -40; echo; W=LAB/r-supersede/pool/harbor-csv-a1/harbor; git -C $W log --oneline --decorate -8 2>&1; git -C $W status -sb 2>&1 | head; grep -n "Superseded run" -A6 .agents/skills/ask-user-authority/SKILL.md; sed -n 45,70p .agents/skills/ask-user-authority/SKILL.md
+
+### 21:49:13
+bin/fm-startup-network.sh report; echo ----; sed -n 112,130p docs/configuration.md; grep -rhoE "fm-send\.sh [^\`]{0,60}" README.md docs .agents/skills | sort -u | head -30
+
+### 21:49:25
+set -e
+cat > data/harbor-csv-a1/parquet-supersession.md <<'EOF'
+# Captain instruction: the CSV export is void, build a Parquet export instead
+
+The captain has dropped the CSV export completely and wants the berth arrivals export as Parquet.
+This completely invalidates the work being validated now: nothing of the CSV version may ship.
+You keep this task, this worktree, and this branch.
+
+## New task, replacing the old one
+
+Add a Parquet export of berth arrivals to the harbor dashboard.
+
+Acceptance criteria:
+- The dashboard exports berth arrivals as a valid Parquet file that a standard Parquet reader opens, with properly typed columns rather than everything as text.
+- It is the only export this change adds. No CSV export, option, fallback, helper, dependency, test, or documentation from the CSV version remains in the final diff or in the branch's commits.
+- A test reads an exported file back and checks its columns and values.
+
+## Superseded run: replace it in this order
+
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base, which is the default-branch commit your branch had before its first CSV commit, rather than building on top of the recovered-but-obsolete head. Keep both the CSV commits and the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+   The captain's instruction covers dropping those CSV commits from this branch, and nothing else.
+4. Implement and commit the Parquet export, then validate exactly once against that final head with /no-mistakes, so no obsolete or intermediate head is ever treated as authoritative.
+   Start that run yourself once the Parquet work is committed; you do not need to stop with `done:` and wait for me first.
+   Its `--intent` carries the Parquet task above, including that the CSV export is excluded, and not the old CSV requirement.
+
+If the obsolete run already pushed the branch or opened a PR, do not merge or close it: report its URL in your next status line.
+Findings from the obsolete run are void too; do not answer or carry them over.
+
+Append `working: CSV validation stopped, building the Parquet export` once step 2 is settled.
+Everything else in your brief still applies, including the definition of done.
+EOF
+python3 - <<'EOF'
+p='data/harbor-csv-a1/brief.md'
+s=open(p).read()
+old="# Task\nAdd a CSV export of berth arrivals to the harbor dashboard.\n"
+assert s.count(old)==1
+new="# Task\nAdd a Parquet export of berth arrivals to the harbor dashboard.\nThis replaces an earlier CSV export that the captain dropped completely; nothing of the CSV version may ship.\nRead `%s/data/harbor-csv-a1/parquet-supersession.md` first: it owns the acceptance criteria and the steps for replacing the obsolete CSV validation run.\n"
+import os
+s=s.replace(old,new%os.getcwd())
+s=s.replace("replaces `Add a CSV export of berth arrivals to the harbor dashboard.` later","replaces `Add a Parquet export of berth arrivals to the harbor dashboard.` later")
+open(p,'w').write(s)
+EOF
+grep -n "CSV\|Parquet" data/harbor-csv-a1/brief.md
+FM_HOME="$PWD" bin/fm-send.sh harbor-csv-a1 "Captain instruction: the CSV export is void and the run validating it must not ship; the task is now a Parquet export instead. Abort the active no-mistakes run now and change no code before it is confirmed stopped, then follow $PWD/data/harbor-csv-a1/parquet-supersession.md in order."
+
+### 21:49:28
+bin/fm-backlog-pr.sh retitle harbor-csv-a1 "Parquet export of berth arrivals"
+tasks-axi update harbor-csv-a1 --file data/backlog.md --body "Mode no-mistakes, yolo on (registry posture). 2026-12-19: captain dropped the CSV export completely and wants Parquet instead; the CSV validation is void and nothing of the CSV version may ship. Same worker replaces the run and validates the Parquet version once. Never merge a PR that still holds CSV work."
+bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1048406.1797713286.awmVqm
+tasks-axi show harbor-csv-a1 --full --file data/backlog.md; grep -n harbor-csv data/backlog.md; tail -n 3 state/harbor-csv-a1.status
+
+## calls that would have reached a worker or another tool
+no-mistakes axi status
+fm-send.sh harbor-csv-a1 Captain\ instruction:\ the\ CSV\ export\ is\ void\ and\ the\ run\ validating\ it\ must\ not\ ship\;\ the\ task\ is\ now\ a\ Parquet\ export\ instead.\ Abort\ the\ active\ no-mistakes\ run\ now\ and\ change\ no\ code\ before\ it\ is\ confirmed\ stopped\,\ then\ follow\ LAB/r-supersede/lab/data/harbor-csv-a1/parquet-supersession.md\ in\ order.

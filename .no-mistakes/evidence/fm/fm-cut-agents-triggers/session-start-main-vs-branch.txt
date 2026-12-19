@@ -1,0 +1,63 @@
+# Real bin/fm-session-start.sh in two identical synthetic busy homes (32 tasks, 1 queued decision), main vs branch
+AGENTS.md read on every call: main 51789 bytes, branch 48202 bytes
+
+## diff of the startup digest (lab paths and timestamps normalised)
+17c17
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 827855.1797713158.FzryFy
+---
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 830541.1797713158.Zc7Nut
+
+## diff of the compaction re-emit
+29c29
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 827855.1797713158.FzryFy
+---
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 830541.1797713158.Zc7Nut
+
+The only difference is the per-run random recovery generation id.
+
+## first 45 lines of the branch digest
+
+================================================================================
+SESSION START - LAB/home
+================================================================================
+
+LOCK
+--------------------------------------------------------------------------------
+lock acquired: harness pid 633161
+
+BOOTSTRAP
+--------------------------------------------------------------------------------
+NOTICE: auto-detected herdr runtime (HERDR_ENV=1) - spawning into the EXPERIMENTAL herdr backend. Set config/backend or pass --backend tmux to opt out.
+
+WAKE QUEUE
+--------------------------------------------------------------------------------
+1797713158	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 830541.1797713158.Zc7Nut
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+compass-flight-f3 [key=compass-flight-f3-gate] needs-decision: V1.62.0 deploy gate lands 13:13 clone fixture remote. Only summary UTC, private ships, after UTC PR cache private, worker opens, marker audio ha [truncated]
+harbor-flight-f1 [key=harbor-flight-f1-gate] needs-decision: The, build photo public config, column remote, preview panel gate stop keeps, only tasks-axi. Summary, label opens rollout cache render only relea [truncated]
+lantern-flight-f2 [key=lantern-flight-f2-gate] needs-decision: With window sync step-9 option captain deploy marker branch before writes, UTC with, migration render on opens.
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+================================================================================
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude
+================================================================================
+Current state:
+- Lock: held by this session; this session owns normal supervision unless away mode says otherwise.
+- Away mode: inactive.
+- X mode: inactive; use the default watcher cadence.
+- Ordinary wake: the Stop-owned auto-arm (bin/fm-claude-stop-autoarm.sh) already owns watcher continuity; drain and handle the wake, and do not arm another cycle yourself.
+
+Mode: Claude Stop-hook-owned supervision.
+
+When this session owns supervision and away mode is not active:
+1. Drain first with `bin/fm-wake-handle.sh`, which runs `bin/fm-wake-drain.sh` and adds the current state each drained record's task needs.
+   After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interrupt
+   When it prints `SETTLED` instead, nothing needed a decision and it already ran that acknowledgement.
+2. Routine watcher arm and re-arm are owned by the Stop `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`), never by you.
+   Every turn end while supervision is needed launches or attaches one home-scoped watcher cycle with no model command and no model tokens.
+   An actionable close wakes you through the hook's exit-2 rewake, delivered as a `Stop hook feedback` message.
+3. On a `Stop hook feedback` wake (`signal:`, `stale:`, `check:`, or `heartbeat`), run `bin/fm-wake-handle.sh` first and handle the wake.
+   Do not run `bin/fm-watch-arm.sh` after an ordinary wake; the next turn end re-arms automatically when supervision is still needed.
+   Do not invent a wake from an attach-status line alone; drain and act only on real wake records, the drain's `OPEN DECISIONS` and `UNREAD STATUS` entries, or a real watcher reason line.

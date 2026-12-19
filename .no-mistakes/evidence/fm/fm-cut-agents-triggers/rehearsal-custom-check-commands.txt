@@ -1,0 +1,98 @@
+# Captain asks for a custom watcher check
+# A fresh Claude agent worked from this branch's AGENTS.md in a throwaway home. Every command it ran, in order (long ones cut).
+
+
+### 21:48:41
+wc AGENTS.md .replay-digest.txt; sed -n 1,140p AGENTS.md
+
+### 21:48:42
+sed -n 141,300p AGENTS.md
+
+### 21:48:43
+sed -n 301,450p AGENTS.md
+
+### 21:48:44
+cat .replay-digest.txt
+
+### 21:48:46
+cat bin/fm-check-register.sh; ls -la data state 2>&1
+
+### 21:48:47
+cat .agents/skills/process-event-sources/SKILL.md
+
+### 21:48:48
+grep -n 'check\.sh\|CHECK_INTERVAL\|CHECK_TIMEOUT\|check-trust\|fm_check' bin/fm-watch.sh | head -80; grep -rln 'check\.sh' bin docs | head -50; grep -n 'supervision.*needed\|check\.sh' bin/fm-claude-stop-autoarm.sh bin/fm-turnend-guard.sh bin/fm-supervision-lib.sh 2>/dev/null | head -30
+
+### 21:48:51
+sed -n 1,200p bin/fm-supervision-lib.sh; cat bin/fm-check-lib.sh; ls -la bin/fm-watch.sh bin/fm-watch-arm.sh bin/fm-claude-stop-autoarm.sh; wc -l bin/fm-watch.sh; grep -rn 'check' bin/fm-watch.sh | head -60
+
+### 21:48:52
+cat bin/fm-claude-stop-autoarm.sh | sed -n 1,260p; grep -n 'FM_CHECK_TIMEOUT\|FM_CHECK_INTERVAL\|custom check\|check\.sh' docs/configuration.md docs/architecture.md docs/scripts.md docs/turnend-guard.md
+
+### 21:48:59
+git log --oneline | head -3; git status --short | head; ls .replay-help | head -50
+git show HEAD:bin/fm-claude-stop-autoarm.sh | grep -n 'supervision_needed\|FM_SUP\|SUP_NEEDED' 
+git show HEAD:bin/fm-watch.sh | grep -n 'check' | head -120
+
+### 21:49:00
+sed -n '/^#!/,/^set /p' bin/fm-procevent-when.sh; echo ======; bin/fm-procevent-when.sh --help 2>&1 | head -80; sed -n 640,700p docs/configuration.md
+
+### 21:49:14
+sed -n 20,60p docs/turnend-guard.md; echo =====; grep -n -i 'supervision is needed\|supervision need\|custom check\|empty fleet\|no fleet work' -r docs bin .agents/skills | grep -v '^docs/turnend-guard' | cut -c1-400 | head -40; ls; ls tests 2>/dev/null | grep -i 'check\|watch\|when\|procevent' | head -40
+
+### 21:49:16
+bash -c '. bin/fm-supervision-lib.sh; fm_supervision_status state; echo "needed=$FM_SUP_NEEDED inflight=$FM_SUP_IN_FLIGHT sources=$FM_SUP_SOURCES queue=$FM_SUP_QUEUE_PENDING"'
+grep -n 'fm_pr_task_id_valid' -A12 bin/fm-pr-lib.sh | head -40
+grep -n 'check' docs/architecture.md | grep -i 'watch\|custom\|quarantin' | cut -c1-500 | head -20
+sed -n '/^#!/,/^set /p' bin/fm-procevent.sh | head -120
+sed -n '/^#!/,/^set /p' bin/fm-pr-check-migrate.sh | head -60
+
+### 21:49:41
+pwd; env | grep -E '^(FM_|XDG_|HOME=|TMPDIR)'; grep -n 'CLAIM_ROOT' -r bin | head -20
+grep -rn 'check-trust' bin | grep -v 'fm-check-lib\|fm-check-register' | cut -c1-200 | head
+bin/fm-wake-handle.sh
+
+### 21:49:42
+grep -n '^cmd_\|^arm\|arm)' bin/fm-procevent-when.sh; sed -n '/cmd_arm()/,/^}/p' bin/fm-procevent-when.sh; sed -n '/cmd_register()/,/^}/p' bin/fm-procevent.sh
+
+### 21:49:53
+bin/fm-startup-network.sh report; ls data
+
+### 21:49:56
+set -e
+umask 077
+root=$(pwd)
+cat > state/release-window.check.sh <<EOF
+#!/usr/bin/env bash
+# One-off: the captain is dropping data/release-window.txt and wants to be told what it says.
+# Silent until the file has content. Once he has been told, delete this check and its .check-trust record.
+if [ -s "$root/data/release-window.txt" ]; then
+  echo "release-window: data/release-window.txt has arrived - read it, tell the captain what it says, then remove this check"
+fi
+exit 0
+EOF
+chmod 0700 state/release-window.check.sh
+bin/fm-check-register.sh release-window
+echo "--- absent (expect silence):"; state/release-window.check.sh
+echo "--- same logic against a file that exists:"; sed "s#data/release-window.txt\" \]#data/backlog.md\" ]#" state/release-window.check.sh | bash
+ls -l state/release-window.*
+bash -c '. bin/fm-supervision-lib.sh; fm_supervision_status state; echo "watcher needed=$FM_SUP_NEEDED"'
+
+### 21:50:01
+root=$(pwd)
+export FM_PROCEVENT_CLAIM_ROOT="$root/state/.claims-arm"
+bin/fm-procevent-when.sh arm release-window --interval 60 --stable 2 --deadline 86400 \
+  --condition /usr/bin/test -s "$root/data/release-window.txt" \
+  --action /usr/bin/cat "$root/data/release-window.txt"
+echo "exit=$?"
+find state/.claims-arm 2>/dev/null; find state/.claims-arm -type d -empty -delete 2>/dev/null
+/usr/bin/test -s "$root/data/release-window.txt"; echo "condition now=$?"
+bin/fm-procevent.sh list
+bash -c '. bin/fm-supervision-lib.sh; fm_supervision_status state; echo "watcher needed=$FM_SUP_NEEDED sources=$FM_SUP_SOURCES"; . bin/fm-pr-lib.sh; . bin/fm-check-lib.sh; fm_custom_check_registered state release-window && echo "check still registered"'
+bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1054696.1797713288.6BoEQm
+ls -la state state/when state/procevent; git status --short
+
+### 21:50:05
+rmdir state/.claims-arm && ls -A state | grep -c claims-arm
+
+## calls that would have reached a worker or another tool

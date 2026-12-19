@@ -1,0 +1,18 @@
+# The custom check a fresh agent wrote after reading bin/fm-check-register.sh's header, run by the real watcher
+$ cat state/release-window.check.sh
+#!/usr/bin/env bash
+# One-off: the captain is dropping data/release-window.txt and wants to be told what it says.
+# Silent until the file has content. Once he has been told, delete this check and its .check-trust record.
+if [ -s "LAB/r-check/lab/data/release-window.txt" ]; then
+  echo "release-window: data/release-window.txt has arrived - read it, tell the captain what it says, then remove this check"
+fi
+exit 0
+$ stat (mode, hard links)
+700 1 regular file
+
+## file not dropped yet
+watcher exit=124 (124 = still quietly waiting when stopped)
+
+## captain drops data/release-window.txt
+check: LAB/r-check/lab/state/release-window.check.sh: release-window: data/release-window.txt has arrived - read it, tell the captain what it says, then remove this check
+watcher exit=0 (124 = still quietly waiting when stopped)

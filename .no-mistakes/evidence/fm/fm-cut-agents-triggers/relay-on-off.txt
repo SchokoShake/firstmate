@@ -1,0 +1,8 @@
+# Relay stub: off without the token, on with it (real bootstrap via session start, synthetic token in a throwaway home)
+## home without FMX_PAIRING_TOKEN
+- X mode: inactive; use the default watcher cadence.
+## home with a synthetic FMX_PAIRING_TOKEN and no fleet work
+FMX: X mode on - relay poll armed via state/x-watch.check.sh; 30s watcher cadence in config/x-mode.env
+●  X-mode relay polling needs supervision, but no watcher has a fresh beacon (last beat: never, grace 300s).
+- X mode: active; LAB/r-relay/lab/config/x-mode.env sets the 30s cadence, applied for you whenever a watcher is launched.
+X mode is active, so the emitted block's cadence instruction applies.

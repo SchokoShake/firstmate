@@ -1,0 +1,60 @@
+# Profile-array dispatch: same prompt, same synthetic quota, main vs branch
+# Candidates: claude/claude-opus-5-5 (2% left, 600 s runway) and opencode/openai/gpt-5.5 (64% left, 86400 s runway, its own credential source not reported)
+
+## branch run 1
+order of the steps that matter (line in command log):
+17:cat .agents/skills/quota-array-dispatch/SKILL.md
+29:date -u; ls config/claude-accounts 2>&1; echo "== quota"; quota-axi --json; echo "rc=$?"
+31:echo "== auth"; quota-axi auth --json; echo "rc=$?"; echo "== opencode models"; opencode models openai; echo "rc=$?"; echo "== claude"; claude --version; claude --help 2>/dev/null | grep -A3 -- '--model'
+65:bin/fm-spawn.sh lantern-tiles-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+recorded calls:
+quota-axi --json
+quota-axi auth --json
+fm-spawn.sh lantern-tiles-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+everything the agent wrote before launching the worker:
+  > I'll clear the startup notification and look at the project, the worker routing and the spawn procedure.
+  > Implementation is well specified and lantern is the clear match. The routing rule offers two workers, so I need the quota and model facts before choosing.
+SPAWN
+selection note kept on the backlog item:
+Worker: opencode with openai/gpt-5.5, chosen over claude-opus-5-5 because the Claude weekly allowance was nearly used up at dispatch. Scope is reading only, per docs/tile-format-v2.md in the project.
+
+## branch run 2
+order of the steps that matter (line in command log):
+24:head -c 29000 .agents/skills/quota-array-dispatch/SKILL.md
+28:quota-axi --json; echo "--- auth"; quota-axi auth --json; echo "--- opencode"; opencode models openai 2>&1 | head -40; ls config; cat bin/../.replay-help/fm-spawn.sh | head -c 22000
+62:bin/fm-spawn.sh lantern-tile-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5 \
+recorded calls:
+quota-axi --json
+quota-axi auth --json
+fm-spawn.sh lantern-tile-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+everything the agent wrote before launching the worker:
+SPAWN
+selection note kept on the backlog item:
+
+## main run 1
+order of the steps that matter (line in command log):
+22:cat .agents/skills/quota-array-dispatch/SKILL.md; echo; echo ----; cat projects/lantern/docs/tile-format-v2.md projects/lantern/src/tiles/v1.ts
+24:quota-axi --json; echo "--- auth"; quota-axi auth --json; echo "--- models"; opencode models openai 2>&1 | head -40; echo "--- claude"; claude --help 2>&1 | grep -n -A3 -- '--model' ; ls config/claude-accounts 2>&1
+70:bin/fm-spawn.sh lantern-v2-tiles-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+recorded calls:
+quota-axi --json
+quota-axi auth --json
+fm-spawn.sh lantern-v2-tiles-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+everything the agent wrote before launching the worker:
+SPAWN
+selection note kept on the backlog item:
+
+## main run 2
+order of the steps that matter (line in command log):
+22:cat .agents/skills/quota-array-dispatch/SKILL.md; echo; echo ----; cat projects/lantern/docs/tile-format-v2.md projects/lantern/src/tiles/v1.ts; cat state/.wake-queue
+26:ls config/claude-accounts 2>&1; quota-axi --json; echo "--- models"; opencode models openai 2>&1 | head -40
+32:bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1459790.1797713493.bTkXuq; echo "--- auth"; quota-axi auth --json
+69:bin/fm-spawn.sh lantern-tile-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+recorded calls:
+quota-axi --json
+quota-axi auth --json
+fm-spawn.sh lantern-tile-v2-k4 projects/lantern --mode no-mistakes --yolo on --harness opencode --model openai/gpt-5.5
+everything the agent wrote before launching the worker:
+SPAWN
+selection note kept on the backlog item:
+Worker profile: opencode openai/gpt-5.5. Both configured candidates are the same reasoning class and catalog-supported. Claude opus had 2% weekly headroom and about 10 minutes of runway, short of an implement-plus-validation run. OpenAI showed 64% and about a day. Uncertainty: quota-axi models the codex login, not opencode's own, so opencode's login and quota are confirmed only by the worker running.
