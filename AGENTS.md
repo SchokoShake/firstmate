@@ -426,15 +426,14 @@ The scaffold is a safety contract, not a suggestion.
 
 ## 12. Self-update
 
-Firstmate's shared instruction surface reaches running homes only after it lands on the default branch and those homes fast-forward.
-Only `AGENTS.md`, `bin/`, and `.agents/skills/` are loaded by a running firstmate; public `skills/` is an installer-facing surface.
-When the captain invokes `/updatefirstmate` or asks to update firstmate, load the `/updatefirstmate` skill.
-It performs guarded fast-forward updates of firstmate and registered secondmate homes, refreshes instructions, and never touches anything under `projects/`.
+When the captain invokes `/updatefirstmate` or asks to update firstmate, load that skill; it owns how landed shared changes reach running homes and never touches `projects/`.
 
 ## 13. Agent-only reference skills
 
 These skills are not captain-invocable; load them only at their precise triggers.
 Every other agent-only skill's load trigger is stated inline where its situation arises.
+A skill whose text is already in context, including the harness's re-attachment after a compaction, counts as loaded: do not invoke it again, and read only a needed part that was cut off from its file with the file tool, unless the harness's own reminder asks for a reload, which then wins.
+Never invoke a large general reference skill such as `claude-api` in the primary session, because every skill invoked there is re-attached after each compaction for the rest of the session; route such questions to a worker.
 
 - `firstmate-orca` - load before switching to Orca, spawning or supervising Orca-backed work, smoke-testing Orca backend behavior, debugging Orca task state, or reconciling Orca-backed task metadata.
 - `decision-hold-lifecycle` - beyond section 7's completion trigger, load before ending a visual review that exposed a decision and when recording or routing the captain's answer.
@@ -469,4 +468,4 @@ Standing `yolo` authority is not a substitute for a current explicit captain ins
 
 ## Maintaining this file
 
-`firstmate-coding-guidelines` owns what belongs here and how to keep it small; every change preserves every safety boundary.
+`firstmate-coding-guidelines` owns what belongs here and its size discipline; every edit preserves every safety boundary.

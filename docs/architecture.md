@@ -365,7 +365,7 @@ The refresh also prunes local branches whose remote is gone and that no worktree
 For a remote route, the configured code root updates from its own origin on that host before the persistent home fast-forwards to the code-root commit.
 The update is fast-forward only: dirty, diverged, offline, and off-default targets are reported and left untouched.
 Local homes share the guarded fast-forward helper, while remote updates delegate the same safety decision to the configured host through the generic transport.
-The mechanics are owned by the `/updatefirstmate` skill and firstmate's operating manual in [`AGENTS.md`](../AGENTS.md) (self-update).
+The mechanics are owned by the [`/updatefirstmate` skill](../.agents/skills/updatefirstmate/SKILL.md); firstmate's operating manual in [`AGENTS.md`](../AGENTS.md) (self-update) keeps only its trigger.
 
 ## Restart-proof
 
