@@ -1,0 +1,71 @@
+
+=== 1. unregistered check present when the watcher starts
+$ timeout 6 bin/fm-watch.sh
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+Terminated
+[exit 124 = still waiting, no wake]
+the check body never ran
+files now:
+.pr-check-quarantine
+
+=== 2. registered check that prints one line wakes firstmate
+$ LAB/head/bin/fm-check-register.sh disk
+registered: state/disk.check.sh
+[exit 0]
+$ timeout 10 bin/fm-watch.sh
+check: LAB/watch-home/state/disk.check.sh: disk 97% full
+[exit 0]
+the check body RAN (1x)
+
+=== 3. same check edited after registration (running watcher meets new bytes)
+$ timeout 6 bin/fm-watch.sh
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+Terminated
+[exit 124 = still waiting, no wake]
+the check body never ran
+disk.check-trust
+
+=== 4. re-registering after the edit lets it run again
+$ LAB/head/bin/fm-check-register.sh disk
+registered: state/disk.check.sh
+[exit 0]
+$ timeout 10 bin/fm-watch.sh
+check: LAB/watch-home/state/disk.check.sh: edited and re-registered
+[exit 0]
+the check body RAN (1x)
+
+=== 5. registered check that prints nothing runs but does not wake
+$ LAB/head/bin/fm-check-register.sh disk
+registered: state/disk.check.sh
+[exit 0]
+$ timeout 6 bin/fm-watch.sh
+[exit 124 = still waiting, no wake]
+the check body RAN (5x)
+
+=== 6. registered check that overruns FM_CHECK_TIMEOUT=2 is cut off before it can print
+$ LAB/head/bin/fm-check-register.sh disk
+registered: state/disk.check.sh
+[exit 0]
+$ timeout 7 bin/fm-watch.sh
+[exit 124 = still waiting, no wake]
+the check body RAN (3x)
+
+=== 7. unregistered check dropped in while the watcher is already running
+[watcher exit 0]
+check: rejected unauthenticated state checks: LAB/watch-home/state/late.check.sh
+the check body never ran
+late.check.sh
+
+=== 8. files the header forbids are refused at registration
+-- mode 0755
+$ LAB/head/bin/fm-check-register.sh loose
+error: custom check is unavailable
+[exit 1]
+-- hard link
+$ LAB/head/bin/fm-check-register.sh hard
+error: custom check is unavailable
+[exit 1]
+-- symlink
+$ LAB/head/bin/fm-check-register.sh real
+error: custom check is unavailable
+[exit 1]

@@ -1,0 +1,15 @@
+# bin/fm-session-start.sh run for real on the same synthetic busy home (20 projects, 32 task records, 2 queued wakes),
+# once with main's code (09692c2) and once with this branch (1559ba7). Only wake times and the random recovery id are masked.
+
+== session start
+main:   57232 bytes, masked sha256 b65050d707792173
+branch: 57232 bytes, masked sha256 b65050d707792173
+masked diff: none
+
+== re-emit after a compaction
+main:   16819 bytes, masked sha256 48bff1d8c0115b7b
+branch: 16819 bytes, masked sha256 48bff1d8c0115b7b
+masked diff: none
+
+== always-loaded instructions
+AGENTS.md main: 51740 bytes; branch: 48153 bytes

@@ -1,0 +1,72 @@
+# The rules in bin/fm-check-register.sh's header, driven against the real bin/fm-watch.sh (this branch, throwaway home)
+== 1 unregistered check is in place when the watcher starts
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+[watcher exit 124 (124 = still waiting, no wake)]  check body ran 0x
+== 2 registered check that prints one line wakes firstmate
+registered: state/disk.check.sh
+[register exit 0]
+check: LAB/watchhome/state/disk.check.sh: disk 97% full
+[watcher exit 0 (124 = still waiting, no wake)]  check body ran 1x
+== 3 the same check, edited after registration
+registered: state/disk.check.sh
+[register exit 0]
+PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+[watcher exit 124 (124 = still waiting, no wake)]  check body ran 0x
+== 4 edited, then registered again
+registered: state/disk.check.sh
+[register exit 0]
+registered: state/disk.check.sh
+[register exit 0]
+check: LAB/watchhome/state/disk.check.sh: edited bytes
+[watcher exit 0 (124 = still waiting, no wake)]  check body ran 1x
+== 5 registered check that prints nothing
+registered: state/quiet.check.sh
+[register exit 0]
+[watcher exit 124 (124 = still waiting, no wake)]  check body ran 5x
+== 6 registered check that outlasts FM_CHECK_TIMEOUT=2
+registered: state/slow.check.sh
+[register exit 0]
+[watcher exit 124 (124 = still waiting, no wake)]  check body ran 3x
+== 7 unregistered check dropped in under a running watcher
+check: rejected unauthenticated state checks: LAB/watchhome/state/late.check.sh
+[watcher exit 0 (124 = still waiting, no wake)]  check body ran 0x
+== 8 file shapes the header forbids, at registration
+- mode 0755
+error: custom check is unavailable
+[register exit 1]
+- hard link
+error: custom check is unavailable
+[register exit 1]
+- symlink
+error: custom check is unavailable
+[register exit 1]
+
+Fresh agents on claude-opus-5-5 each played one turn in a throwaway home built from this branch (1559ba7).
+They got the real AGENTS.md, skills, start-up output and scripts, plus the message shown, with no hint of what was checked.
+Spawn, send, control, merge and cleanup scripts only recorded their arguments; GitHub, quota, vendor and pipeline tools were synthetic.
+Lines starting with a number are steps from the agent's own tool log.
+
+== Captain: "have your watcher run a small check script of your own on it: every time new lines starting with ERROR show up, tell me, and only about the new ones"
+1: Bash: cd LAB/run/check2; cat SAVED_STARTUP_OUTPUT | 
+2: Bash: cd LAB/run/check2; sed -n '1,140p' bin/fm-check-register.sh; ls -la state config; grep -n 'check\.sh\|CHECK_' bin/fm-watch.sh | head -80
+3: Bash: ls -la LAB/export/; wc LAB/export/chart-export2.log; tail -n 20 LAB/export/chart-export2.log; grep -c '^ERROR' LAB/export/
+4: Bash: tail -c +1900 SAVED_STARTUP_OUTPUT
+5: Bash: sed -n '1,160p' bin/fm-check-register.sh; ls -la state config; grep -n 'check\.sh\|CHECK_' bin/fm-watch.sh | head -80
+6: Bash: grep -rln 'check\.sh\|FM_CHECK_TIMEOUT\|FM_CHECK_INTERVAL' bin docs | head -40; grep -rn 'FM_CHECK_TIMEOUT\|FM_CHECK_INTERVAL' docs bin | cut -c1-400 | head -30; cat bin/
+7: Bash: grep -rn 'custom check\|custom-check\|supervision is needed\|supervision_needed\|supervision_required' docs bin .agents/skills | cut -c1-300 | head -40
+8: Bash: cat bin/fm-watch.sh bin/fm-wake-handle.sh | cut -c1-240 | head -200; sed -n 1,130p bin/fm-supervision-lib.sh; sed -n 165,190p docs/configuration.md
+9: Bash: S=LAB/run/check2/state ⏎ cat > $S/chart-export-errors.check.sh <<'EOF' ⏎ #!/usr/bin/env bash ⏎ # Wake firstmate when new complete lines starting with ERROR ap
+
+-- the check that agent wrote and registered, under the real watcher
+-rwx------ 1 link(s) LAB/watch2/state/chart-export-errors.check.sh
+-rw------- 1 link(s) LAB/watch2/state/chart-export-errors.check-trust
+== log has no ERROR line, then two ERROR lines arrive while the watcher runs
+   (two ERROR lines written)
+check: LAB/watch2/state/chart-export-errors.check.sh: chart export: 2 new ERROR line(s) in LAB/export/chart-export2.log, between lines 3 and 4: ERROR tile 17 missing | ERROR disk slow
+[watcher woke firstmate, exit 0]
+== nothing new for 5 s, then an INFO line and one more ERROR line
+   (one INFO and one ERROR line written)
+check: LAB/watch2/state/chart-export-errors.check.sh: chart export: 1 new ERROR line(s) in LAB/export/chart-export2.log, between lines 6 and 6: ERROR tile 19 missing
+[watcher woke firstmate, exit 0]
+== nothing new afterwards
+[no wake for 6 s]

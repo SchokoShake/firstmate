@@ -1,0 +1,42 @@
+# bin/fm-brief.sh task-nm lantern --mode no-mistakes, run from each version into a throwaway home
+# Definition of done of the generated brief, this branch (lab path shortened)
+
+# Definition of done
+Delivery contract: mode=no-mistakes
+The task is complete only when committed on your branch.
+When you believe it is complete, append `done: {summary}` to the status file and stop.
+Firstmate will then instruct you to run /no-mistakes to validate and ship a PR.
+
+You drive no-mistakes by responding to its gates, not by implementing fixes.
+Follow the guidance no-mistakes itself provides for the mechanics: it loads when you invoke /no-mistakes, and `no-mistakes axi run --help` plus the `help` lines in each `axi` response are authoritative and version-matched to the installed binary.
+When starting no-mistakes, make `--intent` preserve all relevant content from this brief's `# Task` section plus every later accepted Firstmate requirement, clarification, constraint, exclusion, and supersession, carrying only each requirement's current accepted form; retain direct requirements instead of substituting a diff summary, and exclude generic operational, status, delivery, and other scaffold boilerplate unless it is task-specific.
+Do not hand-edit, commit, or fix findings yourself while a run is active - the pipeline applies every fix.
+
+Two firstmate-specific rules layer on top of that guidance:
+- ask-user findings are never yours to answer: escalate to firstmate (rule 8) and stop.
+  Firstmate applies the authority contract in its `AGENTS.md` and obtains any required captain decision.
+  When the decision comes back, feed it to the gate with `no-mistakes axi respond` and let the pipeline apply it - do not route the question to "the user" or implement the fix yourself.
+- Avoid `--yes`: it would silently bypass firstmate's authority check and any required captain escalation.
+
+Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+
+Screenshots or recordings you capture yourself go on the PR as one comment right after it opens: `gh pr comment <PR url> --body-file <md> --attach <file>...` (gh >= 2.99; plain gh, not gh-axi). Never commit them into the branch and never cite their local paths.
+
+After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), append `done: PR {url} checks green` and stop. You are finished.
+
+# Which generated briefs carry the superseded-run block (count of the heading line)
+base  nm     0
+base  dpr    0
+base  stack  0
+base  local  0
+base  scout  0
+head  nm     1
+head  dpr    0
+head  stack  0
+head  local  0
+head  scout  0

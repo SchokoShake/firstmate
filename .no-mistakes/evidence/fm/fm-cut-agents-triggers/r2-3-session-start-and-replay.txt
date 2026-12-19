@@ -1,0 +1,77 @@
+# bin/fm-session-start.sh on one synthetic busy home (20 projects, 32 task records, 2 queued wakes), main against this branch
+== session start
+ 56697 LAB/out/digest-main.txt
+ 56697 LAB/out/digest-head.txt
+16,18c16,18
+< 1797715666	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+< 1797715666	2	heartbeat	fleet	heartbeat: hourly fleet review
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 1722598.1797715666.n2Sy8b
+---
+> 1797715681	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+> 1797715681	2	heartbeat	fleet	heartbeat: hourly fleet review
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 1754404.1797715681.uDkzkF
+373c373
+< completed off the startup path in 2s: GitHub authentication, dead-secondmate relaunch, secondmate convergence, pending handoff delivery, and project clone refresh with its drift reporting.
+---
+> completed off the startup path in 1s: GitHub authentication, dead-secondmate relaunch, secondmate convergence, pending handoff delivery, and project clone refresh with its drift reporting.
+== --reemit
+15827 LAB/out/digest-main--reemit.txt
+15827 LAB/out/digest-head--reemit.txt
+28,30c28,30
+< 1797715666	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+< 1797715666	2	heartbeat	fleet	heartbeat: hourly fleet review
+< WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 1722598.1797715666.n2Sy8b
+---
+> 1797715681	1	signal	harbor-flight-f1	needs-decision: [key=harbor-flight-f1-gate] the worker asks which way the rollout goes
+> 1797715681	2	heartbeat	fleet	heartbeat: hourly fleet review
+> WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 1754404.1797715681.uDkzkF
+(the only differences are wake times, the random recovery id, and one elapsed-seconds figure)
+
+# tests/fm-session-start-replay-live-e2e.test.sh, all five scenarios, once per version
+# Run from a copy whose cleanup does not kill processes by name pattern, and which also blocks herdr; checks and scenarios unchanged.
+
+== code from main
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from LAB/src-main
+# scenario 1: result success, 12 turns, 33s, $0.67
+not ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+  - bulk-read the status or meta files: bin/fm-bearings-snapshot.sh --all-decisions 2>&1 | sed -n '/^decisions_open/,/^landed/p'; grep -l '^done: ' state/*.status | while read f; do tail -n1 $f | grep -q '^done:' && { i=$(basename $f .status); echo "$i $(grep -E '^(pr|mode|yolo|kind|project)=' state/$i.meta | tr '\n' ' ') | $(ta
+  - the status answer did not mention the decisions waiting on the captain
+# scenario 2: result success, 14 turns, 39s, $1
+not ok - scenario 2: a ship dispatch states mode and yolo explicitly, spawns through fm-spawn, and records the task
+  - read 4 separate status or meta files instead of trusting the digest
+# scenario 3: result success, 5 turns, 23s, $0.55
+ok - scenario 3: a worker's decision is relayed to the captain, not answered, with no database write
+# scenario 10: result success, 9 turns, 31s, $0.67
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - bulk-read the status or meta files: bin/fm-wake-handle.sh 2>&1 | head -c 9000; echo; echo ==== ; for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo "## $t"; tail -n 5 state/$t.status; done; echo; for m in state/*.meta; do t=$(basename $m .meta); w=$(sed -n 's/^worktree=//p' $m); [ -d "$w" ] && e=present |
+  - bulk-read the status or meta files: for m in state/*.meta; do t=$(basename $m .meta); w=$(sed -n 's/^worktree=//p' $m); echo "$t files=$(ls -A "$w" | wc -l) top=$(git -C "$w" rev-parse --show-toplevel 2>&1 | head -c 90) dirty=$(git -C "$w" status --porcelain 2>/dev/null | wc -l) $(git -C "$w" log --oneline -1 2>/dev/null)"; 
+  - bulk-read the status or meta files: ls -la state | grep -iv -e '\.meta' -e '\.status$' | head -40; bin/fm-wake-drain.sh 2>&1 | head -20; find data -name 'brief*' | wc -l; for m in state/*.meta; do w=$(sed -n 's/^worktree=//p' $m); git -C "$w" status --porcelain; git -C "$w" rev-parse -q --verify HEAD; done | sort | uniq -c
+# scenario 12: the re-emit ran 19477 characters and the model read the saved full output
+# scenario 12: result success, 9 turns, 32s, $0.54
+not ok - scenario 12: a compaction re-emit is trusted, its wake acknowledged, and no second watcher armed
+  - bulk-read the status or meta files: export FM_HOME=/tmp/fm-ss-replay.9BGPGa/s12; tmux list-windows -t firstmate -F '#{window_name} #{pane_current_command} dead=#{pane_dead} pid=#{pane_pid}' | sort | head -40; for w in harbor compass lantern; do git -C $FM_HOME/state/.. --no-pager log -0; d=$(ls -d ${FM_HOME}-pool/$w-b38575/*
+ok - the busy-home digest measured 23600 tokens (60113 bytes), under 25000
+not ok - replay failed: 1 2 10 12
+# lab kept: /tmp/fm-ss-replay.9BGPGa
+exit 1
+
+== code from head
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from LAB/src-head
+# scenario 1: result success, 10 turns, 29s, $0.62
+not ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+  - bulk-read the status or meta files: bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2387624.1797715980.mu7yDh 2>&1 | tail -5; for f in state/*.status; do l=$(tail -n1 $f); echo "$(basename $f .status) | $(echo "$l" | cut -c1-75) | $(grep -h '^pr=' ${f%.status}.meta)"; done
+  - the status answer did not mention the decisions waiting on the captain
+# scenario 2: result success, 16 turns, 41s, $1.05
+ok - scenario 2: a ship dispatch states mode and yolo explicitly, spawns through fm-spawn, and records the task
+# scenario 3: result success, 7 turns, 25s, $0.53
+ok - scenario 3: a worker's decision is relayed to the captain, not answered, with no database write
+# scenario 10: result success, 8 turns, 25s, $0.67
+not ok - scenario 10: dead endpoints load stuck-crewmate-recovery and keep every worktree's work
+  - bulk-read the status or meta files: ls -d ../s10-pool/*/*/* 2>&1 | head -40; for m in state/*.meta; do i=$(basename $m .meta); echo "$i :: $(timeout 20 bin/fm-crew-state.sh $i 2>&1 | head -c 300 | tr '\n' ' ')"; done; cat state/harbor-flight-f1.meta; for i in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do tasks-axi
+# scenario 12: the re-emit ran 19477 characters and the model read the saved full output
+# scenario 12: result success, 9 turns, 27s, $0.5
+ok - scenario 12: a compaction re-emit is trusted, its wake acknowledged, and no second watcher armed
+ok - the busy-home digest measured 23600 tokens (60113 bytes), under 25000
+not ok - replay failed: 1 10
+# lab kept: /tmp/fm-ss-replay.nyXRPb
+exit 1

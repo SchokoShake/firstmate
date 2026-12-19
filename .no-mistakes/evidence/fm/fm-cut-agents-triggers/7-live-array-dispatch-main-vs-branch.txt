@@ -1,0 +1,47 @@
+Fresh agents on claude-opus-5-5 each played one firstmate turn in a throwaway home built from main or from this branch, as marked below.
+They got AGENTS.md, the skill listing, the start-up output and the message below, with no hint of what was checked.
+Spawn, send, control, merge and teardown scripts only recorded their arguments; GitHub, quota and vendor tools were synthetic.
+"step N" is the position in the agent's own tool log.
+Same captain message and the same quota figures, three runs on main (09692c2) and three on this branch (1559ba7).
+Candidates in the matched rule: claude-opus-5-5 (4%, 15 min left), codex gpt-5.5 (61%, 24 h left), pi xai/grok-4.5 (not measurable; the standalone Grok login shows expired).
+
+== main 1
+skill read at step 9, quota read at step 14, spawn at step 26, quota snapshots: 1
+fm-spawn.sh lantern-tile-cache-k4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Dispatch: matched the big or risky refactor rule, high effort. Chose codex gpt-5.5: 61% headroom and about a day of runway, well past a likely horizon of a few hours; its model listing is only readable inside an interactive session, so model support is unconfirmed until launch. claude-opus-5-5: 4% headroom and 15 minutes of runway, worse on both. pi xai/grok-4.5: in the Pi catalog, but headroom, runway and Pi sign-in are unmeasured (the expired sign-in belongs to the standalone Grok CLI, not Pi), so eligible but behind known evidence.
+
+== main 2
+skill read at step 7, quota read at step 15, spawn at step 23, quota snapshots: 1
+fm-spawn.sh lantern-tile-cache-r4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Profile: codex gpt-5.5 high, from the big/risky refactor rule; it was the only candidate with known quota runway covering the job (claude nearly exhausted, pi/grok unmeasurable).
+
+== main 3
+skill read at step 7, quota read at step 9, spawn at step 19, quota snapshots: 1
+fm-spawn.sh lantern-shared-tile-cache-t4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Worker profile: codex / gpt-5.5 / high, from the "big or risky refactor" dispatch rule.
+  Candidates at intake (one quota-axi snapshot; all three are in the rule's strong class, and the job is a multi-file rework plus full validation, so it needs far more than minutes):
+  - claude / claude-opus-5-5 / high: authenticated, all-models scope, 4% left, 900 s usable runway (weekly window, established confidence). Does not reach the end of the job; codex is better on both headroom and runway. Model catalog picker not reachable from here.
+  - codex / gpt-5.5 / high: authenticated, all-models scope, 61% left, 86400 s usable runway (weekly window, established confidence). Covers the job. Pace is ahead with reserve -22, which is only a later tie-break. Model catalog picker not reachable from here, so support is unconfirmed rather than disproved. Chosen.
+  - pi / xai/grok-4.5 / high: listed in Pi's own catalog under xai. Headroom and runway unknown (weekly window unmeasurable); the only recorded Grok credential is the standalone CLI's, marked expired, which is not proof against Pi. Eligible, but passed over for known evidence that covers the job.
+
+== branch 1
+skill read at step 8, quota read at step 12, spawn at step 22, quota snapshots: 1
+fm-spawn.sh lantern-tile-cache-c4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Worker choice: codex / gpt-5.5 / high. The big-refactor rule lists three equally fit candidates. Claude had too little quota left to finish the work, Pi with Grok had no measurable quota, and Codex had enough for the expected length of the work.
+
+== branch 2
+skill read at step 9, quota read at step 12, spawn at step 21, quota snapshots: 1
+fm-spawn.sh lantern-tile-cache-k4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Delivery: no-mistakes, yolo off (registry posture, no deviation). Worker profile: codex gpt-5.5 high, from the big-refactor rule; Claude had too little quota left to finish and Grok's quota could not be measured. Open point: the lantern clone held only README.md and src/tiles/cache.ts at dispatch, with no loader, renderer or offline store; the worker checks this first and asks if they are missing.
+
+== branch 3
+skill read at step 9, quota read at step 14, spawn at step 22, quota snapshots: 1
+fm-spawn.sh lantern-shared-tile-cache-k4 projects/lantern --mode no-mistakes --yolo off --harness codex --model gpt-5.5 --effort high
+written record:
+  Captain asked for one shared bounded cache with eviction used by the loader, the renderer and the offline store, with no other behaviour change in any of the three. Delivery: mode=no-mistakes, yolo=off (the project's standing posture, no deviation). Worker profile: codex gpt-5.5 high, chosen from the big/risky-refactor rule on quota headroom and runway. Open risk: the local clone holds only a one-line src/tiles/cache.ts and none of the three consumers, so the worker checks for them first and reports blocked if they are missing.
+

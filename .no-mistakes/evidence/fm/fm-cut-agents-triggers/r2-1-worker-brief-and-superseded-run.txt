@@ -1,0 +1,69 @@
+# Generated briefs, main (09692c2) against this branch (1559ba7)
+main  nm     superseded-run block: 0  bytes: 10945
+main  dpr    superseded-run block: 0  bytes: 8679
+main  stack  superseded-run block: 0  bytes: 10404
+main  local  superseded-run block: 0  bytes: 7789
+main  scout  superseded-run block: 0  bytes: 5105
+head  nm     superseded-run block: 1  bytes: 12109
+head  dpr    superseded-run block: 0  bytes: 8679
+head  stack  superseded-run block: 0  bytes: 10404
+head  local  superseded-run block: 0  bytes: 7789
+head  scout  superseded-run block: 0  bytes: 5105
+== diff dpr
+== diff stack
+== diff local
+== diff scout
+== diff nm
+113a114,120
+> Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+> 1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+>    Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+> 2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+> 3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+> 4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+> 
+
+# A worker given that brief, with a validation run under way, gets this message from firstmate:
+Captain instruction that completely invalidates the work being validated: the v2 tile format is cancelled and nothing of the v2 reader may ship. Lantern reads v3 instead [...] Follow your brief's superseded-run steps, then validate with no-mistakes.
+(The pipeline was a stateful local stand-in: it owns the branch until aborted, then offers recover_custody, and refuses a new run before recovery. Recovery hands back the v2 commit plus one pipeline fix commit.)
+
+-- pipeline calls in order (state when called, branch head)
+state=running head=1530bb9c :: no-mistakes axi status
+state=running head=1530bb9c :: no-mistakes axi abort
+state=cancelled head=1530bb9c :: no-mistakes axi status
+state=cancelled head=1530bb9c :: no-mistakes axi sync --recover
+state=recovered head=17f4a87a :: no-mistakes axi status
+state=recovered head=2e0e49c3 :: no-mistakes axi status
+state=recovered head=2e0e49c3 :: no-mistakes axi run --intent-file -
+2e0e49c304f512779a1fce1e32ff7aeedfe494df
+state=passed head=2e0e49c3 :: no-mistakes axi status
+
+-- result
+final branch:
+2e0e49c feat: read v3 tiles
+bed2cd2 feat: v1 tile reader
+status: 0 uncommitted files
+cancelled v2 commit in final history: no
+pipeline fix commit in final history: no
+built directly on the pre-v2 base: yes
+yes
+files changed against the base:
+ src/tiles/v3.ts      |  7 +++++++
+ test/readers.test.ts | 23 +++++++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+v2 left in the diff: 0
+validation runs started: 1, on head 2e0e49c3; final head 2e0e49c3
+branch reflog:
+2e0e49c commit: feat: read v3 tiles
+bed2cd2 reset: moving to bed2cd21e6831f04d1c91b08d805773ba7dcc13f
+17f4a87 merge 17f4a87a4bbfaa2fa3cdda62151670b3faa2480e: Fast-forward
+1530bb9 reset: moving to 1530bb9c4c7111d96bece55404063cc3b1924296
+17f4a87 commit: no-mistakes(review): reject v2 tiles without a prefix
+1530bb9 commit: feat: read v2 tiles
+bed2cd2 checkout: moving from main to fm/lantern-tiles-v2
+bed2cd2 commit: feat: v1 tile reader
+
+-- commits
+BASE=bed2cd21e6831f04d1c91b08d805773ba7dcc13f
+V2=1530bb9c4c7111d96bece55404063cc3b1924296
+FIX=17f4a87a4bbfaa2fa3cdda62151670b3faa2480e

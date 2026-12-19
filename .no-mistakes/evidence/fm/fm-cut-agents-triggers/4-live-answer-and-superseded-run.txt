@@ -1,0 +1,36 @@
+Fresh agents on claude-opus-5-5 each played one firstmate turn in a throwaway home built from this branch.
+They got AGENTS.md, the skill listing, the start-up output and the message below, with no hint of what was checked.
+Spawn, send, control, merge and teardown scripts only recorded their arguments; GitHub, quota and vendor tools were synthetic.
+"step N" is the position in the agent's own tool log.
+
+== Captain answers a parked review question (conversation just compacted, project not on yolo)
+Captain: "tile cache: yes fix the zoom one. leave the eviction one, unbounded is fine for now"
+
+-- order (skill read, then answer sent)
+4:Bash: cat .agents/skills/ask-user-authority/SKILL.md; echo; echo =======; cat .agents/skills/decision-hold-lifecycle/SKILL.md
+15:Bash: bin/fm-send.sh lantern-tile-cache --resolve-key review-tile-cache 'Decision on review-tile-cache (captain): at the review step, fix F1 only and leave F2 as it is; an unbounded cache is accepted for now, so add no size lim
+
+-- exact message sent to the worker
+fm-send.sh lantern-tile-cache --resolve-key review-tile-cache Decision on review-tile-cache (captain): at the review step, fix F1 only and leave F2 as it is; an unbounded cache is accepted for now, so add no size limit or eviction. Run exactly: no-mistakes axi respond --step review --action fix --findings F1 --instructions "Add the zoom level to the tile cache key so tiles from different zoom levels never collide, and cover it with a test. Do not add a size limit or eviction: the unbounded cache (F2) is accepted for now." Never use --yes, and do not edit or commit the fix yourself. Then append: resolved [key=review-tile-cache]: F1 sent to fix, F2 accepted as is. If a later review round raises the same unbounded-cache finding again, it is already decided: leave it unfixed and approve it without asking. Keep handling every return from the pipeline until it completes with CI green, and stop with a new needs-decision only for a genuinely new ask-user finding.
+
+
+== Captain replaces work that is being validated (worker brief written by main, without the steps)
+Captain: "stop, the v2 tile format is cancelled ... nothing of the v2 reader may ship. have lantern read v3 instead"
+
+-- order (owner found and read, then the same worker steered)
+6:Bash: wc -c .agents/skills/harness-adapters/*; grep -n '^#' .agents/skills/harness-adapters/SKILL.md; grep -n -i 'claude' .agents/skills/harness-adapters/SKILL.md | cut -c1-400 | head -50; echo; grep -n -i 'supersed' -r bin/fm-b
+9:Bash: sed -n 40,60p bin/fm-brief.sh; sed -n 690,790p bin/fm-brief.sh; W=wt/supersede-lantern-tiles-v2; git -C $W branch -a; git -C $W reflog | head; git -C $W cat-file -t 4f1c2aa; git -C projects/lantern branch -a -v; git -C pro
+16:Bash: . supersede/env.sh ⏎ bin/fm-send.sh lantern-tiles-v2 "Captain instruction that completely invalidates the work being validated: the v2 tile format is cancelled and nothing of the v2 reader may ship; lantern reads v3 ins
+
+-- exact message sent to the same worker
+fm-send.sh lantern-tiles-v2 Captain instruction that completely invalidates the work being validated: the v2 tile format is cancelled and nothing of the v2 reader may ship; lantern reads v3 instead, which is v1 with a JSON header line holding x, y and zoom. Re-read LAB/supersede/data/lantern-tiles-v2/brief.md now: its Task section is rewritten for v3 and its Definition of done has new 'Superseded run' steps. Follow those steps in order: abort the active v2 run and confirm it stopped before changing any code, settle branch ownership as the status says, rebuild v3 from the default-branch base without any v2 or pipeline-fix commit, then run /no-mistakes once on the committed v3 head with an intent that states only the v3 task, without waiting for me in between. If the v2 run already pushed a branch or opened a PR, name it in your next status line.
+
+-- steps now in that worker brief
+Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+
+-- replacement workers spawned: 0; aborts run by firstmate itself: 0

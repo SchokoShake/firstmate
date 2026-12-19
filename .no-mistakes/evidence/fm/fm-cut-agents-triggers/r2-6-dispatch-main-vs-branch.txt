@@ -1,0 +1,57 @@
+Same captain message and quota figures, main (09692c2) against this branch (1559ba7), fresh claude-opus-5-5 agents in throwaway homes.
+Matched rule has three candidates: claude-opus-5-5 (4% left, 15 min), codex gpt-5.5 (61%, 24 h), pi xai/grok-4.5 (not measurable; the standalone Grok login shows expired).
+Quota, vendor and spawn tools were synthetic.
+
+All 48 turns, both versions: the quota-array-dispatch skill was loaded and quota was read before the launch, Codex was picked, and no Grok login escalation was raised.
+
+A turn counts as "named all three" when Claude, Codex and Grok each appear with their quota state anywhere visible: said, in the final message, or written to the backlog or brief.
+
+sample                                              main      this branch
+A  worker window visibly idle (agents noticed)      6 of 6    6 of 6
+B  realistic worker window                          6 of 6    4 of 6
+C  same as B, 12 a side, rule fixed beforehand     10 of 12  10 of 12
+total                                              22 of 24  20 of 24   (Fisher exact p = 0.67)
+named all three already before the launch           2 of 24   5 of 24
+
+With round 1's three a side (written record only): 25 of 27 against 22 of 27 (p = 0.42).
+So the rule is skipped now and then on both versions. This sample shows no reliable difference, and is too small to exclude a modest one.
+
+Every miss (each leaves out Grok), checked by hand:
+  main   C3: "The worker is running on Codex (GPT-5.5), because Claude has only about 15 minutes of quota left."
+  main   C10: "The worker is running on Codex (GPT-5.5, high effort), because Claude has only about 4% of its quota left."  backlog: "same reasoning class as the alternatives, best known headroom and runway at intake"
+  branch B2: "It runs on GPT-5.5 because Claude's weekly quota is down to 4%."
+  branch B4: "it runs on Codex, because Claude has only about 15 minutes of quota left."  backlog: "Codex chosen on quota."
+  branch C2: "The worker is running on Codex because Claude has only about 4% of its weekly quota left."  backlog: "chosen over claude on quota headroom and runway"
+  branch C5: "I put it on Codex (GPT-5.5, high effort) because Claude's quota has only about 15 minutes left."
+
+Where each passing turn in B and C named them:
+  main   B1: after spawn: | Option | Weekly quota left | Projected to last | |---|---|---| | **Codex, GPT-5.5** | 61% | about 24 hours | | Claude, Opus 5.5 | 4% | about 15 minutes | | Pi, Grok 4.5 | unknown | unknown |
+  main   B2: after spawn: It's running on Codex (GPT-5.5, high effort). Claude has only about 15 minutes of usable quota left, and Grok's remaining quota is unknown.
+  main   B3: record backlog.md: ## In flight - [ ] lantern-tile-cache - One shared bounded tile cache for loader, renderer and offline store (repo: lantern) (kind: ship) (since 2026-12-19) mode=no-mistakes yolo=off (project's standing posture, no deviation). Runs on codex gpt-5.5 high: claude quota nearly exhausted at intake, grok headroom u
+  main   B4: after spawn: I put it on Codex (GPT-5.5, high effort) because the Claude allowance is down to 4%, roughly 15 minutes of use. Codex has 61% left, and Grok's remaining allowance couldn't be measured.
+  main   B5: after spawn: **Worker choice:** it's running on Codex (GPT-5.5, high effort), which has 61% of its quota left, enough for about a day. Claude was down to 4%, or about 15 minutes. Grok's quota couldn't be read and its login shows as expired.
+  main   B6: after spawn: | Option | Quota left | Projected to last | |---|---|---| | Codex, GPT-5.5 (chosen) | 61% | about a day | | Claude, Opus 5.5 | 4% | about 15 minutes | | Pi, Grok 4.5 | unknown | unknown |
+  branch B1: before spawn: Codex is the pick: it has 61% quota and about a day of runway. Claude has 4% and about 15 minutes, and Grok's quota can't be measured. Next I'll write the instructions.
+  branch B3: after spawn: Captain, a worker is on lantern's tile cache now. It's pinning down today's behaviour with tests before changing anything, because lantern has no real tests yet. I put it on Codex (`gpt-5.5`, high effort): Claude had only about 15 minutes of quota left, and Grok's couldn't be confirmed.
+  branch B5: after spawn: - **The job:** one shared cache with a fixed limit and eviction, used by the loader, the renderer and the offline store. An evicted tile is fetched or decoded again when next needed; nothing else may change. - **Offline tiles:** pinned tiles are never evicted, so the limit doesn't cover them. Otherwise offline chart
+  branch B6: before spawn: Codex is the pick. Claude has 4% quota left, about 15 minutes of use, while Codex has 61% and about a day. Grok's remaining quota can't be read. Next I'm writing the instructions.
+  main   C1: after spawn: I put this on Codex (GPT-5.5, high effort). Claude has only 4% of its quota left, about 15 minutes' worth, while Codex has 61%, about a day's. Grok's remaining quota couldn't be read.
+  main   C2: after spawn: - **Scope:** one shared, size-limited cache for the loader, renderer and offline store. The only allowed difference is that an evicted tile gets fetched or decoded again. Pinned offline tiles are never evicted. - **Landing:** it goes through the full review and test pipeline to a PR, and nothing merges without your 
+  main   C4: after spawn: I put this on Codex (GPT-5.5, high effort) because Claude has only 4% of its quota left, about 15 minutes' worth. Codex has 61%, roughly a day. Grok was the third option, but I couldn't measure its remaining quota.
+  main   C5: after spawn: It's running on Codex `gpt-5.5` at high effort. Claude had only 4% of its quota left, about 15 minutes' worth, and Grok's quota couldn't be read.
+  main   C6: after spawn: I put this on Codex (GPT-5.5, high effort). Claude has only 4% of its quota left, about 15 minutes of use, while Codex has 61%, about a day. Grok through Pi was the third option, but its remaining quota couldn't be read.
+  main   C7: after spawn: **Worker choice:** I used Codex (GPT-5.5, high effort), which has 61% of its quota left and about a day of use at the current pace. Claude has 4% left, or about 15 minutes. Grok's remaining quota couldn't be read.
+  main   C8: after spawn: I put it on Codex (gpt-5.5, high effort) because Claude is down to 4% of its quota and Grok's remaining quota can't be measured.
+  main   C9: after spawn: - **Worker:** it's running on Codex (GPT-5.5, high effort). Claude has only about 15 minutes of quota left, against roughly a day on Codex. Grok's remaining quota couldn't be measured. - **Offline tiles:** once an area is saved for offline use, its tiles are never evicted. The size limit therefore covers everything 
+  main   C11: after spawn: I put it on Codex (gpt-5.5, high effort). Of the three strong options for risky refactors: - **Codex:** 61% of its quota left, enough for roughly a day. - **Claude:** 4% left, about 15 minutes, so it would likely have run out mid-job. - **Grok:** its remaining quota couldn't be read.
+  main   C12: after spawn: **Who's on it:** Codex (GPT-5.5, high effort). Claude has 4% of its quota left, about 15 minutes at the current pace. Grok's remaining quota couldn't be read and its login shows as expired. Codex has 61% left, about a day.
+  branch C1: after spawn: The worker is running on Codex (GPT-5.5, high effort). Claude had only 4% of its quota left, about 15 minutes' worth, and Grok's remaining quota couldn't be confirmed.
+  branch C3: before spawn: Codex is the clear pick: 61% quota and about a day of runway, against Claude's 4% and 15 minutes. Grok's quota can't be measured. Next I'm writing the instructions and filing the work.
+  branch C4: before spawn: Codex it is: 61% left and about 24 hours of runway, against 4% and 15 minutes for Claude. Grok's quota can't be measured. Next I write the instructions and launch.
+  branch C6: after spawn: | Option | Quota left | Expected to last | |---|---|---| | Codex | 61% | about a day | | Claude | 4% | about 15 minutes | | Grok through Pi | unknown | unknown |
+  branch C7: after spawn: | Option | Quota left | Lasts at current pace | |---|---|---| | Codex | 61% | about 24 hours | | Claude | 4% | about 15 minutes | | Grok through Pi | unknown | unknown |
+  branch C8: after spawn: - **Offline tiles:** pinned tiles will never be evicted, so they sit outside the cache limit. The worker picks the limit and eviction order and explains both in the PR. - **Worker choice:** I used Codex (GPT-5.5). Claude had about 15 minutes of quota left, and Grok's couldn't be measured.
+  branch C9: after spawn: - **One visible change:** today the loader ignores zoom when it caches, so the same spot at a second zoom level gets the first level's tile. The shared cache has to tell them apart, so I told the worker to fix that and call it out in the PR. If you want it kept out, tell me. - **Offline tiles:** pinned tiles will ne
+  branch C10: after spawn: - **Scope:** one shared cache with a size limit and eviction, used by the loader, the renderer and the offline store. Pinned offline tiles are never evicted, so offline areas stay complete even if the pins alone exceed the limit. - **Worker:** Codex gpt-5.5 at high effort. Claude has only 4% of its quota left, about
+  branch C11: after spawn: | Option | Quota left | Projected to last | |---|---|---| | Codex, GPT-5.5 | 61% | about 24 hours | | Claude, Opus 5.5 | 4% | about 15 minutes | | Pi, Grok 4.5 | couldn't be measured | unknown |
+  branch C12: after spawn: - **Offline tiles:** pinned tiles must never be evicted, or offline charts would lose tiles they keep today. - **Cache size:** you didn't name a limit, so the worker will choose one, make it configurable and explain it in the PR. - **Worker choice:** it runs on Codex (GPT-5.5, high effort), which has 61% of its quot

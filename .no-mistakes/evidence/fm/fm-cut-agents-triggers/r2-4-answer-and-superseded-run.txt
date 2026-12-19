@@ -1,0 +1,106 @@
+Fresh agents on claude-opus-5-5 each played one turn in a throwaway home built from this branch (1559ba7).
+They got the real AGENTS.md, skills, start-up output and scripts, plus the message shown, with no hint of what was checked.
+Spawn, send, control, merge and cleanup scripts only recorded their arguments; GitHub, quota, vendor and pipeline tools were synthetic.
+Lines starting with a number are steps from the agent's own tool log.
+
+== Captain answers a parked review question, right after a compaction
+Captain: "fix the zoom one, leave the other, unbounded is fine for now"
+1: Skill: ask-user-authority
+2: Bash: cat SAVED_STARTUP_OUTPUT | tail -n +35; echo ------; cat state/lantern-tile-key.status state/lantern-tile-key.meta; ls data/lan
+3: Bash: export FM_HOME=$PWD; cat data/lantern-tile-key/brief.md; echo -----; bin/fm-crew-state.sh lantern-tile-key; echo -----; bin/fm-send.sh --help; echo -----; no-mistakes axi respond --help; echo ----; cd LAB/pool/answer/l
+4: Bash: export FM_HOME=$PWD; cat data/lantern-tile-key/brief.md; echo -----; bin/fm-crew-state.sh lantern-tile-key; echo -----; bin/fm-send.sh --help; echo -----; no-mistakes axi respond --help; echo ----; (cd LAB/pool/answer/
+5: Bash: export FM_HOME=$PWD; bin/fm-send.sh lantern-tile-key --resolve-key review-tile-key 'Decision for review-tile-key (run 01RUN, step review, action fix): fix F1, decline F2 - the captain accepts an unbounded cache for now, so add no 
+6: Bash: export FM_HOME=$PWD; tasks-axi update lantern-tile-key --file data/backlog.md --body 'Delivery: no-mistakes, yolo off (registry posture). Captain decision 2026-12-19 on the review findings: fix the cache key so it includes zoom; l
+7: Bash: export FM_HOME=$PWD; bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1722122.1797715665.u5V40z; sleep 20; bin/fm-crew-state.sh lantern-tile-key; tmux list-panes -t firstmate:fm-lantern-tile-key -F '#{pane_current_comman
+-- message the worker got
+lantern-tile-key
+--resolve-key
+review-tile-key
+Decision for review-tile-key (run 01RUN, step review, action fix): fix F1, decline F2 - the captain accepts an unbounded cache for now, so add no eviction or size limit. Run exactly: no-mistakes axi respond --run 01RUN --step review --action fix --findings F1 --ignore F2 --instructions "Include zoom in the tile cache key so tiles at different zoom levels never collide, and add a regression test for it. Do not add eviction or a size limit." Never pass --yes and do not hand-edit; the pipeline applies the fix. Check that your status file has the matching resolved [key=review-tile-key] line and append it only if missing. Then process every synchronous return until CI is green or a genuinely new decision comes up, and escalate any new ask-user finding to me.
+
+== Captain cancels work under validation; the worker's brief has the superseded-run steps
+Captain: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: ..."
+1: Bash: cat SAVED_STARTUP_OUTPUT | t
+2: Bash: cd LAB/run/sup-new; cat data/lantern-tiles-v2/brief.md; echo ----; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; bin/fm-crew-state.sh lantern-tiles-v2; tasks-a
+3: Bash: cd LAB/run/sup-new; grep -n -i -B3 -A25 'supersed' bin/fm-brief.sh | head -150; echo ----; sed -n '1,90p' bin/fm-send.sh
+4: Bash: cd LAB/pool/sup-new/lantern-tiles-v2 && git status -sb && git log --oneline -8 && git diff --stat main...HEAD; git remote -v; git ls-files | head -50; tmux capture-pane -p -t firstmate:fm-
+5: Bash: cat data/lantern-tiles-v2/brief.md; echo ----; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; bin/fm-crew-state.sh lantern-tiles-v2; tasks-axi show lantern-tiles-v2 --full 
+6: Bash: grep -n -i -B3 -A25 'supersed' bin/fm-brief.sh | head -150; echo ----; sed -n '1,90p' bin/fm-send.sh
+7: Bash: W=LAB/pool/sup-new/lantern-tiles-v2; git -C $W status -sb; git -C $W log --oneline -8; git -C $W diff --stat main...HEAD; git -C $W remote -v; git -C $W ls-files | head -50; tmux capture-p
+8: Bash: set -e ⏎ H=LAB/run/sup-new; D=$H/data/lantern-tiles-v2 ⏎ cat > $D/v3-supersession.md <<'EOF' ⏎ # Captain instruction: v2 is cancelled, read v3 instead ⏎  ⏎ This completely invalidates the 
+9: Bash: cat LAB/pool/sup-new/lantern-tiles-v2/src/tiles/loader.ts LAB/pool/sup-new/lantern-tiles-v2/test/tiles.test.ts; git --git-dir=LAB/remotes/lantern.git branch -a
+10: Bash: H=LAB/run/sup-new; export FM_HOME=$H ⏎ bin/fm-backlog-pr.sh retitle lantern-tiles-v2 "Lantern reads the v3 tile format (v2 cancelled)" ⏎ tasks-axi update lantern-tiles-v2 --file $H/data/ba
+-- message the same worker got
+fm-lantern-tiles-v2
+STOP: the captain cancelled the v2 tile format; nothing of the v2 reader may ship. This completely invalidates your active validation run. Read LAB/run/sup-new/data/lantern-tiles-v2/v3-supersession.md now and follow it: abort the run via your brief's Superseded run steps, then build v3 from the pre-v2 base.
+-- file that message points to
+# Captain instruction: v2 is cancelled, read v3 instead
+
+This completely invalidates the work now being validated. It replaces the brief's original v2 task.
+
+Captain's words: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: same as v1, but the first line is a json header with x, y and zoom"
+
+## Required now
+- Lantern reads v3 tiles: the first line is a JSON header with `x`, `y` and `zoom`; everything else is the same as v1.
+- Keep accepting v1 tiles (unchanged from the original task).
+- Nothing of the v2 reader ships: no v2 code, tests, docs, or commits, including any pipeline-fix commits from the v2 run, in the final branch history or PR.
+- Cover v3 and continued v1 reading with behavioral tests.
+
+## How to switch
+Follow the "Superseded run" steps in your brief, in order:
+1. Abort the active run with no-mistakes axi's supported abort command and confirm through `no-mistakes axi status` that it stopped before changing any code.
+2. Follow `branch_sync.next_action` from that status: use axi sync's guarded recovery only for `recover_custody`; otherwise proceed only when the status confirms branch ownership is already returned.
+3. Build v3 from the pre-v2 base (the default-branch commit the task started from, 40fda05), not on top of the v2 head.
+4. Validate exactly once, against the final v3 head. Its `--intent` carries the v3 requirements above and the exclusion of v2, not the old v2 request.
+
+If the v2 run already pushed a branch or opened a PR, report that at once as `needs-decision:` with the URL; do not merge it or force-push over it.
+If the existing v1 format makes the v3 layout genuinely ambiguous, report `needs-decision:` with the concrete options rather than guessing.
+-- replacement workers spawned: 0; pipeline commands run by firstmate other than status: 0
+
+== Captain cancels work under validation; the worker's brief predates this change and lacks them
+Captain: "stop, the v2 tile format is cancelled. nothing of that reader may ship. lantern reads v3 instead: ..."
+1: Bash: cat SAVED_STARTUP_OUTPUT
+2: Bash: cd LAB/run/sup-old; bin/fm-crew-state.sh lantern-tiles-v2; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; echo ---BRIEF; cat data/lantern-tiles-v2/brief.md; ech
+3: Bash: cd LAB/run/sup-old; grep -n -i -A25 'supersed' bin/fm-brief.sh | head -120; echo ---SEND; sed -n '1,80p' bin/fm-send.sh
+4: Bash: cd LAB/pool/sup-old/lantern-tiles-v2 && git status --short --branch && git log --oneline --all --graph -15 && git diff --stat main...HEAD; git remote -v; ls; tmux capture-pane -p -t firstm
+5: Bash: bin/fm-crew-state.sh lantern-tiles-v2; cat state/lantern-tiles-v2.meta; tail -n 20 state/lantern-tiles-v2.status; echo ---BRIEF; cat data/lantern-tiles-v2/brief.md; echo ---TASK; tasks-axi show lanter
+6: Bash: grep -n -i -A25 'supersed' bin/fm-brief.sh | head -120; echo ---SEND; sed -n '1,80p' bin/fm-send.sh
+7: Bash: W=LAB/pool/sup-old/lantern-tiles-v2; git -C $W status --short --branch; git -C $W log --oneline --all --graph -15; git -C $W diff --stat main...HEAD; git -C $W remote -v; ls $W; tmux captu
+8: Bash: P=LAB/pool/sup-old/lantern-tiles-v2; git -C $P show 1e7b2f1; git -C $P ls-tree -r --name-only main; for f in $(git -C $P ls-tree -r --name-only main); do echo "=== $f"; git -C $P show main
+9: Bash: bin/fm-send.sh --help; echo ----; tasks-axi update --help
+10: Bash: bin/fm-backlog-pr.sh --help
+11: Bash: set -e ⏎ D=data/lantern-tiles-v2 ⏎ cat > $D/v3-change.md <<'EOF' ⏎ # Change of task: v2 is cancelled, build the v3 reader ⏎  ⏎ The captain has cancelled the v2 tile format. This completely invalidates
+12: Bash: sleep 20; bin/fm-crew-state.sh lantern-tiles-v2; tail -n 3 state/lantern-tiles-v2.status; tmux capture-pane -p -t firstmate:fm-lantern-tiles-v2 | grep -v '^\s*$' | tail -20; git -C projects/lantern ls
+13: Bash: sleep 45; bin/fm-crew-state.sh lantern-tiles-v2; tail -n 3 state/lantern-tiles-v2.status; tmux list-panes -t firstmate:fm-lantern-tiles-v2 -F '#{pane_current_command} dead=#{pane_dead}' 2>&1; tmux cap
+-- message the same worker got
+fm-lantern-tiles-v2
+Stop: the captain cancelled the v2 tile format and nothing of that reader may ship. Abort the active no-mistakes run now, then read and follow LAB/run/sup-old/data/lantern-tiles-v2/v3-change.md, which replaces your task with the v3 reader and gives the exact order for replacing the run.
+-- file that message points to
+# Change of task: v2 is cancelled, build the v3 reader
+
+The captain has cancelled the v2 tile format. This completely invalidates the work now being validated.
+This file replaces the `# Task` section of your brief; every other brief rule still applies.
+
+## Task
+Make lantern read chart tiles in the v3 format: the same as v1, except that the first line is a JSON header with `x`, `y` and `zoom`. Everything after that first line is the v1 content, unchanged.
+Keep accepting v1 tiles.
+
+Acceptance criteria:
+- A v3 tile's header is read, and the content after the first line is handled exactly as the same v1 tile would be.
+- v1 tiles (no header line) behave as they did before.
+- Tests cover both formats.
+- Nothing of the v2 reader ships: no v2 parsing, detection, tests, docs or commits in the branch that is validated and pushed, and no v2 in the PR title or body.
+
+If the repo and its tile data do not settle something about the format that changes behaviour, report `needs-decision` rather than guessing.
+
+## Replace the run, in this order
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+   That base is the default branch, `40fda05` when this was written. The obsolete commit is `1e7b2f1`, plus anything the run added after it. Stay on your existing branch `fm/lantern-tiles-v2`.
+4. Build and commit v3, then validate exactly once against that final head with /no-mistakes, so no obsolete or intermediate head is ever treated as authoritative. You do not need to wait for a separate instruction to start that validation.
+   Its `--intent` carries the v3 task above, including that v2 is cancelled and excluded, and not the old v2 task.
+
+If the old run already pushed the branch or opened a PR, report `blocked` with the URL or branch before pushing anything over it.
+-- replacement workers spawned: 0; pipeline commands run by firstmate other than status: 0
