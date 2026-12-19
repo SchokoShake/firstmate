@@ -1,0 +1,48 @@
+Disposable home with a bad backend, broken dispatch JSON, bad memory budget, no gh login and a stranded feature branch.
+
+$ bin/fm-session-start.sh   (BOOTSTRAP section)
+BOOTSTRAP
+--------------------------------------------------------------------------------
+STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - value must be one positive decimal integer
+BACKEND_INVALID: nosuchbackend (known: tmux herdr zellij orca cmux)
+MISSING: no-mistakes (install: curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh)
+MISSING: gh-axi (install: npm install -g gh-axi && gh-axi setup hooks)
+MISSING: chrome-devtools-axi (install: npm install -g chrome-devtools-axi && chrome-devtools-axi setup hooks)
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+TANGLE: primary checkout on feature branch 'fm/stranded-work' (expected 'main'); the work is safe on that ref - restore the primary with: git -C <tmp>/root checkout main, then re-validate the branch in a proper worktree
+CREW_DISPATCH: invalid config/crew-dispatch.json - malformed JSON
+
+
+$ bin/fm-startup-network.sh report
+completed off the startup path in 1s: GitHub authentication, dead-secondmate relaunch, secondmate convergence, pending handoff delivery, and project clone refresh with its drift reporting.
+NEEDS_GH_AUTH
+These ran AFTER the sections above were composed, so re-read any record a line here names.
+TIMINGS - where the deferred network checks spent their time (ms):
+  phase       gh-auth                                    start=+23      elapsed=15
+  phase       secondmate-liveness                        start=+41      elapsed=0
+  phase       secondmate-sync                            start=+43      elapsed=10
+  phase       handoff-delivery                           start=+55      elapsed=1
+  phase       fleet-sync                                 start=+58      elapsed=1006
+  stage       network-checks probe_sweeps                start=+0       elapsed=1080
+  slowest: stage network-checks probe_sweeps 1080ms, phase fleet-sync 1006ms, phase gh-auth 15ms
+
+$ bin/fm-bootstrap.sh
+STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - value must be one positive decimal integer
+BACKEND_INVALID: nosuchbackend (known: tmux herdr zellij orca cmux)
+MISSING: no-mistakes (install: curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh)
+MISSING: gh-axi (install: npm install -g gh-axi && gh-axi setup hooks)
+MISSING: chrome-devtools-axi (install: npm install -g chrome-devtools-axi && chrome-devtools-axi setup hooks)
+MISSING: tasks-axi (install: npm install -g tasks-axi)
+MISSING: quota-axi (install: npm install -g quota-axi)
+NEEDS_GH_AUTH
+TANGLE: primary checkout on feature branch 'fm/stranded-work' (expected 'main'); the work is safe on that ref - restore the primary with: git -C <tmp>/root checkout main, then re-validate the branch in a proper worktree
+CREW_DISPATCH: invalid config/crew-dispatch.json - malformed JSON
+
+Matched against the bootstrap-diagnostics description delivered to the model:
+prefixes named in the delivered description: base 16, head 16, same list: True
+   MISSING, MISSING_MANUAL, BACKEND_INVALID, NEEDS_GH_AUTH, TANGLE, STARTUP_MEMORY_BUDGET, CREW_DISPATCH, FLEET_SYNC, NETWORK_CHECKS, PR_CHECK_MIGRATION, SECONDMATE_SYNC, SECONDMATE_LIVENESS, SECONDMATE_HANDOFF, NUDGE_SECONDMATES, FMX, LOGBOOK_NOTIFY, BOOTSTRAP_INFO
+digest.txt: printed ['BACKEND_INVALID', 'CREW_DISPATCH', 'MISSING', 'STARTUP_MEMORY_BUDGET', 'TANGLE']; all named as load triggers: True
+network.txt: printed ['NEEDS_GH_AUTH']; all named as load triggers: True
+bootstrap.txt: printed ['BACKEND_INVALID', 'CREW_DISPATCH', 'MISSING', 'NEEDS_GH_AUTH', 'STARTUP_MEMORY_BUDGET', 'TANGLE']; all named as load triggers: True
+CONFIG_REREAD named (must not be): False | BOOTSTRAP_INFO only as an exclusion: True

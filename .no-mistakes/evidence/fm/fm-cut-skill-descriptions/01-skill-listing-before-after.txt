@@ -1,0 +1,62 @@
+Real Claude Code 2.1.353 (Claude Code) started in a disposable copy of base 09692c2 and of head 7d2118b, pointed at a localhost stand-in for the model API (dummy key, isolated HOME, hooks off).
+Below: the skill listing Claude Code put in the request it sent, i.e. what is paid for on every call. Sizes in characters.
+
+whole skill listing in the model request: base 14699 chars -> head 12798 chars (1901 saved per call)
+skills offered: base 32, head 32, same set and order: True
+afk                              529 ->   202 CHANGED
+ahoy                             211 ->   211 identical
+ask-user-authority               260 ->   260 identical
+bearings                         450 ->   450 identical
+bootstrap-diagnostics            621 ->   414 CHANGED
+decision-hold-lifecycle          305 ->   305 identical
+diagnostic-reasoning             272 ->   272 identical
+firstmate-codexapp               337 ->   337 identical
+firstmate-coding-guidelines      583 ->   183 CHANGED
+firstmate-orca                   243 ->   243 identical
+fmx-respond                      709 ->   709 identical
+harness-adapters                 378 ->   378 identical
+process-event-sources            556 ->   216 CHANGED
+project-management               317 ->   317 identical
+quota-array-dispatch             251 ->   251 identical
+secondmate-provisioning          514 ->   201 CHANGED
+stow                             331 ->   331 identical
+stuck-crewmate-recovery          465 ->   465 identical
+updatefirstmate                  486 ->   172 CHANGED
+dataviz                         1436 ->  1436 identical
+update-config                    690 ->   690 identical
+keybindings-help                 228 ->   228 identical
+code-review                     1060 ->  1060 identical
+simplify                         176 ->   176 identical
+fewer-permission-prompts         163 ->   163 identical
+loop                             336 ->   336 identical
+claude-api                      1172 ->  1172 identical
+workflow-authoring               230 ->   230 identical
+run                              361 ->   361 identical
+plugin-authoring                 255 ->   255 identical
+init                              59 ->    59 identical
+security-review                  100 ->   100 identical
+
+### afk 
+  BASE: Enter away-mode supervision when the captain invokes /afk, says they are going afk, `state/.afk` exists, an incoming message starts with `FM_INJECT_MARK`, or any `state/.subsuper-*` marker is involved. It sets a durable away-mode flag so the sub-supervisor daemon can self-handle routine wakes and escalate captain-relevant events plus bounded declared-external-wait rechecks as batched digests during walk-away stretches, then exits automatically when any real unmarked message returns firstmate to full per-wake responsiveness. 
+  HEAD: Away-mode supervision. Use when the captain invokes /afk or says they are going afk, `state/.afk` exists, an incoming message starts with `FM_INJECT_MARK`, or any `state/.subsuper-*` marker is involved. 
+
+### bootstrap-diagnostics 
+  BASE: Agent-only handling playbook for session-start bootstrap diagnostics. Use whenever the session-start digest's bootstrap or network-checks section prints an actionable diagnostic line - MISSING, MISSING_MANUAL, BACKEND_INVALID, NEEDS_GH_AUTH, TANGLE, STARTUP_MEMORY_BUDGET, CREW_DISPATCH invalid, FLEET_SYNC, NETWORK_CHECKS, PR_CHECK_MIGRATION, SECONDMATE_SYNC, SECONDMATE_LIVENESS, SECONDMATE_HANDOFF, NUDGE_SECONDMATES, FMX, or LOGBOOK_NOTIFY - or when a standalone bin/fm-bootstrap.sh or bin/fm-startup-network.sh run prints one of those lines. A silent bootstrap section, or a BOOTSTRAP_INFO fact, means no skill load. 
+  HEAD: Agent-only. Use when the session-start digest, bin/fm-bootstrap.sh, or bin/fm-startup-network.sh prints a MISSING, MISSING_MANUAL, BACKEND_INVALID, NEEDS_GH_AUTH, TANGLE, STARTUP_MEMORY_BUDGET, CREW_DISPATCH invalid, FLEET_SYNC, NETWORK_CHECKS, PR_CHECK_MIGRATION, SECONDMATE_SYNC, SECONDMATE_LIVENESS, SECONDMATE_HANDOFF, NUDGE_SECONDMATES, FMX, or LOGBOOK_NOTIFY line; not for BOOTSTRAP_INFO or a silent section. 
+
+### firstmate-coding-guidelines 
+  BASE: Agent-only reference for changing firstmate's shared, tracked material per AGENTS.md section 1. Use before editing any of that material, whether working as firstmate directly or as a crewmate briefed on a firstmate-repo task. Covers the knowledge-placement decision tree, the one-owner rule for contracts, the inline-stub pattern for content moved into a skill, AGENTS.md size discipline, trigger hygiene for new skills, and repo style rules (one sentence per line, plain dash, no agent co-author, shellcheck-clean bin scripts, colocated tests, and maintainer-verification evidence). 
+  HEAD: Agent-only. Use before editing firstmate's shared, tracked material (the list in AGENTS.md section 1), whether as firstmate directly or as a crewmate briefed on a firstmate-repo task. 
+
+### process-event-sources 
+  BASE: Agent-only procedure for registered process-to-event sources and their wakes. Use before arming a long-polling source firstmate owns, before registering a deterministic condition-&gt;action watch, and on any `procevent &lt;adapter&gt; &lt;source-id&gt; &lt;sequence&gt;` check wake. Owns the arming commands, the condition-&gt;action eligibility boundary, the durable result read, which wakes must be routed to their adapter instead of acknowledged generically, the handled acknowledgement contract, the one-owner rule, and the precise durability boundary. 
+  HEAD: Agent-only. Use before arming a long-polling source firstmate owns, before registering a deterministic condition-&gt;action watch, and on any `procevent &lt;adapter&gt; &lt;source-id&gt; &lt;sequence&gt;` check wake. 
+
+### secondmate-provisioning 
+  BASE: Agent-only reference for persistent secondmate setup and retirement. Use when creating, seeding, validating, launching, recovering, handing backlog to, pushing inherited local material into, or retiring a secondmate home, or when editing data/secondmates.md. Covers local leases, whole-home remote routes, transactional seeding, record intake for an existing or inherited domain, project clone restrictions, secondmate harness pins, inherited local-material push, idle charter, handoff helper, and teardown safety. 
+  HEAD: Agent-only. Use when creating, seeding, validating, launching, recovering, handing backlog to, pushing inherited local material into, or retiring a secondmate home, or when editing data/secondmates.md. 
+
+### updatefirstmate 
+  BASE: Self-update a running firstmate and its secondmates to the latest from origin. Use when the captain invokes /updatefirstmate (e.g. "/updatefirstmate", "update firstmate", "pull the latest firstmate"). Fast-forwards this firstmate repo's default branch and every local or remote secondmate through its guarded update path (never forced, never disruptive), then re-reads AGENTS.md and nudges each updated secondmate to do the same, so the whole tree runs the latest bin/ and instructions. 
+  HEAD: Self-update firstmate and its secondmates to the latest from origin. Use when the captain invokes /updatefirstmate or asks to update firstmate or pull the latest firstmate. 
+

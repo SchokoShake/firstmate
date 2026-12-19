@@ -1,0 +1,24 @@
+The stand-in model asked for the Skill tool, then Read. Shown: what Claude Code delivered back to the model.
+out-afk-*: model loads afk, then reads daemon.md. out-slash-head: the captain types /afk.
+
+=== out-afk-base: 3 requests
+   tool_use 16 bytes | {"skill": "afk"} | sections: []
+   tool_result 20 bytes | Launching skill: afk | sections: []
+  SKILL BODY delivered: 20059 bytes; sections: ['What it does', 'How to exit afk', 'Orthogonal to approval authority', 'Operational prefix contract', 'Stale-artifact lifecycle', 'Busy-guard and composer guard', 'Submit model', 'Classification policy', 'Injection hardening', 'Reliability properties']
+   tool_use 66 bytes | {"file_path": "<tmp>/base/.agents/skills/afk/daemon.md"} | sections: []
+   tool_result (error) 82 bytes | File does not exist. Note: your current working directory is <tmp>/base. | sections: []
+=== out-afk-head: 3 requests
+   tool_use 16 bytes | {"skill": "afk"} | sections: []
+   tool_result 20 bytes | Launching skill: afk | sections: []
+  SKILL BODY delivered: 6913 bytes; sections: ['What it does', 'How to exit afk', 'Orthogonal to approval authority', 'Operational prefix contract', 'How the daemon works', 'Stale-artifact lifecycle']
+  pointer: ["`.agents/skills/afk/daemon.md` holds the daemon's busy and composer guards, submit model, classification policy, injection hardening, and reliability properties.", 'Read it only when debugging or changing the daemon, or when an escalation arrived or did not arrive in a way the steps above do not explain.']
+   tool_use 66 bytes | {"file_path": "<tmp>/head/.agents/skills/afk/daemon.md"} | sections: []
+   tool_result 14274 bytes | 1	# afk daemon reference / 2	 / 3	Reference for the away-mode sub-supervisor, `bin/fm-supervise-daemon.sh`, split  | sections: ['Busy-guard and composer guard', 'Submit model', 'Classification policy', 'Injection hardening', 'Reliability properties']
+=== out-slash-head: 1 requests
+  SKILL BODY delivered: 6913 bytes; sections: ['What it does', 'How to exit afk', 'Orthogonal to approval authority', 'Operational prefix contract', 'How the daemon works', 'Stale-artifact lifecycle']
+  pointer: ["`.agents/skills/afk/daemon.md` holds the daemon's busy and composer guards, submit model, classification policy, injection hardening, and reliability properties.", 'Read it only when debugging or changing the daemon, or when an escalation arrived or did not arrive in a way the steps above do not explain.']
+=== bootstrap-diagnostics: body delivered=True full SKILL.md body intact=True
+=== firstmate-coding-guidelines: body delivered=True full SKILL.md body intact=True
+=== process-event-sources: body delivered=True full SKILL.md body intact=True
+=== secondmate-provisioning: body delivered=True full SKILL.md body intact=True
+=== updatefirstmate: body delivered=True full SKILL.md body intact=True

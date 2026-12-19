@@ -1,0 +1,46 @@
+Real daemon on a private tmux server, following only the commands the shortened afk SKILL.md names (head).
+The slow stop in step 4 happens identically on base (2 of 2 runs each).
+
+1) bin/fm-afk-launch.sh start  (step 1-2 of SKILL.md)
+rc=0
+   .afk=present daemon-lock-pid=2459092 alive=yes sessions=[captain fm-afk-daemon-2881281812-2458929-8926-1797713915] captain-panes=1
+   prior-session escalation buffer: cleared
+2) /afk again while away = refresh
+rc=0
+   .afk=present daemon-lock-pid=2459092 alive=yes sessions=[captain fm-afk-daemon-2881281812-2458929-8926-1797713915] captain-panes=1
+   same daemon: yes
+3) a task reports a firstmate-actionable blocked: while away
+4) captain returns: bin/fm-afk-return.sh
+rc=3
+   .afk=present daemon-lock-pid=none alive=no sessions=[captain] captain-panes=1
+   | fm-afk-launch: away-mode daemon did not exit after SIGTERM; preserving lifecycle state
+   | fm-afk-return: catch-up must finish before the captain request
+   | catch-up lifecycle: away-mode shutdown failed; lifecycle state preserved for retry
+   | catch-up wake: OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+   | catch-up wake: repair-task [key=ci-red] blocked: CI is red on the branch
+   | catch-up wake: OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+   | firstmate-actionable blocker: repair-task [key=ci-red] CI is red on the branch
+   | fm-afk-return: handle each blocker now, or close it with bin/fm-status-note.sh --resolve <key> <task-id> <durable reason>, then run bin/fm-afk-return.sh check
+5) gate guard before the blocker is handled
+rc=3
+   | fm-afk-return: away mode is still active; run bin/fm-afk-return.sh before ordinary captain work
+6) bin/fm-status-note.sh --resolve ci-red, then bin/fm-afk-return.sh check
+rc=0
+   | fm-status-note: appended; <tmp>~/repair-task.status already had unannounced lines, so monitoring will still surface it
+   | fm-afk-launch: terminal close command failed, but exact absence was confirmed
+   | fm-afk-launch: away mode stopped; daemon terminal torn down and .afk cleared
+   | ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   | ●  WATCHER DOWN - SUPERVISION IS OFF
+   | ●  1 task(s) in flight, but no live watcher process holds this home lock (last beat: 16s ago).
+   | ●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+   | ●  This is a supervision warning only; the guarded operation WILL still run.
+   | ●  repair missing watcher supervision according to the session-start block for this harness; do not use shell &.
+   | ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   | catch-up lifecycle: away-mode shutdown failed; lifecycle state preserved for retry
+   | catch-up wake: OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+   | catch-up wake: repair-task [key=ci-red] blocked: CI is red on the branch
+   | catch-up wake: OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+   | WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 2484364.1797713930.bGNatQ
+   | fm-afk-return: catch-up clear; ordinary captain work may proceed
+rc=0
+   .afk=absent daemon-lock-pid=none alive=no sessions=[captain] captain-panes=1

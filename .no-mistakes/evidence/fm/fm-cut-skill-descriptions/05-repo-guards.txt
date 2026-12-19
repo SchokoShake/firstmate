@@ -1,0 +1,31 @@
+$ bin/fm-test-run.sh --changed --base HEAD --list   (this branch's picker, only daemon.md edited)
+35 test files selected, e.g. tests/fm-arm-pretool-check.test.sh tests/fm-ask-user-authority.test.sh
+exit=0
+
+$ bin/fm-test-run.sh --changed --base HEAD --list   (main's picker, same edit)
+fm-test-run: no changed-test mapping for source path: .agents/skills/afk/daemon.md
+exit=2
+
+$ bin/fm-test-run.sh --changed --base HEAD --list   (this branch's picker, unknown non-markdown skill file: must still refuse)
+fm-test-run: no changed-test mapping for source path: .agents/skills/afk/helper.ts
+exit=2
+
+$ bin/fm-test-run.sh --changed --base 09692c2 --list   (this branch itself)
+113 test files selected
+exit=0
+
+$ bin/fm-doc-audience-check.sh   (head)
+fm-doc-audience-check: ok surfaces=70 local_links=316
+exit=0
+$ bin/fm-doc-audience-check.sh   (daemon.md removed from the inventory: must refuse)
+fm-doc-audience-check: unclassified: .agents/skills/afk/daemon.md
+exit=1
+
+$ bin/fm-ensure-agents-md.sh   (head on top of main)
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <tmp>/size
+exit=0  AGENTS.md: 51740 bytes, identical to main
+$ bin/fm-ensure-agents-md.sh   (one line added: must refuse)
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in <tmp>/size
+over budget: AGENTS.md in <tmp>/size is 51754 bytes, over the 12000-byte budget and larger than the 51740 bytes where this branch left the default branch; cut it to 51740 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+exit=1
