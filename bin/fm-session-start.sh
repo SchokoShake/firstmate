@@ -224,11 +224,11 @@
 # line under Waiting - kind, mode, yolo, pr, endpoint presence, and its last
 # status line capped at WAITING_STATUS_CAP - instead of a block; its worktree
 # is one printed command away. Every other task keeps its block.
-# FM_SESSION_START_STATUS_TAIL, default 1, sets how many status lines print and
-# bin/fm-line-cap-lib.sh bounds how long each may be. Both bounds are safe
-# because the section prints the commands that read every meta field and older
-# status lines, and AGENTS.md section 8 treats a status line as a wake EVENT
-# rather than current state - bin/fm-crew-state.sh owns current state.
+# FM_SESSION_START_STATUS_TAIL, default 1, sets how many status lines a block
+# prints and bin/fm-line-cap-lib.sh bounds how long each may be. Both bounds
+# are safe because the section prints the commands that read every meta field
+# and older status lines, and AGENTS.md section 8 treats a status line as a
+# wake EVENT rather than current state - bin/fm-crew-state.sh owns current state.
 #
 # MACHINE RESTART: printed first in the fleet digest, and only when the machine
 # restarted since the last locked start or a restart's stopped workers are still
