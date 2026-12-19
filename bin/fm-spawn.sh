@@ -237,8 +237,8 @@
 # `beat --state waiting` at turn end, and `end` at session end, which retires
 # the row at once instead of waiting out the board's TTL. The state is a
 # `--state` OPTION and never a positional, which the CLI rejects as usage. The
-# command is a strict addition and is governed by three rules the
-# .agents/skills/harness-adapters per-adapter table restates as a matrix:
+# command is a strict addition and is governed by three rules, which the
+# harness-adapters skill summarizes and points back here for:
 #   - It runs only when `agent-presence` is on the worker's PATH, so a home with
 #     no bridge-axi installed is a silent no-op rather than a broken hook. This
 #     is an OPTIONAL dependency firstmate is allowed to lose.
