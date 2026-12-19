@@ -1124,7 +1124,7 @@ test_existing_holds_without_a_deadline_are_untouched() {
 # withheld and disclosed, a live captain hold is not ready, and a lapsed time
 # gate stays dispatchable and out of the withheld count.
 test_lapsed_hold_is_never_offered_as_dispatchable_work() {
-  local home before raw ready show disclosed
+  local home before raw ready show disclosed absent
   home=$(make_home ready-withholding)
   tasks_in "$home" add sample-ready-work "Ship the sample route" --kind ship --repo sample >/dev/null \
     || fail "could not create the dispatchable fixture"
@@ -1167,17 +1167,24 @@ test_lapsed_hold_is_never_offered_as_dispatchable_work() {
     "a non-captain hold that lapsed was withheld as if it were a captain question"
   assert_contains "$ready" "count: 3" "the dispatchable count is not the three rows actually listed"
   assert_contains "$ready" "ready[3]{" "the dispatchable header is not the three rows actually listed"
-  # The disclosure must name surfaces that really show the withheld rows, and its
-  # query must carry the SAME backlog this run filtered so it resolves from any
+  # The disclosure must name a command that really lists the withheld rows, and
+  # it must carry the SAME backlog this run filtered so it resolves from any
   # directory rather than whichever backlog the cwd happens to select.
-  assert_contains "$ready" "(1 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold, listed by id in session start's backlog projection and by tasks-axi list --file $home/data/backlog.md --state queued --fields hold_kind,hold_until,held)" \
+  assert_contains "$ready" "(1 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold; list them with $ROOT/bin/fm-ready.sh --file $home/data/backlog.md --lapsed)" \
     "the dispatchable set withheld a lapsed hold without a pointer that resolves"
-  # Run the disclosed query verbatim from an unrelated directory: it has to show
-  # the withheld row from there, with no cd and no reliance on FM_HOME.
-  disclosed=$(cd / && tasks-axi list --file "$home/data/backlog.md" --state queued \
-    --fields hold_kind,hold_until,held)
+  # Run the disclosed command from an unrelated directory: it has to list the
+  # withheld row, with its reason, and nothing that is not a lapsed captain hold.
+  disclosed=$(cd / && run_ready "$home" --file "$home/data/backlog.md" --lapsed) \
+    || fail "the disclosed lapsed listing failed: $disclosed"
+  assert_contains "$disclosed" "count: 1" "the lapsed listing did not count the one lapsed captain hold"
+  assert_contains "$disclosed" "lapsed[1]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:" \
+    "the lapsed listing did not carry the tool's own field header"
   assert_contains "$disclosed" "sample-lapsed-question" \
     "the disclosed query did not show the withheld hold from another directory"
+  assert_contains "$disclosed" "captain lapsed choice pending" "the lapsed listing dropped the hold reason"
+  for absent in sample-ready-work sample-live-question sample-time-gate sample-external-gate; do
+    assert_not_contains "$disclosed" "$absent" "the lapsed listing showed $absent, which is not a lapsed captain hold"
+  done
 
   [ "$before" = "$(shasum -a 256 "$home/data/backlog.md" | awk '{print $1}')" ] \
     || fail "reading the dispatchable set rewrote the backlog"
