@@ -1,0 +1,29 @@
+config/startup-memory-budget was absent, now: 7500
+exactly at the budget (22500 bytes = 7500 tokens), start       lines=0
+one byte over, locked start                                    lines=1
+    STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate 7501 of 7500 tokens; curate with /stow
+  same session, re-emit after compaction                       lines=0
+  same session, re-emit after /clear                           lines=0
+    --- report: 
+    estimator=ceil(UTF-8 bytes / 3) conservative-local-estimate
+    role=primary
+    effective_budget_tokens=7500
+    file=data/captain.md bytes=9000 estimated_tokens=3000 status=present
+    file=data/captain-shared.md bytes=3000 estimated_tokens=1000 status=present
+    file=data/learnings.md bytes=10501 estimated_tokens=3501 status=present
+    total_estimated_tokens=7501
+    budget_status=over-budget
+    --- where the line sits in the digest:
+    BOOTSTRAP
+    --------------------------------------------------------------------------------
+    STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate 7501 of 7500 tokens; curate with /stow
+    
+    WAKE QUEUE
+read-only banner count: 1
+one byte over, read-only session                               lines=0
+secondmate home far over budget, locked start                  lines=0
+    lock acquired: 1
+    report says budget_status=over-budget
+over, but the budget file is malformed                         lines=1
+    STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - value must be one positive decimal integer
+curated back under, shared file absent, next start             lines=0

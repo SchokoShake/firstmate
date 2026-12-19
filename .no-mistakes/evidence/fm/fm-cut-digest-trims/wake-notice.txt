@@ -1,0 +1,164 @@
+################ claude
+lock acquired: harness pid N
+turn 1 ended: the Stop hook armed a live watcher by itself
+worker reports -> needs-decision [key=shape]: which layout should ship
+hook exit status: 2
+--- notice delivered to the model (316 bytes; fixed paragraph 191 bytes)
+firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-arming to this Stop hook - do NOT run bin/fm-watch-arm.sh.
+---
+$ bin/fm-wake-handle.sh
+1797713970	3	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: unread wake-EVENT since last drain, not current state: route-a1.status: working: started
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: needs-decision [key=shape]: which layout should ship
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2578210.1797713970.dUtmA3
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2578210.1797713970.dUtmA3
+[exit 0]
+left in the wake queue: 0
+
+turn 2 ended: the Stop hook armed a live watcher by itself
+worker reports -> done: PR https://example.invalid/o/r/pull/7 checks green
+hook exit status: 2
+--- notice delivered to the model (316 bytes; fixed paragraph 191 bytes)
+firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-arming to this Stop hook - do NOT run bin/fm-watch-arm.sh.
+---
+$ bin/fm-wake-handle.sh
+1797714003	5	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: done: PR https://example.invalid/o/r/pull/7 checks green
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  status: done: PR https://example.invalid/o/r/pull/7 checks green
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 2731636.1797714003.0PiUQg
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 2731636.1797714003.0PiUQg
+[exit 0]
+left in the wake queue: 0
+
+################ claudeold
+lock acquired: harness pid N
+turn 1 ended: the Stop hook armed a live watcher by itself
+worker reports -> needs-decision [key=shape]: which layout should ship
+hook exit status: 2
+--- notice delivered to the model (536 bytes; fixed paragraph 410 bytes)
+firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+Run bin/fm-wake-handle.sh first, handle the wake, then run its exact WAKE_ACK_REQUIRED --ack-through command unless it printed SETTLED. Until that post-handling acknowledgement, interruption leaves the wake durable for idempotent re-handling. This Stop hook owns watcher continuity: when the handling turn ends, the next needed cycle arms automatically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.
+---
+$ bin/fm-wake-handle.sh
+1797714037	3	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: unread wake-EVENT since last drain, not current state: route-a1.status: working: started
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: needs-decision [key=shape]: which layout should ship
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2830042.1797714037.b72oVf
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2830042.1797714037.b72oVf
+[exit 0]
+left in the wake queue: 0
+
+turn 2 ended: the Stop hook armed a live watcher by itself
+worker reports -> done: PR https://example.invalid/o/r/pull/7 checks green
+hook exit status: 2
+--- notice delivered to the model (536 bytes; fixed paragraph 410 bytes)
+firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+Run bin/fm-wake-handle.sh first, handle the wake, then run its exact WAKE_ACK_REQUIRED --ack-through command unless it printed SETTLED. Until that post-handling acknowledgement, interruption leaves the wake durable for idempotent re-handling. This Stop hook owns watcher continuity: when the handling turn ends, the next needed cycle arms automatically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.
+---
+$ bin/fm-wake-handle.sh
+1797714070	5	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: done: PR https://example.invalid/o/r/pull/7 checks green
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  status: done: PR https://example.invalid/o/r/pull/7 checks green
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 2927807.1797714070.sZakEa
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 2927807.1797714070.sZakEa
+[exit 0]
+left in the wake queue: 0
+
+################ cursor
+lock acquired: harness pid N
+turn 1 ended: the Stop hook armed a live watcher by itself
+worker reports -> needs-decision [key=shape]: which layout should ship
+hook exit status: 0
+--- notice delivered to the model (347 bytes; fixed paragraph 192 bytes)
+⁣FIRSTMATE_OP: v1 watcher: firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-parking to this stop hook - do NOT run bin/fm-watch-arm.sh.
+---
+$ bin/fm-wake-handle.sh
+1797714104	3	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: unread wake-EVENT since last drain, not current state: route-a1.status: working: started
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: needs-decision [key=shape]: which layout should ship
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3012572.1797714104.YojxQy
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3012572.1797714104.YojxQy
+[exit 0]
+left in the wake queue: 0
+
+turn 2 ended: the Stop hook armed a live watcher by itself
+worker reports -> done: PR https://example.invalid/o/r/pull/7 checks green
+hook exit status: 0
+--- notice delivered to the model (347 bytes; fixed paragraph 192 bytes)
+⁣FIRSTMATE_OP: v1 watcher: firstmate watcher wake - one supervision event needs a handling turn now.
+signal: /lab/state/route-a1.status
+
+Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-parking to this stop hook - do NOT run bin/fm-watch-arm.sh.
+---
+$ bin/fm-wake-handle.sh
+1797714140	5	signal	route-a1.status	signal: /lab/state/route-a1.status
+wake annotation: latest wake-EVENT observed at drain, not current state: route-a1.status: done: PR https://example.invalid/o/r/pull/7 checks green
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+route-a1 [key=shape] needs-decision: which layout should ship
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+CONTEXT route-a1: ship · direct-PR · window fm:live
+  now: state: unknown · source: none · worktree gone (torn down?)
+  status: working: started
+  status: needs-decision [key=shape]: which layout should ship
+  status: done: PR https://example.invalid/o/r/pull/7 checks green
+  pane: unreadable or empty
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 3090259.1797714140.andtdr
+WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+$ bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 3090259.1797714140.andtdr
+[exit 0]
+left in the wake queue: 0
+

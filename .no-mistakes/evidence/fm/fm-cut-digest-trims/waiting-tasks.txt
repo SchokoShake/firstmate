@@ -1,0 +1,127 @@
+Session start on a disposable home with 16 tasks, real tmux on a private socket, real tasks-axi 0.2.6.
+################ NEW: work under way
+Work under way (state/*.meta: kind, mode, yolo, pr, worktree, endpoint presence, last status)
+--------------------------------------------------------------------------------
+per task: the last 1 status line(s), each capped at 220 characters - wake-EVENT history, not current state
+fetch: older lines with tail -n 20 /lab/state/<id>.status; every meta field with cat /lab/state/<id>.meta; current state with bin/fm-crew-state.sh <id>
+
+--- ask-memo ---
+kind=ship mode=direct-PR
+worktree=/pool/ask-memo/app
+endpoint: alive (backend=tmux window=fm:gone8)
+status: note: firstmate: asked the captain, done: for today
+
+--- blocked-x ---
+kind=ship mode=direct-PR
+worktree=/pool/blocked-x/app
+endpoint: alive (backend=tmux window=fm:gone6)
+status: blocked: needs the API key
+
+--- failed-x ---
+kind=ship mode=direct-PR
+worktree=/pool/failed-x/app
+endpoint: alive (backend=tmux window=fm:gone7)
+status: failed: build does not compile
+
+--- mate-done ---
+kind=secondmate
+worktree=/pool/mate-done/app
+home=/homes/mate
+endpoint: alive (backend=tmux window=fm:gone12)
+status: done: backlog empty
+
+--- mate-paused ---
+kind=secondmate
+worktree=/pool/mate-paused/app
+home=/homes/mate2
+endpoint: alive (backend=tmux window=fm:gone13)
+status: paused: waiting on review
+
+--- memo-only ---
+kind=ship mode=direct-PR
+worktree=/pool/memo-only/app
+endpoint: alive (backend=tmux window=fm:gone11)
+status: note: firstmate: done: spawned
+
+--- nostatus-x ---
+kind=ship mode=direct-PR
+worktree=/pool/nostatus-x/app
+endpoint: alive (backend=tmux window=fm:gone10)
+status: (no status file yet)
+
+--- resolved-x ---
+kind=ship mode=direct-PR
+worktree=/pool/resolved-x/app
+endpoint: alive (backend=tmux window=fm:gone9)
+status: resolved [key=ui]: captain picked A
+
+--- trick-word ---
+kind=ship mode=direct-PR
+worktree=/pool/trick-word/app
+endpoint: alive (backend=tmux window=fm:gone5)
+status: working: almost done: paused only briefly, captain-held words in prose
+
+--- work-live ---
+kind=ship mode=direct-PR
+worktree=/pool/work-live/app
+endpoint: alive (backend=tmux window=fm:live)
+status: working: rework after review
+
+Waiting (the worker last reported done, paused, or captain-held): one line each
+--------------------------------------------------------------------------------
+per task: kind, mode, yolo, pr, endpoint presence, and its last status line capped at 120 characters; its worktree and the rest of its block: cat /lab/state/<id>.meta
+- done-long: kind=ship mode=direct-PR pr=https://example.invalid/o/r/pull/4; endpoint alive; done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long [truncated]
+- done-memo: kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/2; endpoint alive; note: firstmate: rechecked PR 2, still waits on the captain
+- done-nowin: kind=scout; endpoint unknown; done: report written
+- done-pr: kind=ship mode=no-mistakes yolo=off pr=https://example.invalid/o/r/pull/1; endpoint alive; done: PR https://example.invalid/o/r/pull/1 checks green
+- held-cap: kind=ship mode=direct-PR; endpoint alive; captain-held [key=shape]: moved to the backlog
+- paused-live: kind=scout; endpoint alive; paused: waiting on the upstream release
+
+################ OLD (base commit): the same six waiting tasks
+--- done-long ---
+kind=ship mode=direct-PR pr=https://example.invalid/o/r/pull/4
+worktree=/pool/done-long/app
+endpoint: alive (backend=tmux window=fm:gone4)
+status: done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long [truncated]
+
+--- done-memo ---
+kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/2
+worktree=/pool/done-memo/app
+endpoint: alive (backend=tmux window=fm:gone2)
+status: note: firstmate: rechecked PR 2, still waits on the captain
+
+--- done-nowin ---
+kind=scout
+worktree=/pool/done-nowin/app
+endpoint: unknown (no window recorded)
+status: done: report written
+
+--- done-pr ---
+kind=ship mode=no-mistakes yolo=off pr=https://example.invalid/o/r/pull/1
+worktree=/pool/done-pr/app
+endpoint: alive (backend=tmux window=fm:gone1)
+status: done: PR https://example.invalid/o/r/pull/1 checks green
+
+--- held-cap ---
+kind=ship mode=direct-PR
+worktree=/pool/held-cap/app
+endpoint: alive (backend=tmux window=fm:gone3)
+status: captain-held [key=shape]: moved to the backlog
+
+--- paused-live ---
+kind=scout
+worktree=/pool/paused-live/app
+endpoint: alive (backend=tmux window=fm:live)
+status: paused: waiting on the upstream release
+
+################ NEW: the same waiting tasks after their terminals are gone
+- done-long: kind=ship mode=direct-PR pr=https://example.invalid/o/r/pull/4; endpoint dead; done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long [truncated]
+- done-memo: kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/2; endpoint dead; note: firstmate: rechecked PR 2, still waits on the captain
+- done-nowin: kind=scout; endpoint unknown; done: report written
+- done-pr: kind=ship mode=no-mistakes yolo=off pr=https://example.invalid/o/r/pull/1; endpoint dead; done: PR https://example.invalid/o/r/pull/1 checks green
+- held-cap: kind=ship mode=direct-PR; endpoint dead; captain-held [key=shape]: moved to the backlog
+- paused-live: kind=scout; endpoint dead; paused: waiting on the upstream release
+
+################ NEW: done task whose earlier question is still open keeps the question in OPEN DECISIONS
+route-a1 [key=shape] needs-decision: which layout should ship
+- route-a1: kind=ship mode=direct-PR; endpoint alive; done: PR https://example.invalid/o/r/pull/7 checks green

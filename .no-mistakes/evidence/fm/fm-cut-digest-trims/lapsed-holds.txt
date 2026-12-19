@@ -1,0 +1,70 @@
+### what the digest prints
+lapsed: 3 (2 queued, 1 in flight)
+list the queued ones: bin/fm-ready.sh --file /lab/head/data/backlog.md --lapsed
+list the in-flight ones (held: no): tasks-axi list --file /lab/head/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held
+held_other[1] (parked 1; not in flight, not captain decisions) by repo: app 1
+
+### the digest's two commands, run verbatim from the firstmate checkout
+
+$ bin/fm-ready.sh --file /lab/head/data/backlog.md --lapsed
+count: 2
+lapsed[2]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:
+  ask-old-a,queued,ship,app,Old question A,"Reason A, with a comma",captain,2020-01-01,no
+  ask-old-b,queued,scout,app,Old question B,Reason B,captain,2021-01-01,no
+[exit 0]
+
+$ tasks-axi list --file /lab/head/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held
+count: 2
+tasks[2]{id,state,kind,repo,title,hold_kind,hold_reason,hold_until,held}:
+  ask-flight,in_flight,ship,app,In-flight question,captain,Reason flight,2020-06-01,no
+  done-pr,in_flight,ship,app,Ship the first route,"-","-","-",no
+help[1]:
+  - Run `tasks-axi show <id> --file=/lab/head/data/backlog.md` for full notes on a task
+[exit 0]
+
+### the dispatchable set still withholds them, and its own pointer runs from another directory
+
+$ bin/fm-ready.sh
+count: 3
+ready[3]{id,state,kind,repo,title}:
+  ready-one,queued,ship,app,Ship the sample route
+  gate-open,queued,ship,app,Opened time gate
+  ext-old,queued,ship,app,External wait passed
+(2 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold; list them with /lab/head/bin/fm-ready.sh --file /lab/head/data/backlog.md --lapsed)
+ready_public_followups: 0 delivery-ready obligations
+help[1]:
+  - Run `tasks-axi start <id> --file=/lab/head/data/backlog.md` to dispatch one of these
+[exit 0]
+
+$ /lab/head/bin/fm-ready.sh --file /lab/head/data/backlog.md --lapsed
+count: 2
+lapsed[2]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:
+  ask-old-a,queued,ship,app,Old question A,"Reason A, with a comma",captain,2020-01-01,no
+  ask-old-b,queued,scout,app,Old question B,Reason B,captain,2021-01-01,no
+[exit 0]
+backlog unchanged by all of these
+
+### adversarial: a backlog with no lapsed hold, a path with a space, a missing backlog, flag order
+
+$ bin/fm-ready.sh --lapsed --file '/lab/sp ace/b.md'
+count: 0
+[exit 0]
+
+$ bin/fm-ready.sh --file '/lab/sp ace/b.md'
+count: 0
+ready[0]{id,state,kind,repo,title}:
+(1 lapsed captain hold(s) withheld from this group; each is still an unanswered captain hold; list them with /lab/head/bin/fm-ready.sh --file /lab/sp\ ace/b.md --lapsed)
+ready_public_followups: 0 delivery-ready obligations
+help[1]:
+  - Run `tasks-axi start <id> --file='/lab/sp ace/b.md'` to dispatch one of these
+[exit 0]
+
+$ /lab/head/bin/fm-ready.sh --file /lab/sp\ ace/b.md --lapsed
+count: 1
+lapsed[1]{id,state,kind,repo,title,hold_reason,hold_kind,hold_until,held}:
+  old-q,queued,ship,app,"Old, \"quoted\" question","pick, please",captain,2020-01-01,no
+[exit 0]
+
+$ bin/fm-ready.sh --lapsed --file /nonexistent/b.md
+fm-ready: no backlog to read at /nonexistent/b.md
+[exit 1]

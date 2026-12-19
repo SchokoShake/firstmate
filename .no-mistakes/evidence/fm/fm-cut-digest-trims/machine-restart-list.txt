@@ -1,0 +1,134 @@
+################ NEW: session start after the restart
+The machine restarted (noticed 2026-12-19T20:55:43Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- ask-memo: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: asked the captain, done: for today
+- done-pr: ship no-mistakes pr=https://example.invalid/o/r/pull/1; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: done: PR https://example.invalid/o/r/pull/1 checks green
+- paused-live: scout; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: paused: waiting on the upstream release
+- work-live: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: rework after review
+secondmates: mate-done mate-paused - the startup secondmate check brings these back (NETWORK CHECKS below).
+Already stopped before the restart (a deliberate stop retired its busy generation),
+so revive --stopped-by-restart leaves these alone:
+- done-long: ship direct-PR pr=https://example.invalid/o/r/pull/4; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long [truncated]
+- done-memo: ship direct-PR pr=https://example.invalid/o/r/pull/2; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: rechecked PR 2, still waits on the captain
+- failed-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: failed: build does not compile
+- held-cap: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: captain-held [key=shape]: moved to the backlog
+- memo-only: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: done: spawned
+- nostatus-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+- resolved-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: resolved [key=ui]: captain picked A
+- trick-word: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: almost done: paused only briefly, captain-held words in prose
+Stopped, but whether by the restart or already before it cannot be told, because
+its harness keeps no busy generation, so revive --stopped-by-restart leaves these alone:
+- blocked-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: blocked: needs the API key
+bring every one back: FM_HOME=/lab /lab/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/lab /lab/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+
+################ NEW: re-emit after a compaction
+The machine restarted (noticed 2026-12-19T20:55:43Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+still stopped by it: ask-memo done-pr paused-live work-live
+secondmates: mate-done mate-paused - the startup secondmate check brings these back.
+already stopped before it (revive --stopped-by-restart leaves these): done-long done-memo failed-x held-cap memo-only nostatus-x resolved-x trick-word
+stopped, by it or before it cannot be told (revive --stopped-by-restart leaves these): blocked-x
+per task: kind and PR with cat /lab/state/<id>.meta, last status with tail -n 1 /lab/state/<id>.status; revive tells each worker what to run first
+bring every one back: FM_HOME=/lab /lab/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/lab /lab/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+
+################ NEW: re-emit after /clear
+The machine restarted (noticed 2026-12-19T20:55:43Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- ask-memo: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: asked the captain, done: for today
+- done-pr: ship no-mistakes pr=https://example.invalid/o/r/pull/1; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: done: PR https://example.invalid/o/r/pull/1 checks green
+- paused-live: scout; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: paused: waiting on the upstream release
+- work-live: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: rework after review
+secondmates: mate-done mate-paused - the startup secondmate check brings these back (NETWORK CHECKS below).
+Already stopped before the restart (a deliberate stop retired its busy generation),
+so revive --stopped-by-restart leaves these alone:
+- done-long: ship direct-PR pr=https://example.invalid/o/r/pull/4; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long [truncated]
+- done-memo: ship direct-PR pr=https://example.invalid/o/r/pull/2; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: rechecked PR 2, still waits on the captain
+- failed-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: failed: build does not compile
+- held-cap: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: captain-held [key=shape]: moved to the backlog
+- memo-only: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: done: spawned
+- nostatus-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+- resolved-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: resolved [key=ui]: captain picked A
+- trick-word: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: almost done: paused only briefly, captain-held words in prose
+Stopped, but whether by the restart or already before it cannot be told, because
+its harness keeps no busy generation, so revive --stopped-by-restart leaves these alone:
+- blocked-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: blocked: needs the API key
+bring every one back: FM_HOME=/lab /lab/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/lab /lab/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+
+################ OLD (base commit): re-emit after a compaction
+The machine restarted (noticed 2026-12-19T20:55:55Z). Every local copy is untouched, and
+nothing brings a worker back on its own.
+These workers stopped with it and are still stopped:
+- ask-memo: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: asked the captain, done: for today
+- done-pr: ship no-mistakes pr=https://example.invalid/o/r/pull/1; starts fresh: its recorded harness 'none' has no verified resume path
+  validation: not checked at startup; revive asks no-mistakes and tells the worker what to run first
+  last status: done: PR https://example.invalid/o/r/pull/1 checks green
+- paused-live: scout; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: paused: waiting on the upstream release
+- work-live: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: rework after review
+secondmates: mate-done mate-paused - the startup secondmate check brings these back (NETWORK CHECKS below).
+Already stopped before the restart (a deliberate stop retired its busy generation),
+so revive --stopped-by-restart leaves these alone:
+- done-long: ship direct-PR pr=https://example.invalid/o/r/pull/4; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: done: PR https://example.invalid/o/r/pull/4 long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long [truncated]
+- done-memo: ship direct-PR pr=https://example.invalid/o/r/pull/2; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: rechecked PR 2, still waits on the captain
+- failed-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: failed: build does not compile
+- held-cap: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: captain-held [key=shape]: moved to the backlog
+- memo-only: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: note: firstmate: done: spawned
+- nostatus-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+- resolved-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: resolved [key=ui]: captain picked A
+- trick-word: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: working: almost done: paused only briefly, captain-held words in prose
+Stopped, but whether by the restart or already before it cannot be told, because
+its harness keeps no busy generation, so revive --stopped-by-restart leaves these alone:
+- blocked-x: ship direct-PR; starts fresh: its recorded harness 'none' has no verified resume path
+  last status: blocked: needs the API key
+bring every one back: FM_HOME=/lab /lab/bin/fm-control.sh revive --stopped-by-restart
+bring chosen ones back: FM_HOME=/lab /lab/bin/fm-control.sh revive <id> [<id>...]
+add --fresh to start a worker from its instructions instead of its conversation.
+
+
+section size in bytes: new re-emit 1200, old re-emit 3473

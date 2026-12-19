@@ -1,0 +1,23 @@
+Old (base commit) and new digest on the repository's synthetic busy home (32 tasks, 20 lapsed holds), through the tracked SessionStart hook.
+== startup: old 59085 bytes, new 55991 bytes
+   sections only in old: [] | only in new: ['Waiting']
+   lines outside FLEET STATE that differ: 1 of 226 (lengths 226/226)
+     - WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3186259.N.faf67T 
+     + WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3253293.N.ZDnnxN
+== clear: old 59775 bytes, new 56681 bytes
+   sections only in old: [] | only in new: ['Waiting']
+   lines outside FLEET STATE that differ: 1 of 238 (lengths 238/238)
+     - WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3186259.N.faf67T 
+     + WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3253293.N.ZDnnxN
+== compact: old 18519 bytes, new 18519 bytes
+   sections only in old: [] | only in new: []
+   lines outside FLEET STATE that differ: 2 of 151 (lengths 151/151)
+     - WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3186259.N.faf67T 
+     + WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3253293.N.ZDnnxN
+     - completed off the startup path in 1s: GitHub authentication. 
+     + completed off the startup path in 0s: GitHub authentication.
+tasks: 32 recorded, 16 blocks + 16 waiting lines, missing: [], twice: []
+   last worker word of the one-line tasks: {'done': 13, 'paused': 3}
+   last worker word of the block tasks:    {'working': 10, 'needs-decision': 3, 'resolved': 3}
+lapsed in new digest: lapsed: 20 (20 queued, 0 in flight)
+   old digest listed 20 ids; the new printed command lists 20; same set: True
