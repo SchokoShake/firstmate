@@ -10,7 +10,7 @@ The shared orchestrator behavior lives in [`AGENTS.md`](../AGENTS.md) - edit it 
 
 This section is the single owner of the top-level operational-home layout; producer script headers and their help own exact child-file fields and mutation contracts.
 The tracked code root contains the shared instruction, skill, documentation, workflow, and `bin/` surfaces, while each effective `FM_HOME` contains private operational directories.
-`data/` holds durable private fleet records such as the project and secondmate registries, captain preferences, optional shared captain preferences, learnings, backlog, captain-ask revisions, briefs, and scout reports.
+`data/` holds durable private fleet records such as the project and secondmate registries, captain preferences, optional shared captain preferences, learnings, on-demand notes, worker brief standards, backlog, captain-ask revisions, briefs, and scout reports.
 `state/` holds runtime records such as task metadata, append-only status events, endpoint signals, watcher and wake-queue coordination, inactive terminal-outcome receipts under `state/terminal-outcomes/`, away-mode state, generated Relay artifacts, private secondmate config-reread generations with their retry and quarantine state, and parent-owned secondmate pending-reply records under `state/pending-replies/` (`bin/fm-pending-reply-lib.sh`).
 `config/` holds local gitignored operating choices, each covered in a section below, including the out-of-tree watcher cadence carriers under `config/check-cadence.d/`; and `projects/` holds the local project clones that Firstmate reads but changes only through the narrow guarded and concrete captain-approved exceptions in `AGENTS.md`.
 
@@ -306,6 +306,22 @@ Shared captain preferences that apply across secondmate domains live only in the
 Fleet-local operational facts and gotchas live locally in `data/learnings.md`; it is gitignored and printed after the captain-preference files in the session-start context digest.
 The file is created lazily on first learning and follows the internal [`stow` skill's](../.agents/skills/stow/SKILL.md) aging-tier and cold-archive contract: inspect the current file first and curate it instead of appending forever.
 There is no shared learnings file by captain decision.
+
+## On-demand notes (data/notes/&lt;topic&gt;.md)
+
+Entries of a home's own `data/captain.md` and `data/learnings.md` that matter only when one topic comes up live as plain notes in that home's gitignored `data/notes/<topic>.md`, out of the startup memory files.
+Each note keeps one index line in the file its entries left, naming the note and when to read it, and firstmate reads the note with its file tool when that topic comes up.
+An entry of `data/captain-shared.md` never moves to a note, because notes are per-home and nothing propagates them to a secondmate.
+The internal [`stow` skill](../.agents/skills/stow/SKILL.md) owns when an entry moves into a note, why a note is preferred over a local skill, and how the move is made.
+
+## Worker brief standards (data/brief-standards.md / data/project-notes/&lt;repo&gt;.md)
+
+The captain's standards for every worker live in a home's optional, gitignored `data/brief-standards.md`, and the standards for one project's workers in `data/project-notes/<repo>.md`, named by the repo name firstmate passes to `bin/fm-brief.sh`.
+That script appends both, verbatim and in that order, under one heading at the end of every ship and scout brief, so the standards reach each worker by construction and firstmate neither carries them in its startup memory nor copies them in by hand.
+A missing or blank file adds nothing.
+Write them with `##` or lower headings, because they sit under the brief's own top-level heading.
+Like `data/captain.md`, they are per-home and nothing propagates them, so the crews a secondmate briefs get its own home's files.
+The script's header owns the exact rendering and its refusal of a path it cannot read.
 
 ## Startup memory budget (config/startup-memory-budget)
 

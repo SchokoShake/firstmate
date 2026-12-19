@@ -89,6 +89,19 @@
 # and a rule written there is lost with that rewrite.
 # The secondmate charter omits both: a secondmate commits nothing itself and delegates project
 # work to crewmates whose own briefs carry the rules.
+# Both crewmate scaffolds end with the captain's private worker standards when the
+# active home has them, so they reach every worker by construction rather than by
+# firstmate copying them in: data/brief-standards.md for every ship and scout brief,
+# then data/project-notes/<repo-name>.md for that project, both read from the home's
+# data directory (FM_DATA_OVERRIDE when set), which is gitignored. Their text is
+# appended verbatim under one "# Captain's standards" heading whose opening lines tell
+# the worker to follow it like the rest of the brief. A missing or whitespace-only file
+# adds nothing, so with neither present the brief is unchanged. A path that exists but
+# is not a readable regular file stops the scaffold rather than leaving the standards
+# out silently. A <repo-name> that is not a plain name (it holds a slash, or is . or
+# ..) looks up no project notes and says so on stderr. The secondmate charter and the
+# print-only modes carry neither file: a charter is not a worker brief, and the crews a
+# secondmate briefs get the files of the secondmate's own home.
 # --mode is refused on scout and secondmate scaffolds: a scout's deliverable is a
 # report rather than a merge, and a charter is not a delivery contract.
 # There is no --yolo flag here. The worker never owns approval decisions, so yolo is
@@ -348,6 +361,42 @@ if [ "$NO_PROJECTS" -eq 1 ] && [ "$KIND" != secondmate ]; then
   exit 1
 fi
 
+# The captain's worker standards (header), read before anything is written so an
+# unreadable file refuses the scaffold without leaving a partial brief behind.
+STANDARDS=
+add_standards() {
+  local path=$1 body
+  [ -e "$path" ] || [ -L "$path" ] || return 0
+  if [ ! -f "$path" ] || [ ! -r "$path" ]; then
+    echo "error: $path is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief" >&2
+    exit 1
+  fi
+  body=$(cat -- "$path") || { echo "error: cannot read $path" >&2; exit 1; }
+  case "$body" in
+    *[![:space:]]*) ;;
+    *) return 0 ;;
+  esac
+  [ -z "$STANDARDS" ] || STANDARDS="$STANDARDS"$'\n\n'
+  STANDARDS="$STANDARDS$body"
+}
+if [ "$KIND" = ship ] || [ "$KIND" = scout ]; then
+  add_standards "$DATA/brief-standards.md"
+  case "${POS[1]:-}" in
+    '') ;;
+    .|..|*/*) echo "note: no project notes looked up for '${POS[1]}': not a plain project name" >&2 ;;
+    *) add_standards "$DATA/project-notes/${POS[1]}.md" ;;
+  esac
+fi
+STANDARDS_BLOCK=
+if [ -n "$STANDARDS" ]; then
+IFS= read -r -d '' STANDARDS_BLOCK <<'EOF' || true
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+EOF
+STANDARDS_BLOCK=$'\n\n'"$STANDARDS_BLOCK"$'\n'"$STANDARDS"
+fi
+
 BRIEF="$DATA/$ID/brief.md"
 [ -e "$BRIEF" ] && { echo "error: $BRIEF already exists" >&2; exit 1; }
 mkdir -p "$DATA/$ID"
@@ -567,7 +616,7 @@ Write your findings to \`$DATA/$ID/report.md\`.
 The report must stand alone: what you did, what you found, the evidence (commands run, output, file:line references), and what you recommend.
 Before reporting done, read and follow \`$FM_ROOT/.agents/skills/decision-hold-lifecycle/SKILL.md\` and pass its shared completion gate for the report and any visual review.
 When the report is complete, append \`done: {one-line conclusion}\` to the status file and stop.
-If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.
+If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.$STANDARDS_BLOCK
 EOF
 echo "scaffolded: $BRIEF (scout; replace {TASK})"
 exit 0
@@ -759,7 +808,7 @@ A normal feature change does not touch \`AGENTS.md\`: add a line only for a new 
 If \`AGENTS.md\` or \`CLAUDE.md\` exists, or this task produced such a line, run \`$FM_ROOT/bin/fm-ensure-agents-md.sh .\` in the worktree as your last step before your final commit; it adds the canonical \`## Maintaining this file\` section when missing and enforces the byte budget.
 If it refuses, cut before adding: shorten \`AGENTS.md\` until the helper passes, and never work around the refusal.
 
-$DECISIONS_BLOCK$LOOKOUT_REVIEW_BLOCK$DOD
+$DECISIONS_BLOCK$LOOKOUT_REVIEW_BLOCK$DOD$STANDARDS_BLOCK
 EOF
 if [ "$STACK" -eq 1 ]; then
   echo "scaffolded: $BRIEF (ship, mode=$MODE, native stack; replace {TASK})"

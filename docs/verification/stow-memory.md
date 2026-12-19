@@ -8,7 +8,7 @@ The internal [`stow` skill](../../.agents/skills/stow/SKILL.md) owns tiering, cu
 
 ## Git-excluded local skill discovery and loading
 
-The internal skill's offload destination relies on the harness discovering and JIT-loading a skill directory whose path is listed in the clone's local `.git/info/exclude`.
+The internal skill's local-skill offload destination relies on the harness discovering and JIT-loading a skill directory whose path is listed in the clone's local `.git/info/exclude`.
 This check ran on 2026-08-08 with Claude Code 2.1.226 in a disposable scratch repository.
 The unique sentinel appeared only in the skill body below the frontmatter, so returning it required the fresh session to load the excluded skill rather than merely see its indexed name or description.
 
