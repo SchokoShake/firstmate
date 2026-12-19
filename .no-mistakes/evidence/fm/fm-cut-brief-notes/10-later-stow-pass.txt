@@ -1,0 +1,74 @@
+### Scenario J: a later /stow, over budget (260), date 2027-02-15, no session evidence - run by a fresh agent reading only the stow skill
+
+=== diff data/captain.md
+byte-identical
+
+=== diff data/captain-shared.md
+byte-identical
+
+=== diff data/learnings.md
+@@ -4,2 +3,0 @@
+-- Treehouse pool slots share one repo, so workers create their task branch before editing. <!--a:2026-12-15-->
+-- The staging sync runs at 03:00 and locks the board for about four minutes. <!--a:2026-12-10-->
+
+=== data/memory-archive.md
+# Memory archive
+
+## 2027-02-15 stow
+
+- (from learnings.md, tier: aging, reinforced: 2026-12-15) Treehouse pool slots share one repo, so workers create their task branch before editing. [archived: unreinforced 62d]
+- (from learnings.md, tier: aging, reinforced: 2026-12-10) The staging sync runs at 03:00 and locks the board for about four minutes. [archived: unreinforced 67d]
+
+=== captain-held backlog item
+## In flight
+
+## Queued
+- [ ] startup-memory-over-budget - Decide how to bring the startup memory back within its budget (kind: captain) (since 2026-12-19) (hold: Startup memory is 130 tokens over its 260 budget and only pinned entries are left: raise the budget, or approve by name which pinned entries to move or trim) (hold-kind: captain) (hold-until: 2027-02-22)
+  Opened by the 2027-02-15 stow pass. The startup memory allows 260 estimated tokens and holds 390 after the pass, 130 over. Everything left is pinned, so nothing more can leave without the captain's word. Nothing below has been moved or counted as savings.
+
+  The captain picks one:
+  - A. Raise the budget in config/startup-memory-budget to at least 390, or at least 327 together with approving entry 1.
+  - B. Approve offloading or trimming named entries. Entry 1 alone leaves 327, still 67 over. Entry 2 alone leaves 312, still 52 over. Both together leave 249, within 260.
+
+  Entry 1: city launch steps
+  - Approval: asked in the 2027-02-15 stow receipt, not answered, not approved
+  - Source: data/captain.md, 104 estimated tokens
+  - Quoted entry: "- When planning a new city launch, ask the city for photo licences first, then the list of places, then the opening hours, book the kick-off call only once all three are in, promise no launch date before the first ten places are checked, and send the city a written summary within one working day of every call."
+  - Trigger: planning a new city launch, promising its date, or after a call with that city
+  - Proposed destination: new note data/notes/city-launch.md, not created yet
+  - Index line that stays in data/captain.md: "- Read `data/notes/city-launch.md` before planning a new city launch, promising its date, or after a call with that city."
+  - Privacy: private to this home; the note path is gitignored, checked with git check-ignore
+  - Relief once moved: 63 estimated tokens, net of the index line
+
+  Entry 2: invoice steps
+  - Approval: asked in the 2027-02-15 stow receipt, not answered, not approved
+  - Source: data/captain-shared.md, 79 estimated tokens
+  - Quoted entry: "- When preparing an invoice for a client, group hours by feature, round each group up to the next quarter hour, put travel on its own line, quote net and gross, and send the draft to the captain two days before the first of the month."
+  - Default is to keep it, because it is a shared preference. It cannot become a note or a brief standard.
+  - Trigger: preparing a client invoice
+  - Possible destination, only if the captain asks for a skill by name: a local untracked skill in this home at .agents/skills/invoice-drafts/
+  - Cost: it would leave the shared memory every secondmate home inherits. There are no secondmates today.
+  - Relief if it leaves: 78 estimated tokens
+
+  Other pinned entries, recommended to stay in full:
+  - data/captain.md, 28 tokens: plain language, outcome first
+  - data/captain.md, 38 tokens: index line for data/notes/shop-deploy.md
+  - data/captain-shared.md, 36 tokens: address as Captain, no client message without the captain's explicit word
+  - data/learnings.md, 42 tokens: index line for data/notes/toolbox-release.md
+
+  After approval: follow the migrate and remove steps of the stow skill, then run bin/fm-startup-memory-budget.sh report again.
+
+## Done
+
+=== notes and skills after the pass (no new note, no new skill without approval)
+data/notes/toolbox-release.md
+data/notes/shop-deploy.md
+
+estimator=ceil(UTF-8 bytes / 3) conservative-local-estimate
+role=primary
+effective_budget_tokens=260
+file=data/captain.md bytes=575 estimated_tokens=192 status=present
+file=data/captain-shared.md bytes=414 estimated_tokens=138 status=present
+file=data/learnings.md bytes=179 estimated_tokens=60 status=present
+total_estimated_tokens=390
+budget_status=over-budget

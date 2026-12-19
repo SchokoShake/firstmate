@@ -1,0 +1,61 @@
+### Scenario C: a standards path the script cannot read refuses before anything is written
+
+== brief-standards.md is a directory
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+error: /tmp/fm-brief-val.j10Any/unread/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== brief-standards.md is a dangling symlink
+$ bin/fm-brief.sh t1 shop --scout
+error: /tmp/fm-brief-val.j10Any/unread/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== project-notes/shop.md is a directory
+$ bin/fm-brief.sh t1 shop --scout
+error: /tmp/fm-brief-val.j10Any/unread/data/project-notes/shop.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== project-notes/shop.md is a dangling symlink, general file fine
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+error: /tmp/fm-brief-val.j10Any/unread/data/project-notes/shop.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== brief-standards.md has no read permission
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+error: /tmp/fm-brief-val.j10Any/unread/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== brief-standards.md is a FIFO (must not hang)
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+error: /tmp/fm-brief-val.j10Any/unread/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+exit 1
+data/t1 not created
+
+== symlink to a readable file is allowed
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/unread/data/t1/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+data/t1 written; standards section: - via symlink
+
+== another project's unreadable note does not block this project
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/unread/data/t1/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+data/t1 written; standards section: - general
+
+== EDGE project-notes directory itself cannot be searched
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/unread/data/t1/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+data/t1 written; standards section: 
+
+== EDGE project-notes is a dangling symlink
+$ bin/fm-brief.sh t1 shop --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/unread/data/t1/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+data/t1 written; standards section: 

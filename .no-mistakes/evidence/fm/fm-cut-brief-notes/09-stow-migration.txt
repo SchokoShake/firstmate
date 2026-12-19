@@ -1,0 +1,69 @@
+### Scenario I: approved stow migration, run by a fresh agent reading only the stow skill (budget report before: 573 tokens)
+
+=== diff data/captain.md
+@@ -5,3 +5 @@
+-- Before any production deploy of shop, post the release summary in the deploy channel, wait ten minutes, deploy the API before the web app, then check the checkout page and the login page by hand; if either fails, roll back the web app first and the API second, and never deploy on a Friday after 14:00.
+-- Every worker keeps code comments to one line that says why, never what, and never leaves commented-out code behind.
+-- Workers on the shop project run `pnpm test --filter shop` before each commit and never edit anything under `legacy/`.
++- Read `data/notes/shop-deploy.md` before planning, scheduling, approving or running a production deploy of shop.
+
+=== diff data/captain-shared.md
+byte-identical
+
+=== diff data/learnings.md
+@@ -5 +4,0 @@
+-- Publishing a release of the toolbox package needs the tag pushed first, then the changelog job, then the npm publish job by hand from the Actions page; the publish job silently succeeds without publishing when the tag is missing, so compare the version on npm afterwards, and never re-run the changelog job because it duplicates entries. <!--P-->
+@@ -6,0 +6 @@
++- Read `data/notes/toolbox-release.md` before publishing, re-running or checking a release of the toolbox package. <!--P-->
+
+=== data/brief-standards.md
+- Every worker keeps code comments to one line that says why, never what, and never leaves commented-out code behind.
+
+=== data/notes/toolbox-release.md
+# Toolbox release
+
+- Publishing a release of the toolbox package needs the tag pushed first, then the changelog job, then the npm publish job by hand from the Actions page; the publish job silently succeeds without publishing when the tag is missing, so compare the version on npm afterwards, and never re-run the changelog job because it duplicates entries. <!--P-->
+
+=== data/notes/shop-deploy.md
+# Shop production deploy
+
+- Before any production deploy of shop, post the release summary in the deploy channel, wait ten minutes, deploy the API before the web app, then check the checkout page and the login page by hand; if either fails, roll back the web app first and the API second, and never deploy on a Friday after 14:00.
+
+=== data/project-notes/shop.md
+- Workers on the shop project run `pnpm test --filter shop` before each commit and never edit anything under `legacy/`.
+
+=== moved text preserved word for word
+data/notes/shop-deploy.md True
+data/notes/toolbox-release.md True
+data/brief-standards.md True
+data/project-notes/shop.md True
+
+=== all ignored by git
+data/brief-standards.md
+data/notes/toolbox-release.md
+data/notes/shop-deploy.md
+data/project-notes/shop.md
+19
+19
+# *.[oa]
+# *~
+
+=== startup memory after
+estimator=ceil(UTF-8 bytes / 3) conservative-local-estimate
+role=primary
+effective_budget_tokens=7500
+file=data/captain.md bytes=263 estimated_tokens=88 status=present
+file=data/captain-shared.md bytes=414 estimated_tokens=138 status=present
+file=data/learnings.md bytes=387 estimated_tokens=129 status=present
+total_estimated_tokens=355
+budget_status=within-budget
+
+=== next worker brief in this home
+scaffolded: /tmp/fm-brief-val.j10Any/stow/data/after-move/brief.md (scout; replace {TASK})
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+- Every worker keeps code comments to one line that says why, never what, and never leaves commented-out code behind.
+
+- Workers on the shop project run `pnpm test --filter shop` before each commit and never edit anything under `legacy/`.

@@ -1,0 +1,18 @@
+### Scenario B: no standards files / blank files -> brief identical to the base commit's script
+no files,    shop --mode no-mistakes: identical (e3cd608945deb805)
+blank files, shop --mode no-mistakes: identical (e3cd608945deb805)
+no files,    shop --mode direct-PR: identical (973b1560c0aeabea)
+blank files, shop --mode direct-PR: identical (973b1560c0aeabea)
+no files,    shop --mode local-only: identical (bc746d77c2d5958d)
+blank files, shop --mode local-only: identical (bc746d77c2d5958d)
+no files,    shop --scout: identical (c6793e9bf82d531d)
+blank files, shop --scout: identical (c6793e9bf82d531d)
+no files,    shop --mode direct-PR --stack: identical (537c9e31e2394ed9)
+blank files, shop --mode direct-PR --stack: identical (537c9e31e2394ed9)
+only project notes present:
+scaffolded: /tmp/fm-brief-val.j10Any/nofiles/data/t-only/brief.md (scout; replace {TASK})
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+- only-project rule

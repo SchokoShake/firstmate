@@ -1,0 +1,26 @@
+### Scenario E: charter and print-only modes never carry the standards; each home uses its own files
+$ bin/fm-brief.sh mate --secondmate shop
+scaffolded: /tmp/fm-brief-val.j10Any/e/data/mate/brief.md (secondmate charter)
+exit 0
+standards lines in charter: 0
+$ bin/fm-brief.sh --pr-decisions --mode direct-PR
+exit 0; standards lines: 0; same as base: yes
+$ bin/fm-brief.sh --lookout-review-step
+exit 0; standards lines: 0; same as base: yes
+-- unreadable standards must not block the modes that never use them
+scaffolded: /tmp/fm-brief-val.j10Any/e/data/mate2/brief.md (secondmate charter)
+charter exit 0
+pr-decisions exit 0
+-- a secondmate home without files of its own, then with its own
+scaffolded: /tmp/fm-brief-val.j10Any/e/mate/data/c1/brief.md (scout; replace {TASK})
+standards lines: 0
+scaffolded: /tmp/fm-brief-val.j10Any/e/mate/data/c2/brief.md (scout; replace {TASK})
+
+- MATE-STANDARD
+-- FM_DATA_OVERRIDE (absolute, then relative) wins over FM_HOME/data
+scaffolded: /tmp/fm-brief-val.j10Any/e/alt/o1/brief.md (scout; replace {TASK})
+
+- ALT-STANDARD
+scaffolded: /tmp/fm-brief-val.j10Any/e/alt/o2/brief.md (scout; replace {TASK})
+
+- ALT-STANDARD

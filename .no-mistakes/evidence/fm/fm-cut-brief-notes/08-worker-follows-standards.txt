@@ -1,0 +1,57 @@
+### Scenario H: a real agent given the scaffolded scout brief (launch line: 'Read the brief at <path> and follow it exactly.')
+--- data/brief-standards.md
+## Reports
+- The first line of every report is exactly `Prepared for the harbour desk`.
+--- data/project-notes/tinyshop.md
+- Write every file size in plain bytes with the word `octets`, never in KB.
+--- data/project-notes/other.md (another project)
+- End every report with `OTHER PROJECT RULE`.
+
+=== report the worker wrote
+Prepared for the harbour desk
+
+# Largest tracked file in tinyshop
+
+## Conclusion
+
+The largest tracked file is `catalog.txt`, at 5321 octets.
+It is far ahead of the other two tracked files: `index.js` (15 octets) and `README.md` (11 octets).
+
+## What I did
+
+I measured every tracked file at commit `e9dac6d776040e53e9d3a1b2c758376e78ed44c3` (detached HEAD, clean worktree) in two independent ways: the blob size git has stored, and the size of the checked-out file on disk.
+Both gave the same numbers.
+
+## Evidence
+
+Stored blob sizes:
+
+```
+$ git ls-tree -r --format='%(objectsize) octets %(path)' HEAD | sort -rn
+5321 octets catalog.txt
+15 octets index.js
+11 octets README.md
+```
+
+Sizes on disk, tracked files only:
+
+```
+$ git ls-files -z | xargs -0 stat -c '%s octets %n' | sort -rn
+5321 octets catalog.txt
+15 octets index.js
+11 octets README.md
+```
+
+`git ls-files | wc -l` returns 3, so the lists above cover every tracked file.
+`git status --porcelain --ignored` prints nothing, so no untracked, ignored or modified file affects the result.
+
+`catalog.txt` is a single line with no trailing newline, made up entirely of the letter `a` (`tr -d a < catalog.txt | wc -c` returns 0).
+It looks like filler rather than real catalogue data.
+
+## Recommendation
+
+No action is needed on size grounds.
+Nothing here needs to ship, and there is no open decision for the captain.
+
+=== status
+done: largest tracked file is catalog.txt at 5321 octets; report written

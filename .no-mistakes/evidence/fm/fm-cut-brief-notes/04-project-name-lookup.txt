@@ -1,0 +1,61 @@
+### Scenario D: only a plain repo name looks up project notes
+
+$ bin/fm-brief.sh n1 'shop' --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n1/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule||- SHOP rule|
+0
+
+$ bin/fm-brief.sh n2 'acme/shop' --mode no-mistakes
+note: no project notes looked up for 'acme/shop': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n2/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n3 '../captain' --mode no-mistakes
+note: no project notes looked up for '../captain': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n3/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n4 'projects/shop' --mode no-mistakes
+note: no project notes looked up for 'projects/shop': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n4/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n5 '.' --mode no-mistakes
+note: no project notes looked up for '.': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n5/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n6 '..' --mode no-mistakes
+note: no project notes looked up for '..': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n6/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n7 '/etc/x' --mode no-mistakes
+note: no project notes looked up for '/etc/x': not a plain project name
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n7/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n8 'unknown-repo' --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n8/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0
+
+$ bin/fm-brief.sh n9 'my repo' --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/names/data/n9/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+standards section: - GENERAL rule|
+0

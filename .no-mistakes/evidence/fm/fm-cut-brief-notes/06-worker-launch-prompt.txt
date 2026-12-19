@@ -1,0 +1,37 @@
+### Scenario F: the launch prompt a worker receives still ends with the standards
+The claude launch template in bin/fm-spawn.sh passes: "$(bin/fm-operational-input.sh encode launch-brief < brief.md)"
+
+== ship-nm: worker argv bytes 11605, kind: launch-brief
+decoded body equals brief.md except the final newline, which the shell's \"$(...)\" drops (11571 bytes compared equal)
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+## Code comments
+- Keep comments short; explain why, never what.
+- Literal shell stays literal: $(touch /tmp/fm-pwned) `id` $HOME ${FM_HOME} \n EOF
+EOF
+- German umlauts survive: Überprüfung — ok.
+
+## Pull requests
+- Open every PR as a draft.
+
+- Run `pnpm test --filter shop` before every commit.
+- Never touch `legacy/`.
+== scout: worker argv bytes 5758, kind: launch-brief
+decoded body equals brief.md except the final newline, which the shell's \"$(...)\" drops (5724 bytes compared equal)
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+## Code comments
+- Keep comments short; explain why, never what.
+- Literal shell stays literal: $(touch /tmp/fm-pwned) `id` $HOME ${FM_HOME} \n EOF
+EOF
+- German umlauts survive: Überprüfung — ok.
+
+## Pull requests
+- Open every PR as a draft.
+
+- Run `pnpm test --filter shop` before every commit.
+- Never touch `legacy/`.

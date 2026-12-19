@@ -1,0 +1,94 @@
+### Scenario A: home has data/brief-standards.md + data/project-notes/{shop,blog}.md
+--- data/brief-standards.md
+## Code comments
+- Keep comments short; explain why, never what.
+- Literal shell stays literal: $(touch /tmp/fm-pwned) `id` $HOME ${FM_HOME} \n EOF
+EOF
+- German umlauts survive: Überprüfung — ok.
+
+## Pull requests
+- Open every PR as a draft.
+--- data/project-notes/shop.md
+- Run `pnpm test --filter shop` before every commit.
+- Never touch `legacy/`.
+
+$ bin/fm-brief.sh ship-nm shop --mode no-mistakes
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Colleagues' work|# Project memory|# Decisions in your PR|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh ship-dp shop --mode direct-PR
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-dp/brief.md (ship, mode=direct-PR; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Colleagues' work|# Project memory|# Decisions in your PR|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh ship-local shop --mode local-only
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-local/brief.md (ship, mode=local-only; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Colleagues' work|# Project memory|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh ship-stack shop --mode direct-PR --stack
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-stack/brief.md (ship, mode=direct-PR, native stack; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Colleagues' work|# Project memory|# Decisions in your PR|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh ship-lookout shop --mode direct-PR --lookout-review
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-lookout/brief.md (ship, mode=direct-PR, Lookout review; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Colleagues' work|# Project memory|# Decisions in your PR|# Lookout review before handoff|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh ship-herdr shop --mode no-mistakes --herdr-lab
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/ship-herdr/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit 0
+headings: # Task|# Herdr isolation - HARD SAFETY CONTRACT|# Setup|# Rules|# Colleagues' work|# Project memory|# Decisions in your PR|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh scout shop --scout
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/scout/brief.md (scout; replace {TASK})
+exit 0
+headings: # Task|# Herdr lifecycle declaration - NOT ENABLED|# Setup|# Rules|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+
+$ bin/fm-brief.sh scout-herdr shop --scout --herdr-lab
+scaffolded: /tmp/fm-brief-val.j10Any/home/data/scout-herdr/brief.md (scout; replace {TASK})
+exit 0
+headings: # Task|# Herdr isolation - HARD SAFETY CONTRACT|# Setup|# Rules|# Definition of done|# Captain's standards|
+text before the heading == the base commit's brief: True
+intro: The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+       Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+after the intro: blank line, brief-standards.md, blank line, shop.md, each byte for byte, end of file: True
+other project's note present: False
+ls: cannot access '/tmp/fm-pwned': No such file or directory

@@ -1,0 +1,27 @@
+### Scenario G: AGENTS.md passes the repo's own size guard against main and did not grow
+AGENTS.md bytes: main 51789, this change 51740
+$ bin/fm-ensure-agents-md.sh .
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-brief-val.j10Any/guard
+exit 0
+files the guard changed: 0
+
+-- the guard does bite: main's size plus one byte
+unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-brief-val.j10Any/guard
+over budget: AGENTS.md in /tmp/fm-brief-val.j10Any/guard is 51790 bytes, over the 12000-byte budget and larger than the 51789 bytes where this branch left the default branch; cut it to 51789 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
+exit 1
+
+-- every AGENTS.md line that changed
+--- a/AGENTS.md
++++ b/AGENTS.md
+-Each secondmate reconciles work already in its own home and then idles; recovery never authorizes it to invent work.
+-Project creation never authorizes an unmentioned remote, and project removal never bypasses that preflight or unlanded-work checks; hard rule 1's concrete captain-approved project operation exception remains available when its exact conditions are met.
++Project creation never authorizes an unmentioned remote, and project removal never bypasses that preflight or unlanded-work checks.
++- The captain's standards for workers belong in `data/brief-standards.md`, or `data/project-notes/<repo>.md` for one project, which `bin/fm-brief.sh` appends to every ship and scout brief.
+
+-- where the two cut rules still stand
+17:Outside hard rule 1's concrete captain-approved project operation exception, you do not do project-specific work yourself.
+25:   The only exceptions are the guarded project initialization, fleet sync, secondmate sync and inherited local-material propagation, self-update, and approved `local-only` merge paths, each owned by its referenced skill or script, plus a concrete captain-approved project operation governed directly by this rule.
+54:Tracked files hold shared instructions and tooling; `data/` holds durable private fleet records; `state/` holds runtime records and append-only status events; `config/` holds local operating choices; and `projects/` contains clones that are read-only to firstmate except under hard rule 1's concrete captain-approved project operation exception.
+136:A secondmate is idle by default and acts only on work routed by the main firstmate.
+137:It reconciles its own work under way after restart, then waits silently; an empty queue never authorizes a survey, audit, or self-directed improvement sweep.
