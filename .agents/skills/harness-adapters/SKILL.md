@@ -127,7 +127,7 @@ Choose intermediate levels proportionally as complexity, uncertainty, blast radi
 When a verified adapter lacks `xhigh`, cap the choice at its highest supported non-`max` level rather than omitting the intended effort silently.
 Never select `max` from this fallback; use it only when the captain has explicitly expressed that per-task or standing preference.
 
-The supported launch-profile flags below are verified locally; each harness file's `Launch profile` row (muse's `Effort` row) records its evidence.
+The flags below are verified locally; each harness file's `Launch profile` row (muse's `Effort` row) records the evidence.
 
 | Harness | Model flag | Effort flag |
 |---|---|---|
@@ -148,7 +148,7 @@ No script resolves that split for you: establish which credential store a tuple 
 
 Treat model and provider knowledge as current source-of-truth discovery, not as a permanent namespace or provider mapping.
 Use the discovery surface in the current authenticated environment because supported and available models can change by version, account, and configuration.
-Each harness file's `Model discovery` row names that harness's authoritative discovery surface.
+Each harness file's `Model discovery` row names that harness's authoritative discovery surface; muse has none, so use the next rule.
 
 For an unfamiliar harness or model namespace, establish support and provider identity from that harness's authoritative CLI help, model listing, or current documentation rather than guessing from a name or prefix.
 A listing that reaches the account and does not contain the model is concrete evidence the model is unsupported: block that candidate and quote the result.
@@ -168,7 +168,7 @@ Natural language is acceptable if uncertain.
 | codex | `$<skill>`, for example `$no-mistakes`; `/<skill>` is claude-only and codex rejects it as "Unrecognized command" |
 | opencode, pi, pi-signed | no separate verified skill invocation beyond normal command behavior; use natural language if the exact skill command is uncertain |
 
-On codex, grok, and cursor the `$` or `/` popup can swallow a too-fast first Enter; `fm-send`'s shared submit path handles it, and each harness file records that harness's popup facts.
+The codex `$` popup can take a too-fast first Enter, and the grok and cursor `/` popups can take the first Enter (cursor's always does); `fm-send`'s shared submit path handles it, and each harness file has the details.
 
 ## Submission acknowledgement hazards
 
@@ -188,7 +188,7 @@ Secondmates and the firstmate primary never beat: presence covers spawned worker
 
 Firstmate workers appear on the board by BRANCH, never by pull request, as a consequence of the CLI's own contract rather than a gap in the wiring.
 `agent-presence beat` resolves the subject without the network and caches any answer other than `path` for the rest of the session; only `agent-presence subject` may run `gh`, and firstmate calls it nowhere.
-A task's branch does not exist at spawn, because the worker creates it as its first action, after the launch brief has already been submitted as the first turn and fired the first beat.
+A task's branch does not exist at spawn: the worker creates it as its first action, after the launch brief's first turn has already fired the first beat.
 The row converges anyway: a task worktree starts on a detached HEAD, which resolves to `path`, and a cached `path` is re-resolved on every beat, so the first beat after the worker creates its branch upgrades the row and caches it; a later pull request does not upgrade it, because the cached branch is kept.
 That was measured to cost nothing on a board that joins branches: a branch-keyed row lights the per-card chip, because the board reaches the card through the workstream row that shares the card's id and carries the crew's branch.
 Do not "fix" this by resolving the subject at spawn, which would cache a pre-branch answer for the whole session, or by refreshing it on a turn boundary, which would put a `gh` call on every turn.
