@@ -334,6 +334,7 @@ Malformed, multi-line, symlinked, hardlinked, special, or otherwise unsafe value
 Use `bin/fm-startup-memory-budget.sh read` to validate and print the effective value, or `bin/fm-startup-memory-budget.sh report` to account for the three files.
 The stable local estimate is `ceil(UTF-8 bytes / 3)` per file, a conservative portable approximation rather than a provider-exact tokenizer.
 An inherited `data/captain-shared.md` counts in a secondmate's total but remains primary-owned and read-only there.
+A locked primary session start prints one `STARTUP_MEMORY_BUDGET: over budget` bootstrap line while the three files estimate above the allowance, so the overflow is visible without running the report.
 The internal [`/stow` skill](../.agents/skills/stow/SKILL.md) owns curation and its automatic secondmate cascade, which accounts every home against this same per-home allowance separately rather than against a fleet total.
 The helper's header owns exact parsing, publication, and report output mechanics.
 
@@ -389,7 +390,7 @@ On Zellij, cmux, and Orca a Cursor steer lands, but `fm-send` reports delivery u
 muse is verified for crewmate and scout launches ONLY, and `fm-spawn.sh` refuses it for a secondmate, because muse ships no usable hook surface for a primary session's turn-end supervision; [`docs/verification/muse.md`](verification/muse.md) owns that evidence.
 muse also needs a worker-reachable credential before spawning, and the portable fleet path is the `<config>/muse/auth.json` credential stored by `muse login`, because a caller-only `META_API_KEY` does not cross a long-lived backend daemon.
 New harnesses get verified through a supervised trial task before joining the set.
-The verified adapter evidence - each harness's busy-state source, interrupt and exit behavior, skill-invocation syntax, and per-harness quirks - lives in [`.agents/skills/harness-adapters/SKILL.md`](../.agents/skills/harness-adapters/SKILL.md).
+The verified adapter evidence - each harness's busy-state source, interrupt and exit behavior, skill-invocation syntax, and per-harness quirks - lives in the [`harness-adapters`](../.agents/skills/harness-adapters/SKILL.md) skill, one file per harness beside its shared core.
 The executable interrupt and exit mechanics live in [`bin/fm-control-lib.sh`](../bin/fm-control-lib.sh), and [`docs/agent-control.md`](agent-control.md) owns their lifecycle-control architecture.
 Launch mechanics, including the verified command templates, live in [`bin/fm-spawn.sh`](../bin/fm-spawn.sh).
 Pi-family launches adapt the regular-TUI safeguard to the installed CLI's capabilities; [`fm-spawn.sh --help`](../bin/fm-spawn.sh) owns the exact version-safe launch mechanics.
@@ -504,7 +505,7 @@ It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`,
    Run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude`, complete login with `/login` and the onboarding it walks through, then `/exit`.
    Then start it there once more the way workers launch, `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude --dangerously-skip-permissions`, accept its one-time confirmation if it shows one, and `/exit`.
    Run that second start inside the main checkout of a project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks); if Claude Code asks whether to trust that folder, answer yes, because a worker cannot answer that prompt itself.
-   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as [`harness-adapters`](../.agents/skills/harness-adapters/SKILL.md) describes.
+   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as the [`harness-adapters` claude file](../.agents/skills/harness-adapters/claude-code.md) describes.
 4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
 5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
 
@@ -748,7 +749,7 @@ FM_BACKEND_HERDR_SUBMIT_POLLS=6  # herdr-only: agent-state samples spread across
 FM_BACKEND_HERDR_SUBMIT_MIN_SLEEP=0.6  # herdr-only: minimum per-Enter confirmation budget before polling agent-state after an idle baseline
 FM_ZELLIJ_SESSION=firstmate  # zellij-only: named session for normal backend ops and test isolation (docs/zellij-backend.md)
 CMUX_SOCKET_PASSWORD=   # cmux-only: socket password fallback when config/cmux-socket-password is absent (docs/cmux-backend.md)
-FM_SESSION_START_STATUS_TAIL=1   # state/*.status lines printed per task in the session-start digest; each line is capped by bin/fm-line-cap-lib.sh
+FM_SESSION_START_STATUS_TAIL=1   # state/*.status lines printed per task block in the session-start digest (a waiting task's one line shows one); each line is capped by bin/fm-line-cap-lib.sh
 FM_SESSION_START_QUEUED_LIMIT=20   # dispatchable backlog rows in the session-start digest; bin/fm-session-start.sh's header owns how the other backlog groups are bounded
 FM_BOOTSTRAP_DETECT_ONLY=0   # internal/read-only session-start mode: skip bootstrap's mutating sweeps and print advisory TANGLE wording
 FM_BOOTSTRAP_NETWORK=all   # internal session-start phase split: all, skip (local steps only), or only (network steps only); see bin/fm-bootstrap.sh

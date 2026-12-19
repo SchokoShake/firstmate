@@ -1,9 +1,8 @@
 ---
 name: bootstrap-diagnostics
 description: >-
-  Agent-only handling playbook for session-start bootstrap diagnostics.
-  Use whenever the session-start digest's bootstrap or network-checks section prints an actionable diagnostic line - MISSING, MISSING_MANUAL, BACKEND_INVALID, NEEDS_GH_AUTH, TANGLE, STARTUP_MEMORY_BUDGET, CREW_DISPATCH invalid, FLEET_SYNC, NETWORK_CHECKS, PR_CHECK_MIGRATION, SECONDMATE_SYNC, SECONDMATE_LIVENESS, SECONDMATE_HANDOFF, NUDGE_SECONDMATES, FMX, or LOGBOOK_NOTIFY - or when a standalone bin/fm-bootstrap.sh or bin/fm-startup-network.sh run prints one of those lines.
-  A silent bootstrap section, or a BOOTSTRAP_INFO fact, means no skill load.
+  Agent-only.
+  Use when the session-start digest, bin/fm-bootstrap.sh, or bin/fm-startup-network.sh prints a MISSING, MISSING_MANUAL, BACKEND_INVALID, NEEDS_GH_AUTH, TANGLE, STARTUP_MEMORY_BUDGET, CREW_DISPATCH invalid, FLEET_SYNC, NETWORK_CHECKS, PR_CHECK_MIGRATION, SECONDMATE_SYNC, SECONDMATE_LIVENESS, SECONDMATE_HANDOFF, NUDGE_SECONDMATES, FMX, or LOGBOOK_NOTIFY line; not for BOOTSTRAP_INFO or a silent section.
 user-invocable: false
 metadata:
   internal: true
@@ -35,6 +34,8 @@ When any diagnostic needs captain attention, report the plain consequence and re
   This is the only sanctioned firstmate-initiated git write to the primary, and it is a non-destructive branch switch that strands nothing.
 - `STARTUP_MEMORY_BUDGET: invalid config/startup-memory-budget - <reason>` - the visible startup-memory budget is not a safe one-line positive decimal file; do not infer the default or propagate it.
   Correct the local primary file, then rerun session start so the normal convergence path can deliver the validated value to secondmate homes.
+- `STARTUP_MEMORY_BUDGET: over budget - <files> estimate <n> of <budget> tokens; curate with /stow` - the captain's notes and learnings are larger than their own allowance, and every session start pays for the excess.
+  It blocks nothing: tell the captain in the next natural reply and offer a `/stow` pass, which owns the curation and every captain decision it needs; never trim those files outside that pass.
 - `CREW_DISPATCH: invalid config/crew-dispatch.json - <reason>` - the optional dispatch profile file exists but failed low-cost bootstrap validation; stop profile-based dispatch, report the actionable error, and require correction of the malformed schema, unverified harness name, invalid harness/effort pair, or unresolvable Claude subscription rather than falling back around it or selecting a bad profile.
 - `CREW_DISPATCH: invalid config/claude-accounts - <reason>` - the named Claude subscription list is malformed or names a folder missing on this host; do not dispatch a profile naming an affected subscription, and report the line to correct, or for an inherited home the folder the captain still has to create and log in to ([configuration](../../../docs/configuration.md#claude-subscriptions-configclaude-accounts) "Adding a subscription").
   When the reason says quota-axi is too old to report a lane per subscription, the file itself is valid: keep dispatching, treat each listed subscription's quota as disclosed uncertainty under `quota-array-dispatch`, and ask the captain to run the named upgrade.

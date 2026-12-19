@@ -17,8 +17,9 @@
 #      its busy generation, and only by a process carrying the task's GOTMPDIR.
 #   2. Session start records the boot id, and after the simulated restart lists
 #      the stopped worker with its conversation, its validation state, and the
-#      exact revive commands; a later start retires the list once nothing in it
-#      is still stopped. A worker deliberately stopped before the restart is
+#      exact revive commands, which a lean re-emit repeats with the worker's id
+#      alone; a later start retires the list once nothing in it is still
+#      stopped. A worker deliberately stopped before the restart is
 #      listed apart, and revive --stopped-by-restart leaves it stopped, also
 #      when its agent had already exited before the stop.
 #   3. relaunch refuses a gone endpoint before writing anything, and revive
@@ -228,11 +229,11 @@ fm_env() {  # <command...>
     "$@"
 }
 
-run_session_start() {
+run_session_start() {  # [fm-session-start.sh args...]
   env -u FM_ROOT_OVERRIDE FM_HOME="$HOME_DIR" FM_ROOT_OVERRIDE="$SS_ROOT" \
     FM_BOOT_ID_FILE="$BOOT_FILE" FM_FAKE_HARNESS_PID=$$ FM_STARTUP_NETWORK_TIMEOUT=10 \
     FM_RESTART_NM_TIMEOUT=5 PATH="$LAB/ssbin:$PATH" \
-    "$ROOT/bin/fm-session-start.sh" 2>&1
+    "$ROOT/bin/fm-session-start.sh" "$@" 2>&1
 }
 
 wait_for() {  # <seconds> <command...>
@@ -399,7 +400,19 @@ test_restart_is_reported_with_the_stopped_worker() {
   grep -qx "task=$ID" "$STATE_DIR/.restart-stopped" || fail "the stopped list must name the worker"
   [ "$(cat "$STATE_DIR/.boot-id")" = boot-b ] || fail "the new boot id must be recorded"
   server_running && fail "session start must never bring a worker back"
-  pass "fm-session-start: after a restart it lists the stopped worker, its conversation and validation, and the revive commands"
+
+  # After a compaction the section repeats on every re-emit until the worker is
+  # back, so it shrinks to the ids and the same revive commands.
+  out=$(run_session_start --reemit --source compact)
+  assert_contains "$out" "MACHINE RESTART" "the re-emit dropped the restart section"$'\n'"$out"
+  assert_contains "$out" "still stopped by it: $ID" "the re-emit did not list the stopped worker by id"
+  assert_not_contains "$out" "- $ID: ship" "the re-emit repeated the per-task restart detail"
+  assert_not_contains "$out" "validation: run failed" "the re-emit repeated the per-task validation state"
+  assert_contains "$out" "fm-control.sh revive --stopped-by-restart" "the re-emit dropped the bring-back-all command"
+  assert_contains "$out" "revive <id> [<id>...]" "the re-emit dropped the bring-back-chosen command"
+  assert_contains "$out" "tail -n 1 $STATE_DIR/<id>.status" "the re-emit did not point at the per-task detail"
+  server_running && fail "a re-emit must never bring a worker back"
+  pass "fm-session-start: after a restart it lists the stopped worker, its conversation and validation, and the revive commands, and a re-emit lists it by id"
 }
 
 # --- 3. refusals that change nothing ------------------------------------------------

@@ -16,8 +16,12 @@
 # with a query carrying the SAME backlog this run filtered, so it resolves from
 # any directory and for a --file or FM_DATA_OVERRIDE home.
 #
+# --lapsed prints the withheld rows instead: every queued captain hold whose
+# deadline has passed, with its hold reason, so a reader can find each one that
+# the dispatchable set and session start's backlog projection only count.
+#
 # Usage:
-#   fm-ready.sh [--file <backlog-path>]
+#   fm-ready.sh [--file <backlog-path>] [--lapsed]
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,9 +50,11 @@ fail() {
 }
 
 BACKLOG="$DATA/backlog.md"
+LAPSED=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
+    --lapsed) LAPSED=1; shift ;;
     --file)
       [ "$#" -ge 2 ] || fail "$1 requires a value"
       BACKLOG=$2
@@ -61,7 +67,14 @@ done
 [ -f "$BACKLOG" ] || fail "no backlog to read at $BACKLOG"
 fm_tasks_axi_compatible || fail "compatible tasks-axi is required"
 
+if [ "$LAPSED" -eq 1 ]; then
+  LISTING=$(fm_captain_hold_lapsed_rows "$BACKLOG" hold_reason listing) \
+    || fail "could not list the lapsed captain holds in $BACKLOG: $LISTING"
+  printf '%s\n' "$LISTING"
+  exit 0
+fi
+
 READY=$(fm_captain_hold_ready "$BACKLOG" \
-  "each is still an unanswered captain hold, listed by id in session start's backlog projection and by tasks-axi list --file $BACKLOG --state queued --fields hold_kind,hold_until,held") \
+  "each is still an unanswered captain hold; list them with $(printf '%q --file %q --lapsed' "$SCRIPT_DIR/fm-ready.sh" "$BACKLOG")") \
   || fail "could not read the dispatchable set from $BACKLOG: $READY"
 printf '%s\n' "$READY"

@@ -169,10 +169,10 @@ bounded digest in the replay lab, budget memory    59246    23.3k
 ```
 
 Memory prints whole, so the 25k-token bound holds only while `data/captain.md` and `data/learnings.md` stay within `config/startup-memory-budget`; with the fixture's uncurated memory the rest of the digest is unchanged and the total sits near 33k.
-`tests/fm-session-start.test.sh` enforces the bound portably in bytes - at most 62,500 in all and 42,000 outside the memory files, at 2.5 bytes per token against the 2.54 to 2.58 measured here - and its last run printed:
+`tests/fm-session-start.test.sh` enforces the bound portably in bytes - at most 62,500 in all and 42,000 outside the memory files, at 2.5 bytes per token against the 2.54 to 2.58 measured here - and its last run, on 2026-12-19 after waiting tasks became one line each and lapsed captain holds a count, printed:
 
 ```text
-# busy-fixture digest: 60024 bytes, 22225 of them memory files, 37799 everything else
+# busy-fixture digest: 57181 bytes, 22225 of them memory files, 34956 everything else
 ```
 
 The context re-emit that follows a compaction is leaner than the startup digest: it reprints only what the turn after a compaction acts on and leaves the fleet inventory, backlog, project registry, secondmate table, and learnings as one line each with the command that prints it (`bin/fm-session-start.sh --reemit`).
@@ -188,10 +188,10 @@ previous re-emit (679f80ab), budget        60277    23.2k
 lean re-emit, budget memory                19839    7k
 ```
 
-`tests/fm-session-start.test.sh` bounds the lean re-emit at 14,000 bytes outside the captain's preferences, which it prints whole, and its last run printed:
+`tests/fm-session-start.test.sh` bounds the lean re-emit at 14,000 bytes outside the captain's preferences, which it prints whole, and its last run, on 2026-12-19, printed:
 
 ```text
-# busy-fixture re-emit: 31778 bytes, 19957 of them captain preferences, 11821 everything else
+# busy-fixture re-emit: 31912 bytes, 19957 of them captain preferences, 11955 everything else
 ```
 
 The compaction scenario below replayed the lean re-emit on 2026-12-18 with Claude Code 2.1.352, model `claude-opus-5-5`, and tasks-axi 0.2.6:

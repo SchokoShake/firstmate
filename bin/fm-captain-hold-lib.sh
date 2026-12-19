@@ -174,24 +174,34 @@ FM_CAPTAIN_HOLD_LAPSE_FIELDS=hold_kind,hold_until,held
 
 # tasks-axi's own listing row for every queued row whose CAPTAIN hold has lapsed,
 # read from the tool's verdict rather than a clock of ours. A lapsed hold of any
-# other kind is a scheduling gate that opened and is never listed.
-fm_captain_hold_lapsed_rows() {  # <backlog-path> [<extra-fields>]
+# other kind is a scheduling gate that opened and is never listed. With
+# "listing" the rows come under a `count:` line and the tool's own field header,
+# renamed lapsed[N], so a reader sees which column is which.
+fm_captain_hold_lapsed_rows() {  # <backlog-path> [<extra-fields>] [listing]
   local listing
   listing=$(tasks-axi list --file "$1" --state queued \
     --fields "${2:+$2,}$FM_CAPTAIN_HOLD_LAPSE_FIELDS" 2>&1) || {
     printf '%s\n' "$listing"
     return 1
   }
-  printf '%s\n' "$listing" | awk '
+  printf '%s\n' "$listing" | awk -v whole="${3:-}" '
     /^help\[/ { exit }
-    /^tasks\[/ { rows = 1; next }
+    /^tasks\[/ { rows = 1; header = $0; sub(/^tasks\[[0-9]+\]/, "", header); next }
     rows && /^[[:space:]]/ {
       n = split($0, field, ",")
       if (n >= 3 && field[n] == "no" && field[n - 2] == "captain" &&
-          field[n - 1] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) print
+          field[n - 1] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) {
+        if (whole == "listing") kept[++kept_n] = $0; else print
+      }
       next
     }
     { rows = 0 }
+    END {
+      if (whole != "listing") exit
+      printf "count: %d\n", kept_n
+      if (kept_n) printf "lapsed[%d]%s\n", kept_n, header
+      for (i = 1; i <= kept_n; i++) print kept[i]
+    }
   '
 }
 
