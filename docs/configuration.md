@@ -390,7 +390,7 @@ On Zellij, cmux, and Orca a Cursor steer lands, but `fm-send` reports delivery u
 muse is verified for crewmate and scout launches ONLY, and `fm-spawn.sh` refuses it for a secondmate, because muse ships no usable hook surface for a primary session's turn-end supervision; [`docs/verification/muse.md`](verification/muse.md) owns that evidence.
 muse also needs a worker-reachable credential before spawning, and the portable fleet path is the `<config>/muse/auth.json` credential stored by `muse login`, because a caller-only `META_API_KEY` does not cross a long-lived backend daemon.
 New harnesses get verified through a supervised trial task before joining the set.
-The verified adapter evidence - each harness's busy-state source, interrupt and exit behavior, skill-invocation syntax, and per-harness quirks - lives in [`.agents/skills/harness-adapters/SKILL.md`](../.agents/skills/harness-adapters/SKILL.md).
+The verified adapter evidence - each harness's busy-state source, interrupt and exit behavior, skill-invocation syntax, and per-harness quirks - lives in the [`harness-adapters`](../.agents/skills/harness-adapters/SKILL.md) skill, one file per harness beside its shared core.
 The executable interrupt and exit mechanics live in [`bin/fm-control-lib.sh`](../bin/fm-control-lib.sh), and [`docs/agent-control.md`](agent-control.md) owns their lifecycle-control architecture.
 Launch mechanics, including the verified command templates, live in [`bin/fm-spawn.sh`](../bin/fm-spawn.sh).
 Pi-family launches adapt the regular-TUI safeguard to the installed CLI's capabilities; [`fm-spawn.sh --help`](../bin/fm-spawn.sh) owns the exact version-safe launch mechanics.
@@ -505,7 +505,7 @@ It links `settings.json`, `CLAUDE.md`, `keybindings.json`, `commands`, `agents`,
    Run `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude`, complete login with `/login` and the onboarding it walks through, then `/exit`.
    Then start it there once more the way workers launch, `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude --dangerously-skip-permissions`, accept its one-time confirmation if it shows one, and `/exit`.
    Run that second start inside the main checkout of a project the subscription will work on (its folder under `projects/`, or this firstmate checkout for firstmate's own tasks); if Claude Code asks whether to trust that folder, answer yes, because a worker cannot answer that prompt itself.
-   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as [`harness-adapters`](../.agents/skills/harness-adapters/SKILL.md) describes.
+   A worker that does stop on a login, trust, or confirmation screen waits there for the captain, as the [`harness-adapters` claude file](../.agents/skills/harness-adapters/claude-code.md) describes.
 4. User-scope MCP servers live in the per-login state file, so add the ones workers need again with `CLAUDE_CONFIG_DIR=/home/<you>/.claude-work claude mcp add --scope user ...`.
 5. Name the subscription in a dispatch profile, typically a profile array offering the same harness and model on two subscriptions, such as `[{"harness":"claude","model":"claude-opus-5"},{"harness":"claude","model":"claude-opus-5","account":"work"}]`, so the quota-aware choice decides between them.
 
