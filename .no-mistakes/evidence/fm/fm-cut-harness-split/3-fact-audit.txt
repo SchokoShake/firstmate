@@ -1,0 +1,69 @@
+# Nothing verified lost: old SKILL.md (1010e3e) against the new files (58521fa)
+
+Every sentence and table cell of each old per-harness section, searched in that harness's new file:
+
+old section    new file          facts  verbatim reworded
+claude         claude-code.md       87        87 0
+codex          codex.md             40        40 0
+opencode       opencode.md          46        45 1
+      reworded/moved: The companion `.opencode/plugins/fm-primary-watch-arm.js` owns normal TUI watcher wake supervision and coordinates with the guard plugin before the guard tries a blind-tu
+pi             pi.md                42        42 0
+grok           grok.md              95        94 1
+      reworded/moved: For Grok's supported reasoning-effort values and omission behavior, see the [launch-profile-axes table](#launch-profile-axes).
+cursor         cursor.md           108       108 0
+kimi           kimi.md              62        62 0
+muse           muse.md              92        90 2
+      reworded/moved: `--reasoning-effort`, default `high`;
+      reworded/moved: see the launch-profile table above for the mapping.
+headings (evidence lines) kept:
+   True | claude (VERIFIED; busy-state hooks live-verified 2026-07-28 on Claude Code 2.1.220)
+   True | codex (VERIFIED 2026-06-11, codex-cli 0.139.0)
+   True | opencode (VERIFIED 2026-06-11, v1.15.7-1.17.6; 1.18.4 busy-queue re-verified 2026-07-20)
+   True | pi and pi-signed (VERIFIED 2026-07-27)
+   True | grok (VERIFIED 2026-06-29, grok 0.2.73; slash-submit re-verified 2026-07-03 on 0.2.82; reasoning-effort ceiling re-verified 2026-07-13 on 0.2.99; exit
+   True | cursor (VERIFIED CREWMATE/SCOUT 2026-08-11 on tmux and 2026-08-12 on Herdr, and SECONDMATE/PRIMARY 2026-08-13, Cursor Agent CLI 2026.08.11-e8db854)
+   True | kimi (VERIFIED 2026-07-25, kimi 0.29.1)
+   True | muse (VERIFIED 2026-08-05, Muse Code 0.1.0-R708.1, build sha 427a430436)
+
+The 4 reworded ones: the opencode line gained the promptAsync wake; the grok line only pointed at the effort table, whose facts are now in the grok Launch profile row; the muse Effort row now carries the mapping pointer and "defaults to `high`" itself.
+
+# Evidence tokens across the whole skill (dates, versions, tests, docs, scripts, env vars, flags)
+
+dates: 21 distinct in old file, missing from new files: []; new: []
+versions: 30 distinct in old file, missing from new files: []; new: []
+tests: 9 distinct in old file, missing from new files: []; new: []
+docs: 16 distinct in old file, missing from new files: []; new: []
+bin: 29 distinct in old file, missing from new files: []; new: []
+env vars: 32 distinct in old file, missing from new files: ['DEFAULT_BEAT_TIMEOUT_MS']; new: []
+flags: 35 distinct in old file, missing from new files: []; new: []
+state/config paths: 9 distinct in old file, missing from new files: []; new: []
+
+DEFAULT_BEAT_TIMEOUT_MS is stated by its owner, which the core points to:
+$ bin/fm-spawn.sh --help
+command is a strict addition and is governed by three rules, which the
+harness-adapters skill summarizes and points back here for:
+  - It runs only when `agent-presence` is on the worker's PATH, so a home with
+    no bridge-axi installed is a silent no-op rather than a broken hook. This
+    is an OPTIONAL dependency firstmate is allowed to lose.
+  - Its output is discarded and its status is swallowed, exactly like the
+    busy-state commands beside it, so a refused or failing beat cannot fail
+    the harness's own turn. That wrapper bounds the beat's OUTPUT and STATUS,
+    not its DURATION: the duration bound has one owner, bridge-axi, which caps
+    every beat at its DEFAULT_BEAT_TIMEOUT_MS of 2000 ms and applies that cap
+    to any rail configured slower.
+  - Firstmate passes NOTHING about the work. The consumer identity and the
+    subject (pr/branch/item) are resolved by the CLI from the worker's own
+    session and worktree, so no presence field is text firstmate typed.
+
+# Sizes
+11116 .agents/skills/harness-adapters/claude-code.md
+ 3729 .agents/skills/harness-adapters/codex.md
+10520 .agents/skills/harness-adapters/cursor.md
+10434 .agents/skills/harness-adapters/grok.md
+ 5337 .agents/skills/harness-adapters/kimi.md
+ 9250 .agents/skills/harness-adapters/muse.md
+ 3407 .agents/skills/harness-adapters/opencode.md
+ 4532 .agents/skills/harness-adapters/pi.md
+19985 .agents/skills/harness-adapters/SKILL.md
+78310 total
+AGENTS.md at 1010e3e: d1e42ee32ddf8213  at 58521fa: d1e42ee32ddf8213

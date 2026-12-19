@@ -1,0 +1,19 @@
+$ bin/fm-doc-audience-check.sh   # as shipped
+fm-doc-audience-check: ok surfaces=78 local_links=331
+exit=0
+
+# drop the codex.md entry from the inventory
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/codex.md
+exit=1
+
+# add a new tracked aider.md harness file without classifying it
+fm-doc-audience-check: unclassified: .agents/skills/harness-adapters/aider.md
+exit=1
+
+# break the core table link (codex.md -> codecs.md)
+fm-doc-audience-check: unresolved local link in .agents/skills/harness-adapters/SKILL.md: codecs.md
+exit=1
+
+# restored
+fm-doc-audience-check: ok surfaces=78 local_links=331
+exit=0
