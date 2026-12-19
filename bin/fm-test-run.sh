@@ -1069,8 +1069,6 @@ families_for_changed_path() {
       printf '%s\n' live-harness-optin
       ;;
     .agents/skills/*/*.md)
-      # A skill's SKILL.md, or a reference file it reads on demand beside it
-      # (harness-adapters keeps one file per harness).
       printf '%s\n' pure-contract-unit
       ;;
     .github/workflows/ci.yml|.no-mistakes.yaml)

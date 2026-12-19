@@ -186,6 +186,7 @@ test_changed_dependency_selection_and_unmapped_failure() {
   printf '\n' >>"$repo/.agents/skills/example/reference.md"
   listed=$(cd "$repo" && bin/fm-test-run.sh --list --changed --base HEAD)
   assert_contains "$listed" "tests/fm-ask-user-authority.test.sh" "skill reference file selects pure contract coverage"
+  assert_not_contains "$listed" "tests/fm-pr-merge.test.sh" "skill reference file over-selected an unrelated family"
   git -C "$repo" add .agents
   git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -qm skill-reference-change
 
