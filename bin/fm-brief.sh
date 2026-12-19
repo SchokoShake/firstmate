@@ -97,11 +97,11 @@
 # declared-external-wait verb (FM_CLASSIFY_PAUSED_VERB, default "paused") from
 # "blocked:": pause for a known external wait expected to clear on its own,
 # blocked when firstmate must act.
-# Ship tasks include a project-memory section so durable project-intrinsic
-# learnings can be committed to AGENTS.md through the project's delivery path;
-# it carries the AGENTS.md authoring bar (widely useful knowledge only, pointers
-# over copied detail) and has the crewmate add the fm-ensure-agents-md.sh
-# self-governance section when a touched project AGENTS.md lacks it.
+# Ship tasks include a project-memory section that keeps a project AGENTS.md a
+# short operating file rather than a feature description, and has the crewmate
+# run fm-ensure-agents-md.sh as its last step before its final commit; that
+# helper owns the full contract, its self-governance section, and the byte
+# budget it enforces, and the crewmate cuts rather than works around a refusal.
 # Refuses to overwrite an existing brief.
 set -eu
 
@@ -753,11 +753,11 @@ $IDENTITY_RULE
 $PEER_SECTION
 
 # Project memory
-If \`AGENTS.md\` or \`CLAUDE.md\` already exists, or if this task produced durable project-intrinsic knowledge, run \`$FM_ROOT/bin/fm-ensure-agents-md.sh .\` in the worktree.
-Record only project knowledge useful to almost every future session.
-For anything the codebase already shows, prefer a pointer to the authoritative file, command, or doc over copying the detail.
-If you touch a project \`AGENTS.md\` that lacks \`## Maintaining this file\`, add that short self-governance section from \`$FM_ROOT/bin/fm-ensure-agents-md.sh\` in the same pass.
-Keep it proportionate: skip \`AGENTS.md\` edits for trivial tasks that produced no durable project knowledge.
+A project \`AGENTS.md\` (\`CLAUDE.md\` links to it) is a short operating file, not a feature description: it holds only what almost every session needs and the code cannot show - what the project is, commands, hard rules, pitfalls that already cost someone time, and a short map.
+How a feature works, feature lists or history, design narrative, numbers or measurements, and long option lists belong in the code, tests, PR, README, or a \`docs/\` file, with at most a one-line pointer from \`AGENTS.md\` saying when to read it.
+A normal feature change does not touch \`AGENTS.md\`: add a line only for a new command, hard rule, or pitfall the next worker would otherwise hit, and cut something when the file nears its budget.
+If \`AGENTS.md\` or \`CLAUDE.md\` exists, or this task produced such a line, run \`$FM_ROOT/bin/fm-ensure-agents-md.sh .\` in the worktree as your last step before your final commit; it adds the canonical \`## Maintaining this file\` section when missing and enforces the byte budget.
+If it refuses, cut before adding: shorten \`AGENTS.md\` until the helper passes, and never work around the refusal.
 
 $DECISIONS_BLOCK$LOOKOUT_REVIEW_BLOCK$DOD
 EOF

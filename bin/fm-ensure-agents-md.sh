@@ -10,6 +10,14 @@
 # Refuses a case-variant real memory file such as a lowercase agents.md, whose
 # CLAUDE.md symlink would carry an uppercase literal target that dangles on a
 # case-sensitive filesystem (issue #389).
+# Enforces the AGENTS.md byte budget (AGENTS_MD_BUDGET) on every successful
+# run: it exits non-zero, naming the size to cut to, when AGENTS.md is over the
+# budget AND larger than the memory file where this branch left the default
+# branch (git merge-base HEAD origin/HEAD: AGENTS.md there, else a real
+# CLAUDE.md there, else none). A file already over the budget may stay or
+# shrink but never grow on a branch; one under it may never cross it.
+# When origin/HEAD or that merge-base cannot be resolved, the budget alone
+# applies. The file changes the run made stay in place for the worker to cut.
 # This is a worktree utility for crewmates, not a supervision script, so it does
 # not call fm-guard.sh.
 # Usage: fm-ensure-agents-md.sh [repo-or-worktree-dir]
@@ -34,16 +42,61 @@ cd "$DIR"
 
 AGENTS=AGENTS.md
 CLAUDE=CLAUDE.md
+AGENTS_MD_BUDGET=12000
 
 write_maintenance_section() {
-  cat <<'EOF'
+  cat <<EOF
 ## Maintaining this file
 
-Keep this file for knowledge useful to almost every future agent session in this project.
-Do not repeat what the codebase already shows; point to the authoritative file or command instead.
-Prefer rewriting or pruning existing entries over appending new ones.
-When updating this file, preserve this bar for all agents and keep entries concise.
+This file holds only what almost every session needs and the code cannot show: what the project is in one short paragraph, plain commands to set up, test, lint, and run, hard rules, pitfalls that already cost someone time, and a short map with one line per folder or entry point.
+It never holds how a feature works, feature lists or history, design narrative, balance numbers or measurement results, or long tool option lists; those live in the code, tests, PRs, the README, or a \`docs/\` file with a one-line pointer here saying when to read it.
+A normal feature change does not touch this file: add a line only for a new command, hard rule, or pitfall the next session would otherwise hit, and cut something when the file nears its budget.
+Budget: $AGENTS_MD_BUDGET bytes; a file over it may shrink but never grow, and one under it may not cross it, so cut before adding.
 EOF
+}
+
+# Print the size in bytes of the memory file where this branch left the default
+# branch: AGENTS.md at git merge-base HEAD origin/HEAD, else a real (non-symlink)
+# CLAUDE.md there, else 0. Returns non-zero when origin/HEAD or that merge-base
+# cannot be resolved, so the caller applies the budget alone.
+fork_point_size() {
+  local base path entry
+  base=$(git merge-base HEAD origin/HEAD 2>/dev/null) || return 1
+  for path in "$AGENTS" "$CLAUDE"; do
+    entry=$(git ls-tree -l "$base" -- "$path" 2>/dev/null) || return 1
+    case "$entry" in
+      100644\ *|100755\ *)
+        printf '%s\n' "$entry" | awk '{ print $4 }'
+        return 0
+        ;;
+    esac
+  done
+  echo 0
+}
+
+# Refuse an AGENTS.md that is over the budget and larger than where this branch
+# left the default branch.
+enforce_budget() {
+  local size base limit
+  size=$(wc -c < "$AGENTS" | tr -d '[:space:]')
+  [ "$size" -gt "$AGENTS_MD_BUDGET" ] || return 0
+  if base=$(fork_point_size); then
+    [ "$size" -gt "$base" ] || return 0
+    limit=$base
+    [ "$limit" -ge "$AGENTS_MD_BUDGET" ] || limit=$AGENTS_MD_BUDGET
+    echo "over budget: AGENTS.md in $DIR is $size bytes, over the $AGENTS_MD_BUDGET-byte budget and larger than the $base bytes where this branch left the default branch; cut it to $limit bytes or less before adding anything" >&2
+  else
+    echo "over budget: AGENTS.md in $DIR is $size bytes, over the $AGENTS_MD_BUDGET-byte budget (no point where this branch left the default branch to compare against); cut it to $AGENTS_MD_BUDGET bytes or less before adding anything" >&2
+  fi
+  echo "cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md" >&2
+  exit 1
+}
+
+# Report a successful run, then hold the result to the budget.
+finish() {
+  echo "$1"
+  enforce_budget
+  exit 0
 }
 
 write_maintenance_section_with_eol() {
@@ -85,9 +138,23 @@ write_skeleton() {
   cat > "$AGENTS" <<'EOF'
 # Project agent memory
 
-This file is the project's committed home for project-intrinsic agent knowledge: build, test, release, architecture, and sharp-edge notes that should travel with the code.
+<!-- What this project is, in one short paragraph. -->
 
-- Add durable project-specific notes here as they are discovered through real work.
+## Commands
+
+<!-- Plain commands to set up, test, lint, and run. -->
+
+## Hard rules
+
+<!-- Rules every change must follow. -->
+
+## Pitfalls
+
+<!-- Mistakes that already cost someone time. -->
+
+## Map
+
+<!-- One line per folder or entry point, pointing where to look. -->
 EOF
   ensure_maintenance_section
 }
@@ -144,11 +211,9 @@ if [ -e "$AGENTS" ]; then
     if is_correct_claude_symlink; then
       ensure_maintenance_section
       if [ "$MAINT_INJECTED" -eq 1 ]; then
-        echo "updated: added ## Maintaining this file to AGENTS.md in $DIR"
-      else
-        echo "unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in $DIR"
+        finish "updated: added ## Maintaining this file to AGENTS.md in $DIR"
       fi
-      exit 0
+      finish "unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in $DIR"
     fi
     echo "conflict: CLAUDE.md is a symlink in $DIR but does not point to AGENTS.md" >&2
     exit 1
@@ -157,11 +222,9 @@ if [ -e "$AGENTS" ]; then
     ensure_maintenance_section
     ln -s "$AGENTS" "$CLAUDE"
     if [ "$MAINT_INJECTED" -eq 1 ]; then
-      echo "updated: added ## Maintaining this file to AGENTS.md and symlinked CLAUDE.md -> AGENTS.md in $DIR"
-    else
-      echo "symlinked: CLAUDE.md -> AGENTS.md in $DIR"
+      finish "updated: added ## Maintaining this file to AGENTS.md and symlinked CLAUDE.md -> AGENTS.md in $DIR"
     fi
-    exit 0
+    finish "symlinked: CLAUDE.md -> AGENTS.md in $DIR"
   fi
   if [ -f "$CLAUDE" ]; then
     echo "conflict: both AGENTS.md and CLAUDE.md are real files in $DIR; reconcile them manually" >&2
@@ -174,8 +237,7 @@ fi
 if [ -L "$CLAUDE" ]; then
   if is_correct_claude_symlink; then
     write_skeleton
-    echo "created: AGENTS.md and kept CLAUDE.md -> AGENTS.md in $DIR"
-    exit 0
+    finish "created: AGENTS.md and kept CLAUDE.md -> AGENTS.md in $DIR"
   fi
   echo "conflict: CLAUDE.md is a symlink in $DIR but AGENTS.md is missing and the link does not point to AGENTS.md" >&2
   exit 1
@@ -186,8 +248,7 @@ if [ -e "$CLAUDE" ]; then
     mv "$CLAUDE" "$AGENTS"
     ensure_maintenance_section
     ln -s "$AGENTS" "$CLAUDE"
-    echo "promoted: moved CLAUDE.md to AGENTS.md and symlinked CLAUDE.md -> AGENTS.md in $DIR"
-    exit 0
+    finish "promoted: moved CLAUDE.md to AGENTS.md and symlinked CLAUDE.md -> AGENTS.md in $DIR"
   fi
   echo "conflict: CLAUDE.md exists in $DIR but is not a regular file or symlink" >&2
   exit 1
@@ -195,4 +256,4 @@ fi
 
 write_skeleton
 ln -s "$AGENTS" "$CLAUDE"
-echo "created: AGENTS.md and CLAUDE.md -> AGENTS.md in $DIR"
+finish "created: AGENTS.md and CLAUDE.md -> AGENTS.md in $DIR"
