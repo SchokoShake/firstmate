@@ -169,10 +169,51 @@ test_aborted_spawn_keeps_a_dirty_lease() {
   pass "fm-spawn: an aborted spawn keeps the lease on a slot with uncommitted work rather than discarding it"
 }
 
+# Whether the real keep-warm Stop hook takes <copy> for a live home, as a session
+# holding that copy's lock would run it: the hook writes its owner record only
+# past the scope check it shares with the watcher auto-arm.
+keepwarm_claims() {  # <copy>
+  rm -f "$1/state/.claude-keepwarm-owner"
+  # shellcheck disable=SC2016 # $$, $FM_HOME, and $HOOK expand inside the fake harness child
+  env -u FM_STATE_OVERRIDE -u FM_CONFIG_OVERRIDE -u CLAUDE_CODE_ENTRYPOINT \
+    FM_ROOT_OVERRIDE="$1" FM_HOME="$1" HOOK="$ROOT/bin/fm-claude-keepwarm.sh" "$TMP_ROOT/claude" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      "$HOOK" < /dev/null
+      exit 0
+    '
+  [ -e "$1/state/.claude-keepwarm-owner" ]
+}
+
+test_spawn_strips_a_retired_home_marker() {
+  local dir id=lease-marker-l6 project slot out rc
+  dir=$(make_case marker "$id")
+  project="$dir/project"
+  slot="$dir/pool/1/project"
+  ln -s /bin/bash "$TMP_ROOT/claude"
+  mkdir "$project/bin"
+  : > "$project/bin/tool"
+  : > "$project/AGENTS.md"
+  printf 'state/\n.fm-secondmate-home\n' > "$project/.gitignore"
+  git -C "$project" add -A
+  git -C "$project" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qm home-shape
+  git -C "$project" push --quiet origin main
+  git -C "$slot" checkout --quiet --detach main
+  mkdir "$slot/state"
+  printf 'retired-mate\n' > "$slot/.fm-secondmate-home"
+  keepwarm_claims "$slot" || fail "the leftover marker no longer makes the copy pass for a home, so this case proves nothing"
+  printf '%s\n' "$slot" > "$dir/queue"
+  out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off)
+  rc=$?
+  expect_code 0 "$rc" "a spawn into a retired secondmate home's slot"$'\n'"$out"
+  ! keepwarm_claims "$slot" || fail "the worker's copy still passes for a live home, so its idle session gets keep-warm turns"
+  pass "fm-spawn: a worker in a retired secondmate home's slot is not taken for that home"
+}
+
 test_fresh_spawn_takes_a_durable_lease
 test_spawn_skips_a_slot_another_record_names
 test_spawn_gives_up_when_every_leased_slot_is_named
 test_aborted_spawn_hands_back_a_clean_lease
 test_aborted_spawn_keeps_a_dirty_lease
+test_spawn_strips_a_retired_home_marker
 
 echo "# all fm-spawn-lease tests passed"

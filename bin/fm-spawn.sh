@@ -271,6 +271,10 @@
 # A spawn that stops before publishing its record hands its lease back, except
 # for a slot with uncommitted changes, which keeps its lease and is named for a
 # deliberate release rather than discarded.
+# A ship or scout launch, fresh or relaunched, first deletes any
+# .fm-secondmate-home marker from its copy: retiring a secondmate hands its home
+# back to the pool with that gitignored marker still in place, and every script
+# and hook that reads it would take the worker for that home's live session.
 # When the home session's frozen trace-context decision is enabled (see
 # docs/configuration.md and bin/fm-trace-context-lib.sh), the meta also records
 # one W3C traceparent= carrier, the same value injected into the pane as
@@ -2691,6 +2695,9 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
 fi
 if [ "$RELAUNCH" -eq 0 ] && [ "$KIND" != secondmate ]; then
   freshen_spawn_worktree_base "$WT" || exit 1
+fi
+if [ "$KIND" != secondmate ]; then
+  rm -f -- "$WT/$SUB_HOME_MARKER" || exit 1
 fi
 
 # Per-task temp root: /tmp/fm-<id>/ with Go's build temp nested at gotmp/. Go won't
