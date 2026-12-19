@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Behavioral coverage for the visible startup-memory budget, its safe parser,
-# accounting command, primary-to-secondmate convergence, and exact reread bytes.
+# accounting command, the primary's over-budget start-up line,
+# primary-to-secondmate convergence, and exact reread bytes.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -204,6 +205,42 @@ test_budget_accounting_reports_all_three_files_and_safe_failure() {
   pass "budget accounting sums the three startup files and reports safe failures"
 }
 
+# Every session start prints the memory files in full, so an overflow must be
+# visible there: one bootstrap line on a primary, silent within budget, and
+# never from a secondmate, whose overflow the primary's /stow cascade accounts.
+test_primary_bootstrap_reports_memory_over_budget() {
+  local rec root home fakebin out second
+  rec=$(new_bootstrap_world over-budget)
+  root=${rec%%|*}
+  home=${rec#*|}
+  fakebin=$(make_fake_toolchain "$TMP_ROOT/over-budget")
+  printf '10\n' > "$home/config/startup-memory-budget"
+  printf 'abc\n' > "$home/data/captain.md"
+  printf 'abcdef\n' > "$home/data/captain-shared.md"
+
+  out=$(run_bootstrap "$root" "$home" "$fakebin")
+  [ -z "$out" ] || fail "memory within budget should leave bootstrap quiet, got: $out"
+
+  printf 'abcdefabcdefabcdefabcdef\n' > "$home/data/learnings.md"
+  out=$(run_bootstrap "$root" "$home" "$fakebin")
+  [ "$out" = "STARTUP_MEMORY_BUDGET: over budget - data/captain.md, captain-shared.md, and learnings.md estimate 14 of 10 tokens; curate with /stow" ] \
+    || fail "an over-budget primary did not get exactly one start-up line naming the estimate and the budget, got: $out"
+  out=$(PATH="$fakebin:$BASE_PATH" FM_BACKEND=tmux FM_HOME="$home" FM_ROOT_OVERRIDE="$root" \
+    FM_BOOTSTRAP_DETECT_ONLY=1 "$BOOTSTRAP")
+  assert_not_contains "$out" "over budget" "a detect-only bootstrap, as a re-emit runs it, repeated the over-budget line"
+
+  second="$TMP_ROOT/over-budget/secondmate"
+  mkdir -p "$second/config" "$second/data" "$second/state"
+  printf '%s\n' sm > "$second/.fm-secondmate-home"
+  printf '10\n' > "$second/config/startup-memory-budget"
+  cp "$home/data/captain.md" "$home/data/learnings.md" "$second/data/"
+  assert_contains "$(FM_HOME="$second" "$BUDGET" report)" 'budget_status=over-budget' \
+    "the secondmate fixture is not over budget, so its silence proves nothing"
+  out=$(run_bootstrap "$root" "$second" "$fakebin")
+  assert_not_contains "$out" "over budget" "a secondmate bootstrap reported its own memory over budget"
+  pass "a locked primary start reports memory over budget in one line and stays quiet otherwise"
+}
+
 new_propagation_world() {
   local world=$1 root="$1/root" home="$1/home" sm="$1/sm" head
   mkdir -p "$home/config" "$home/data" "$home/state" "$root/bin"
@@ -320,6 +357,7 @@ test_primary_budget_converges_with_exact_reread_and_safe_failures() {
 test_primary_bootstrap_materializes_visible_default
 test_safe_parser_rejects_ambiguous_and_unsafe_values
 test_budget_accounting_reports_all_three_files_and_safe_failure
+test_primary_bootstrap_reports_memory_over_budget
 test_primary_budget_converges_with_exact_reread_and_safe_failures
 
 echo '# all fm-startup-memory-budget tests passed'

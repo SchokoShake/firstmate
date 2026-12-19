@@ -178,9 +178,12 @@
 #   - Every in-flight row: id, kind, repo, hold kind, and title.
 #   - Every live captain hold, in flight or queued, under decisions_waiting:
 #     id, repo, a shorter title, and the first sentence of its hold reason.
-#   - A captain hold whose deadline has passed, in flight or queued, is listed
-#     by id under lapsed, never dropped, and withheld from the dispatchable-now
-#     listing through the ready path bin/fm-ready.sh owns.
+#   - A captain hold whose deadline has passed, in flight or queued, is counted
+#     under lapsed with the commands that list it (bin/fm-ready.sh --lapsed for
+#     the queued ones), never dropped, and withheld from the dispatchable-now
+#     listing through the ready path bin/fm-ready.sh owns. A count rather than
+#     every id, because a busy home carried 84 of them and they are captain
+#     questions this turn does not answer.
 #   - Every other held row not in flight - parked, external, time-gated, or
 #     unkinded with no deadline - is a count by hold kind and by repo, because none of them is actionable at
 #     startup and their reasons were the largest part of the old digest.
@@ -215,11 +218,17 @@
 # pr, worktree or home, endpoint presence) and its last status line. An
 # endpoint that exists but holds no agent (a Herdr pane restored after a
 # restart, bin/fm-backend.sh fm_backend_endpoint_agentless) reads dead.
-# FM_SESSION_START_STATUS_TAIL, default 1, sets how many status lines print and
-# bin/fm-line-cap-lib.sh bounds how long each may be. Both bounds are safe
-# because the section prints the commands that read every meta field and older
-# status lines, and AGENTS.md section 8 treats a status line as a wake EVENT
-# rather than current state - bin/fm-crew-state.sh owns current state.
+# A ship or scout whose worker last reported done, paused, or captain-held
+# (read past firstmate's own memos, bin/fm-classify-lib.sh last_status_line)
+# is waiting on a merge, the captain, or an external event, so it prints as ONE
+# line under Waiting - kind, mode, yolo, pr, endpoint presence, and its last
+# status line capped at WAITING_STATUS_CAP - instead of a block; its worktree
+# is one printed command away. Every other task keeps its block.
+# FM_SESSION_START_STATUS_TAIL, default 1, sets how many status lines a block
+# prints and bin/fm-line-cap-lib.sh bounds how long each may be. Both bounds
+# are safe because the section prints the commands that read every meta field
+# and older status lines, and AGENTS.md section 8 treats a status line as a
+# wake EVENT rather than current state - bin/fm-crew-state.sh owns current state.
 #
 # MACHINE RESTART: printed first in the fleet digest, and only when the machine
 # restarted since the last locked start or a restart's stopped workers are still
@@ -241,6 +250,10 @@
 # retired their busy generation) and the tasks whose harness keeps no busy
 # generation, for which it says it cannot tell the two apart; `revive --stopped-by-restart` brings back neither, and
 # revive <id> brings back a chosen one. Nothing here brings a worker back.
+# A lean re-emit prints each of those groups as one line of ids plus the same
+# revive commands, because the conversation summary still holds the per-task
+# detail and the restart section repeats on every compaction until the workers
+# are back.
 #
 # PROJECT REGISTRY: one line per data/projects.md entry - its name and posture
 # as written plus the first clause of its description - and its short "sub"
@@ -291,7 +304,8 @@
 #             conversation summary still describes the fleet, and the turn after
 #             it acts on very little: it reprints the lock, bootstrap, wake queue
 #             with its OPEN DECISIONS and UNREAD STATUS, the supervision block,
-#             any MACHINE RESTART section, the AFK line, public commitments,
+#             any MACHINE RESTART section (its stopped workers as ids), the AFK
+#             line, public commitments,
 #             network checks, data/captain.md, and data/captain-shared.md, and
 #             nothing else. FLEET STATE becomes a count of the recorded work, the
 #             ids of status logs without a meta (bounded, with the command that
@@ -446,6 +460,8 @@ PRIMARY_HARNESS=$("$SCRIPT_DIR/fm-harness.sh" 2>/dev/null || printf unknown)
 . "$SCRIPT_DIR/fm-wake-lib.sh"
 # shellcheck source=bin/fm-line-cap-lib.sh
 . "$SCRIPT_DIR/fm-line-cap-lib.sh"
+# shellcheck source=bin/fm-classify-lib.sh
+. "$SCRIPT_DIR/fm-classify-lib.sh"
 # shellcheck source=bin/fm-captain-hold-lib.sh
 . "$SCRIPT_DIR/fm-captain-hold-lib.sh"
 # shellcheck source=bin/fm-nm-run-lib.sh
@@ -470,8 +486,8 @@ QUEUED_LIMIT=${FM_SESSION_START_QUEUED_LIMIT:-20}
 case "$QUEUED_LIMIT" in ''|*[!0-9]*|0) QUEUED_LIMIT=20 ;; esac
 BACKLOG_FIELDS=blocked_by,hold_kind,hold_reason,hold_until,held
 # Where THIS digest shows a withheld row: tasks-axi has already dropped it from
-# `--state held`, so the pointer names the digest's own lapsed listing.
-LAPSED_POINTER='listed by id under lapsed above'
+# `--state held`, so the pointer names the digest's own lapsed count.
+LAPSED_POINTER='counted under lapsed above'
 # Per-field byte caps for the backlog projection (see BACKLOG DIGEST above).
 TITLE_CAP=80
 DECISION_TITLE_CAP=60
@@ -479,6 +495,8 @@ DECISION_ASK_CAP=160
 PROJECT_CLAUSE_CAP=100
 # Status logs without a meta named by id in the lean re-emit's FLEET STATE.
 ORPHAN_ID_LIMIT=10
+# The status cap on a waiting task's one line (see WORK UNDER WAY above).
+WAITING_STATUS_CAP=120
 
 RULE='================================================================================'
 SUBRULE='--------------------------------------------------------------------------------'
@@ -693,7 +711,7 @@ function first_sentence(raw,    s) {
 function empty(v) { return v == "" || v == "-" || v == "none" }
 BEGIN {
   nl = split(ENVIRON["FM_SESSION_START_LAPSED_IDS"], lapsed_list, "\n")
-  for (i = 1; i <= nl; i++) if (lapsed_list[i] != "") { lapsed_ids = lapsed_ids (lapsed_n++ ? "," : "") lapsed_list[i] }
+  for (i = 1; i <= nl; i++) if (lapsed_list[i] != "") lapsed_n++
 }
 /^@@group / { group = $2; rows = 0; skip = 0; next }
 skip { next }
@@ -715,7 +733,7 @@ rows && /^  / {
   hold = val("hold_kind")
   if (group == "in_flight") {
     in_flight[++in_flight_n] = q(id) "," q(kind) "," q(repo) "," q(empty(hold) ? "-" : hold) "," q(title_of(val("title"), title_cap))
-    if (hold == "captain" && val("held") == "no" && !empty(val("hold_until"))) flight_lapsed_ids = flight_lapsed_ids (flight_lapsed_n++ ? "," : "") id
+    if (hold == "captain" && val("held") == "no" && !empty(val("hold_until"))) flight_lapsed_n++
   } else if (group == "held") {
     if (hold == "captain") {
       decisions[++decisions_n] = q(id) "," q(repo) "," q(title_of(val("title"), decision_title_cap)) "," q(first_sentence(val("hold_reason")))
@@ -752,11 +770,10 @@ END {
     print "fetch full hold reasons: " fetch_held
   } else print "decisions_waiting: []"
   if (flight_lapsed_n + lapsed_n) {
-    lapsed_fields = " --fields hold_kind,hold_reason,hold_until,held"
     print "(captain holds past their deadline: still unanswered, never dispatchable)"
-    printf "lapsed[%d]: %s\n", flight_lapsed_n + lapsed_n, flight_lapsed_ids ((flight_lapsed_n && lapsed_n) ? "," : "") lapsed_ids
-    if (lapsed_n) print "fetch their titles and reasons: tasks-axi list --file " path " --state queued" lapsed_fields
-    if (flight_lapsed_n) print "fetch the in-flight ones: tasks-axi list --file " path " --state in_flight" lapsed_fields
+    printf "lapsed: %d (%d queued, %d in flight)\n", flight_lapsed_n + lapsed_n, lapsed_n, flight_lapsed_n
+    if (lapsed_n) print "list the queued ones: bin/fm-ready.sh --file " path " --lapsed"
+    if (flight_lapsed_n) print "list the in-flight ones (held: no): tasks-axi list --file " path " --state in_flight --fields hold_kind,hold_reason,hold_until,held"
   }
   if (other_n) {
     line = ""
@@ -852,14 +869,16 @@ print_status_tail() {
 # fm_meta_get's semantics (the last line for a key wins, its value is everything
 # after the first "="), because a busy home has dozens of metas and a getter per
 # field would cost several processes each inside a hook-bound startup.
-print_meta_recovery_fields() {  # <meta-file>
-  LC_ALL=C awk '
+# With "line" it prints only the first line: kind, mode, yolo, and pr.
+print_meta_recovery_fields() {  # <meta-file> [line]
+  LC_ALL=C awk -v only_line="${2:-}" '
     { key = $0; sub(/=.*/, "", key); last[key] = substr($0, length(key) + 2) }
     END {
       line = "kind=" ((last["kind"] != "") ? last["kind"] : "-")
       n = split("mode yolo pr", fields, " ")
       for (i = 1; i <= n; i++) if (last[fields[i]] != "") line = line " " fields[i] "=" last[fields[i]]
       print line
+      if (only_line == "line") exit
       if (last["worktree"] != "") print "worktree=" last["worktree"]
       if (last["home"] != "") print "home=" last["home"]
     }
@@ -909,11 +928,48 @@ print_fleet_pointers() {
   print_backlog_pointer
 }
 
+# endpoint_verdict <meta-file> <id>: one cheap presence read of the task's
+# recorded endpoint. Sets ENDPOINT_WORD (alive, dead, or unknown) and
+# ENDPOINT_DETAIL (the backend and window it read, or why it read none).
+endpoint_verdict() {
+  local meta=$1 id=$2 window target backend
+  window=$(fm_meta_get "$meta" window)
+  if [ -z "$window" ]; then
+    ENDPOINT_WORD=unknown
+    ENDPOINT_DETAIL='no window recorded'
+    return 0
+  fi
+  target=$(fm_backend_target_of_meta "$meta")
+  backend=$(fm_backend_of_meta "$meta")
+  ENDPOINT_DETAIL="backend=$backend window=$window"
+  if ! fm_backend_target_exists "$backend" "${target:-$window}" "fm-$id"; then
+    ENDPOINT_WORD=dead
+  elif fm_backend_endpoint_agentless "$backend" "${target:-$window}"; then
+    ENDPOINT_WORD=dead
+    ENDPOINT_DETAIL="$ENDPOINT_DETAIL, no agent in it"
+  else
+    ENDPOINT_WORD=alive
+  fi
+}
+
+# task_is_waiting <meta-file> <status-file>: 0 when a ship or scout's worker
+# last reported done, paused, or captain-held, read past firstmate's own memos
+# through bin/fm-classify-lib.sh, so it is waiting on a merge, the captain, or
+# an external event rather than asking this turn for anything.
+task_is_waiting() {
+  local line
+  [ "$(fm_meta_get "$1" kind)" != secondmate ] || return 1
+  line=$(last_status_line "$2")
+  [ -n "$line" ] || return 1
+  [ "$(status_line_verb "$line")" = 'done' ] || status_is_paused_or_captain_held "$line"
+}
+
 # print_fleet_inventory: the full digest's FLEET STATE - the bounded backlog
 # projection, then every task's recovery fields, endpoint presence, and last
 # status line, then the status logs that have no meta.
 print_fleet_inventory() {
-  local meta id window target backend status META_FOUND ORPHAN_STATUS_FOUND
+  local meta id status line META_FOUND ORPHAN_STATUS_FOUND
+  local -a waiting=()
   print_backlog_compact "$DATA/backlog.md" "data/backlog.md"
 
   # The fields recovery reads first (AGENTS.md section 5): what the task is, how
@@ -925,25 +981,17 @@ print_fleet_inventory() {
     [ -f "$meta" ] || continue
     META_FOUND=1
     id=$(basename "$meta" .meta)
+    status="$STATE/$id.status"
+    endpoint_verdict "$meta" "$id"
+    if [ -f "$status" ] && task_is_waiting "$meta" "$status"; then
+      line=$(tail -n 1 "$status")
+      fm_cap_line_var "$line" "$WAITING_STATUS_CAP"
+      waiting+=("- $id: $(print_meta_recovery_fields "$meta" line); endpoint $ENDPOINT_WORD; $FM_LINE_CAP_LINE")
+      continue
+    fi
     printf '\n--- %s ---\n' "$id"
     print_meta_recovery_fields "$meta"
-
-    window=$(fm_meta_get "$meta" window)
-    target=$(fm_backend_target_of_meta "$meta")
-    if [ -n "$window" ]; then
-      backend=$(fm_backend_of_meta "$meta")
-      if ! fm_backend_target_exists "$backend" "${target:-$window}" "fm-$id"; then
-        printf 'endpoint: dead (backend=%s window=%s)\n' "$backend" "$window"
-      elif fm_backend_endpoint_agentless "$backend" "${target:-$window}"; then
-        printf 'endpoint: dead (backend=%s window=%s, no agent in it)\n' "$backend" "$window"
-      else
-        printf 'endpoint: alive (backend=%s window=%s)\n' "$backend" "$window"
-      fi
-    else
-      printf 'endpoint: unknown (no window recorded)\n'
-    fi
-
-    status="$STATE/$id.status"
+    printf 'endpoint: %s (%s)\n' "$ENDPOINT_WORD" "$ENDPOINT_DETAIL"
     if [ -f "$status" ]; then
       print_status_tail "$status"
     else
@@ -951,6 +999,12 @@ print_fleet_inventory() {
     fi
   done
   [ "$META_FOUND" -eq 1 ] || printf '(none)\n'
+  if [ "${#waiting[@]}" -gt 0 ]; then
+    subsection "Waiting (the worker last reported done, paused, or captain-held): one line each"
+    printf 'per task: kind, mode, yolo, pr, endpoint presence, and its last status line capped at %s characters; its worktree and the rest of its block: cat %s/<id>.meta\n' \
+      "$WAITING_STATUS_CAP" "$STATE"
+    printf '%s\n' "${waiting[@]}"
+  fi
 
   ORPHAN_STATUS_FOUND=0
   for status in "$STATE"/*.status; do
@@ -1036,6 +1090,27 @@ print_restart_section() {
   section "MACHINE RESTART"
   printf 'The machine restarted (noticed %s). Every local copy is untouched, and\n' "${detected:-at an earlier session start}"
   printf 'nothing brings a worker back on its own.\n'
+  if [ "$LEAN_REEMIT" -eq 1 ]; then
+    # After a compaction the conversation summary still holds the per-task
+    # detail the session start printed, so the list is ids only.
+    [ "${#stopped[@]}" -eq 0 ] || printf 'still stopped by it: %s\n' "${stopped[*]}"
+    [ "${#secondmates[@]}" -eq 0 ] \
+      || printf 'secondmates: %s - the startup secondmate check brings these back.\n' "${secondmates[*]}"
+    [ "${#before[@]}" -eq 0 ] \
+      || printf 'already stopped before it (revive --stopped-by-restart leaves these): %s\n' "${before[*]}"
+    [ "${#unarmed[@]}" -eq 0 ] \
+      || printf 'stopped, by it or before it cannot be told (revive --stopped-by-restart leaves these): %s\n' "${unarmed[*]}"
+    printf 'per task: kind and PR with cat %s/<id>.meta, last status with tail -n 1 %s/<id>.status; revive tells each worker what to run first\n' \
+      "$STATE" "$STATE"
+  else
+    print_restart_lists
+  fi
+  print_restart_commands
+}
+
+# print_restart_lists: the session start's per-task MACHINE RESTART listing.
+print_restart_lists() {
+  local id
   if [ "${#stopped[@]}" -gt 0 ]; then
     printf 'These workers stopped with it and are still stopped:\n'
     for id in "${stopped[@]}"; do
@@ -1059,6 +1134,10 @@ print_restart_section() {
       print_restart_task "$id"
     done
   fi
+}
+
+# print_restart_commands: the revive commands both MACHINE RESTART forms end with.
+print_restart_commands() {
   if [ "${#stopped[@]}" -gt 0 ]; then
     printf 'bring every one back: FM_HOME=%q %q revive --stopped-by-restart\n' "$FM_HOME" "$SCRIPT_DIR/fm-control.sh"
   fi

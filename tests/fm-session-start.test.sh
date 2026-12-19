@@ -22,8 +22,8 @@
 #   - status-tail bounding, default and FM_SESSION_START_STATUS_TAIL override
 #   - the per-line status-tail cap and its truncation marker
 #   - startup backlog projection: done rows dropped, in-flight, blocked, and
-#     live captain-hold rows listed with capped fields, lapsed holds listed by
-#     id, other held rows counted, the dispatchable queued listing bounded with
+#     live captain-hold rows listed with capped fields, lapsed holds counted
+#     with the commands that list them, other held rows counted, the dispatchable queued listing bounded with
 #     an exact disclosed remainder, and the busy-fixture digest's byte bound
 #   - the lean re-emit after a compaction on the busy fixture: the read-all
 #     instruction in its first 2 KB, everything the turn after a compaction acts
@@ -1446,9 +1446,10 @@ EOF
 }
 
 # Per task the digest prints the fields recovery reads first and leaves every
-# other meta field one printed command away.
+# other meta field one printed command away. A task whose worker last reported
+# done, paused, or captain-held is waiting, and prints as one line instead.
 test_work_under_way_prints_recovery_fields_and_fetches_the_rest() {
-  local rec root home fakebin out block
+  local rec root home fakebin out block waiting
   rec=$(new_world work-under-way)
   IFS='|' read -r root home fakebin <<EOF
 $rec
@@ -1463,9 +1464,20 @@ EOF
     printf 'tasktmp=/tmp/fm-task-w\nmodel=claude-opus-5-5\neffort=high\nbusy_gen=BUSY-GEN-FIELD\n'
     printf 'lease_holder=LEASE-HOLDER-FIELD\npr=https://example.invalid/o/r/pull/7\npr_head=PR-HEAD-FIELD\n'
   } > "$home/state/task-w.meta"
-  printf 'working: started\ndone: PR https://example.invalid/o/r/pull/7 checks green\n' > "$home/state/task-w.status"
+  printf 'working: started\nworking: implementing\n' > "$home/state/task-w.status"
   printf 'kind=scout\n' > "$home/state/task-nowin.meta"
   printf 'window=fm-sess:live\nkind=ship\n' > "$home/state/task-live.meta"
+  # Waiting: done with a firstmate memo after it, which the classification reads
+  # past and the line still shows; and a paused worker whose endpoint is alive.
+  printf 'window=fm-sess:dead\nkind=ship\nmode=direct-PR\nyolo=on\npr=https://example.invalid/o/r/pull/9\nworktree=%s/pool/4/proj\n' \
+    "$home" > "$home/state/task-merge.meta"
+  printf 'working: started\ndone: PR https://example.invalid/o/r/pull/9\nnote: firstmate: rechecked: PR 9 unchanged; waits on the captain\n' \
+    > "$home/state/task-merge.status"
+  printf 'window=fm-sess:live\nkind=scout\nworktree=%s/pool/5/proj\n' "$home" > "$home/state/task-wait.meta"
+  printf 'paused: waiting on the upstream release\n' > "$home/state/task-wait.status"
+  # Not waiting: an open decision stays a block even with a memo after it.
+  printf 'window=fm-sess:dead\nkind=ship\nworktree=%s/pool/6/proj\n' "$home" > "$home/state/task-ask.meta"
+  printf 'needs-decision: which shape\nnote: firstmate: asked the captain\n' > "$home/state/task-ask.status"
 
   out=$(run_session_start "$home" "$root" "$fakebin:$BASE_PATH")
   block=$(printf '%s\n' "$out" | awk '/^--- task-w ---$/ { on = 1; next } on && /^$/ { exit } on')
@@ -1474,8 +1486,7 @@ EOF
     "the task block dropped its kind, mode, yolo, or PR"
   assert_contains "$block" "worktree=$home/pool/3/proj" "the task block dropped where its work lives"
   assert_contains "$block" "endpoint: dead (backend=tmux window=fm-sess:dead)" "the task block dropped its endpoint presence"
-  assert_contains "$block" "status: done: PR https://example.invalid/o/r/pull/7 checks green" \
-    "the task block dropped its last status line"
+  assert_contains "$block" "status: working: implementing" "the task block dropped its last status line"
   assert_not_contains "$out" "BUSY-GEN-FIELD" "a meta field recovery does not read first leaked into the digest"
   assert_not_contains "$out" "LEASE-HOLDER-FIELD" "a meta field recovery does not read first leaked into the digest"
   assert_not_contains "$out" "PR-HEAD-FIELD" "a meta field recovery does not read first leaked into the digest"
@@ -1488,8 +1499,23 @@ EOF
   assert_contains "$block" "endpoint: unknown (no window recorded)" "a meta with no window was not flagged for recovery"
   assert_contains "$block" "status: (no status file yet)" "a task with no status log was not disclosed"
   assert_contains "$out" "endpoint: alive (backend=tmux window=fm-sess:live)" "the live task's endpoint was not read as alive"
+  block=$(printf '%s\n' "$out" | awk '/^--- task-ask ---$/ { on = 1; next } on && /^$/ { exit } on')
+  assert_contains "$block" "worktree=$home/pool/6/proj" "a task with an open decision lost its block behind a memo"
 
-  pass "work under way prints the recovery fields per task and the commands that fetch the rest"
+  waiting=$(printf '%s\n' "$out" | awk '/^Waiting [(]/ { on = 1; next } on && /^$/ { exit } on')
+  assert_contains "$waiting" "- task-merge: kind=ship mode=direct-PR yolo=on pr=https://example.invalid/o/r/pull/9; endpoint dead; note: firstmate: rechecked: PR 9 unchanged; waits on the captain" \
+    "a task whose worker reported done was not one line with its PR, endpoint, and last status"
+  assert_contains "$waiting" "- task-wait: kind=scout; endpoint alive; paused: waiting on the upstream release" \
+    "a paused task was not one line with its endpoint and last status"
+  assert_contains "$waiting" "the rest of its block: cat $home/state/<id>.meta" \
+    "the waiting lines did not point at the command that reads their worktree"
+  assert_not_contains "$out" "--- task-merge ---" "a waiting task still printed a block"
+  assert_not_contains "$out" "--- task-wait ---" "a waiting task still printed a block"
+  assert_not_contains "$out" "$home/pool/4/proj" "a waiting task's line carried its worktree"
+  assert_not_contains "$waiting" "task-w:" "a working task was listed as waiting"
+  assert_not_contains "$waiting" "task-ask" "a task with an open decision was listed as waiting"
+
+  pass "work under way prints the recovery fields per task, one line per waiting task, and the commands that fetch the rest"
 }
 
 # The registry prints one line per project: the entry's name and posture as
@@ -1568,11 +1594,11 @@ EOF
   assert_contains "$out" "bounded backlog projection (tasks-axi;" "the busy digest did not use the real tasks-axi projection"
   assert_contains "$out" "in_flight[20]{" "the busy digest did not list every in-flight row"
   assert_contains "$out" "decisions_waiting[18]{" "the busy digest did not list every live captain decision"
-  assert_contains "$out" "lapsed[20]: " "the busy digest did not list every lapsed captain hold"
+  assert_contains "$out" "lapsed: 20 (20 queued, 0 in flight)" "the busy digest did not count every lapsed captain hold"
   assert_contains "$out" "held_other[74] (parked 69, external 1, time-gated 4;" "the busy digest did not count the other held rows"
   assert_contains "$out" "blocked[8]{" "the busy digest did not list every blocked row"
   assert_contains "$out" "(1 more queued - bin/fm-ready.sh" "the busy digest did not bound the ready rows"
-  [ "$(printf '%s\n' "$out" | grep -c '^endpoint: dead ')" -eq 32 ] \
+  [ "$(printf '%s\n' "$out" | grep -c -e '^endpoint: dead ' -e '^- [^ ]*: .*; endpoint dead; ')" -eq 32 ] \
     || fail "the busy digest did not report every one of the 32 task endpoints"
   for file in captain.md learnings.md; do
     last=$(tail -n 1 "$home/data/$file")
@@ -1727,7 +1753,7 @@ EOF
   [ -n "$row" ] && [ ! -e "$home/state/$row.meta" ] || fail "the fixture backlog has no blocked row without a task record"
   assert_contains "$out" "$row" "the /clear re-emit did not print the backlog projection"
   printf '%s\n' "$out" | grep -q '^--- harbor-flight-f1 ---$' || fail "the /clear re-emit did not print the per-task inventory"
-  [ "$(printf '%s\n' "$out" | grep -c '^endpoint: dead ')" -eq 32 ] \
+  [ "$(printf '%s\n' "$out" | grep -c -e '^endpoint: dead ' -e '^- [^ ]*: .*; endpoint dead; ')" -eq 32 ] \
     || fail "the /clear re-emit did not report every one of the 32 task endpoints"
   printf '%s\n' "$out" | grep -q '^--- stray-o00 ---$' || fail "the /clear re-emit did not print the status log without a meta"
   assert_contains "$out" "done: a task whose meta is already gone" "the /clear re-emit did not print that log's last line"
@@ -2237,7 +2263,7 @@ EOF
 }
 
 # The digest must hold a lapsed captain hold back from the dispatchable group
-# and keep it out of reach of the queued bound, and must list an in-flight one,
+# and keep it out of reach of the queued bound, and must count an in-flight one,
 # which tasks-axi drops from the held group, as lapsed too.
 test_backlog_lapsed_captain_hold_stays_held_and_never_dispatchable() {
   local rec root home fakebin out ready_group
@@ -2258,14 +2284,17 @@ EOF
 
   # The bound is one row wide here, so a lapsed hold that survives it is not
   # merely listed - it is exempt from the cut, exactly as a held row is.
-  assert_contains "$out" "lapsed[3]: flight-captain-question,stale-captain-question,older-captain-question" \
-    "the digest did not list every lapsed captain hold, in flight or queued, by id"
+  # A count, not every id: the captain chose it so a busy home's many lapsed
+  # questions stop costing every start, and the commands that list them stay.
+  assert_contains "$out" "lapsed: 3 (2 queued, 1 in flight)" \
+    "the digest did not count every lapsed captain hold, in flight and queued apart"
+  assert_not_contains "$out" "stale-captain-question" "the digest listed a lapsed captain hold by id"
   assert_contains "$out" "(captain holds past their deadline: still unanswered, never dispatchable)" \
     "the digest did not present lapsed captain holds as still unanswered"
-  assert_contains "$out" "fetch their titles and reasons: tasks-axi list --file $home/data/backlog.md --state queued --fields hold_kind,hold_reason,hold_until,held" \
-    "the lapsed listing did not print the command that fetches its rows"
-  assert_contains "$out" "fetch the in-flight ones: tasks-axi list --file $home/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held" \
-    "the lapsed listing did not print the command that fetches its in-flight rows"
+  assert_contains "$out" "list the queued ones: bin/fm-ready.sh --file $home/data/backlog.md --lapsed" \
+    "the lapsed count did not print the command that lists its queued rows"
+  assert_contains "$out" "list the in-flight ones (held: no): tasks-axi list --file $home/data/backlog.md --state in_flight --fields hold_kind,hold_reason,hold_until,held" \
+    "the lapsed count did not print the command that lists its in-flight rows"
 
   ready_group=$(printf '%s\n' "$out" | awk '
     /^ready\[/ { on = 1; next }
@@ -2283,12 +2312,12 @@ EOF
   assert_contains "$ready_group" "(1 more queued - bin/fm-ready.sh --file $home/data/backlog.md)" \
     "the dispatchable bound counted the withheld captain holds as remainder"
   # The disclosure has to point at something this digest really renders: the
-  # lapsed listing above, not the `--state held` set tasks-axi has already
+  # lapsed count above, not the `--state held` set tasks-axi has already
   # dropped these rows from.
-  assert_contains "$ready_group" "(2 lapsed captain hold(s) withheld from this group; listed by id under lapsed above)" \
-    "the digest withheld lapsed captain holds without pointing at where it lists them"
+  assert_contains "$ready_group" "(2 lapsed captain hold(s) withheld from this group; counted under lapsed above)" \
+    "the digest withheld lapsed captain holds without pointing at where it counts them"
 
-  pass "a lapsed captain hold stays listed as unanswered and is never dispatchable work"
+  pass "a lapsed captain hold stays counted as unanswered and is never dispatchable work"
 }
 
 # The withholding is for the captain's unanswered questions only. A time gate
@@ -2323,8 +2352,8 @@ EOF
     "the dispatchable count is not the ready row plus the opened time gate"
   assert_contains "$ready_group" "(1 lapsed captain hold(s) withheld from this group;" \
     "the withheld count included a time gate or missed the captain hold"
-  assert_contains "$out" "lapsed[1]: stale-captain-question" \
-    "the lapsed listing counted a row that is not a captain hold"
+  assert_contains "$out" "lapsed: 1 (1 queued, 0 in flight)" \
+    "the lapsed count counted a row that is not a captain hold"
 
   pass "an opened time gate stays dispatchable and is never counted as a lapsed captain hold"
 }
