@@ -1,0 +1,140 @@
+
+=== S1/S2: every ship and scout variant ends with one Captain's standards block (home with both files) ===
+PASS  nm (--mode no-mistakes): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='no-mistakes'
+PASS  dp (--mode direct-PR): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='direct-PR'
+PASS  lo (--mode local-only): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='local-only'
+PASS  stack (--mode direct-PR --stack): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='direct-PR'
+PASS  lr (--mode direct-PR --lookout-review): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='direct-PR'
+PASS  nmlab (--mode no-mistakes --herdr-lab): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode='no-mistakes'
+PASS  scout (--scout): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode=''
+PASS  scoutlab (--scout --herdr-lab): 1 heading, after Definition of done, general then alpha notes, alpha notes end the brief, no beta notes, contract mode=''
+--- tail of ship no-mistakes brief (from # Definition of done) ---
+# Definition of done
+Delivery contract: mode=no-mistakes
+The task is complete only when committed on your branch.
+When you believe it is complete, append `done: {summary}` to the status file and stop.
+Firstmate will then instruct you to run /no-mistakes to validate and ship a PR.
+
+You drive no-mistakes by responding to its gates, not by implementing fixes.
+Follow the guidance no-mistakes itself provides for the mechanics: it loads when you invoke /no-mistakes, and `no-mistakes axi run --help` plus the `help` lines in each `axi` response are authoritative and version-matched to the installed binary.
+When starting no-mistakes, make `--intent` preserve all relevant content from this brief's `# Task` section plus every later accepted Firstmate requirement, clarification, constraint, exclusion, and supersession, carrying only each requirement's current accepted form; retain direct requirements instead of substituting a diff summary, and exclude generic operational, status, delivery, and other scaffold boilerplate unless it is task-specific.
+Do not hand-edit, commit, or fix findings yourself while a run is active - the pipeline applies every fix.
+
+Two firstmate-specific rules layer on top of that guidance:
+- ask-user findings are never yours to answer: escalate to firstmate (rule 8) and stop.
+  Firstmate applies the authority contract in its `AGENTS.md` and obtains any required captain decision.
+  When the decision comes back, feed it to the gate with `no-mistakes axi respond` and let the pipeline apply it - do not route the question to "the user" or implement the fix yourself.
+- Avoid `--yes`: it would silently bypass firstmate's authority check and any required captain escalation.
+
+Screenshots or recordings you capture yourself go on the PR as one comment right after it opens: `gh pr comment <PR url> --body-file <md> --attach <file>...` (gh >= 2.99; plain gh, not gh-axi). Never commit them into the branch and never cite their local paths.
+
+After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), append `done: PR {url} checks green` and stop. You are finished.
+
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+## Every worker
+- STANDARD-EVERY-WORKER: keep commit messages in the imperative mood.
+- Prefer small PRs.
+
+## alpha project
+- NOTE-ALPHA-ONLY: run `pnpm test:unit` before pushing.
+--- tail of scout brief (last 12 lines) ---
+If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.
+
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+## Every worker
+- STANDARD-EVERY-WORKER: keep commit messages in the imperative mood.
+- Prefer small PRs.
+
+## alpha project
+- NOTE-ALPHA-ONLY: run `pnpm test:unit` before pushing.
+
+=== S1b: the appended text is the file contents verbatim (byte-exact) ===
+PASS  standards region == brief-standards.md + blank line + project-notes/alpha.md
+
+=== S4: project notes are scoped to their project ===
+PASS  beta brief: general standards + beta notes, no alpha notes
+PASS  gamma (no notes file): general standards only, one heading
+
+=== S5: adversarial repo names never look up project notes outside data/project-notes/<plain>.md ===
+PASS  repo 'owner/alpha': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for 'owner/alpha': not a plain project name
+PASS  repo '.': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for '.': not a plain project name
+PASS  repo '..': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for '..': not a plain project name
+PASS  repo '../secret': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for '../secret': not a plain project name
+PASS  repo 'alpha/': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for 'alpha/': not a plain project name
+PASS  repo './alpha': exit 0, general standards kept, no notes/secret read, stderr: note: no project notes looked up for './alpha': not a plain project name
+
+=== S6: a path that exists but is not a readable regular file refuses the scaffold before writing ===
+PASS  directory at data/brief-standards.md (ship): exit 1, no data/u-dir written: error: /tmp/fm-brief-validate.2kzwoq/home-unreadable/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+PASS  dangling symlink at project-notes/alpha.md (scout): exit 1, no data/u-dangle written: error: /tmp/fm-brief-validate.2kzwoq/home-unreadable/data/project-notes/alpha.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+PASS  mode 000 data/brief-standards.md (ship direct-PR): exit 1, no data/u-perm written: error: /tmp/fm-brief-validate.2kzwoq/home-unreadable/data/brief-standards.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+PASS  FIFO at project-notes/alpha.md: exit 1 without blocking, nothing written: error: /tmp/fm-brief-validate.2kzwoq/home-unreadable/data/project-notes/alpha.md is not a readable regular file; fix or remove it so the captain's standards are not left out of the brief
+PASS  symlink to a readable file: accepted, content appended
+
+=== S7: shell metacharacters and heredoc terminators in the files are appended literally, never executed ===
+PASS  metacharacters, a bare EOF line and a '#' heading appended byte-exact; no PWNED file created
+# Captain's standards
+The captain's standing rules for workers follow: the ones for every worker first, then any for this project.
+Follow them like the rest of this brief: they bind you for the whole task, exactly as the sections above do.
+
+## Literal content
+- run $(touch PWNED-SUBST) and `touch PWNED-BACKTICK` literally; $HOME stays $HOME
+- backslash \n and \t and 100% %s survive
+EOF
+- line after a bare EOF terminator
+# a top-level heading the captain wrote
+
+=== S3: with neither file, or only whitespace, every brief is byte-identical to the base commit's script ===
+PASS  absent files: nm (--mode no-mistakes): byte-identical to base (11019 bytes)
+PASS  absent files: dp (--mode direct-PR): byte-identical to base (8756 bytes)
+PASS  absent files: lo (--mode local-only): byte-identical to base (7866 bytes)
+PASS  absent files: stack (--mode direct-PR --stack): byte-identical to base (10540 bytes)
+PASS  absent files: lr (--mode direct-PR --lookout-review): byte-identical to base (11817 bytes)
+PASS  absent files: nmlab (--mode no-mistakes --herdr-lab): byte-identical to base (13025 bytes)
+PASS  absent files: scout (--scout): byte-identical to base (5193 bytes)
+PASS  absent files: scoutlab (--scout --herdr-lab): byte-identical to base (7202 bytes)
+PASS  whitespace-only files: nm (--mode no-mistakes): byte-identical to base (11019 bytes)
+PASS  whitespace-only files: dp (--mode direct-PR): byte-identical to base (8756 bytes)
+PASS  whitespace-only files: lo (--mode local-only): byte-identical to base (7866 bytes)
+PASS  whitespace-only files: stack (--mode direct-PR --stack): byte-identical to base (10540 bytes)
+PASS  whitespace-only files: lr (--mode direct-PR --lookout-review): byte-identical to base (11817 bytes)
+PASS  whitespace-only files: nmlab (--mode no-mistakes --herdr-lab): byte-identical to base (13025 bytes)
+PASS  whitespace-only files: scout (--scout): byte-identical to base (5193 bytes)
+PASS  whitespace-only files: scoutlab (--scout --herdr-lab): byte-identical to base (7202 bytes)
+
+=== S8: the secondmate charter and print-only modes never carry the standards (home with both files) ===
+PASS  secondmate charter: no standards, byte-identical to base charter
+PASS  --pr-decisions --mode no-mistakes: no standards, identical to base output
+PASS  --pr-decisions --mode direct-PR --stack: no standards, identical to base output
+PASS  --lookout-review-step: no standards, identical to base output
+
+=== S9: FM_DATA_OVERRIDE is the data directory the standards are read from ===
+PASS  override standards + notes used, home's own files ignored
+
+=== RESULT ===
+failures: 0
+=== S1c: with standards present, everything before the block is byte-identical to the base commit's brief ===
+PASS  nm: prefix before '# Captain's standards' == base brief
+PASS  scout: prefix before '# Captain's standards' == base brief
+PASS  lr: prefix before '# Captain's standards' == base brief
+
+=== S12: fm-brief.sh --help documents the rendering mechanics (the header owns them) ===
+Both crewmate scaffolds end with the captain's private worker standards when the
+active home has them, so they reach every worker by construction rather than by
+firstmate copying them in: data/brief-standards.md for every ship and scout brief,
+then data/project-notes/<repo-name>.md for that project, both read from the home's
+data directory (FM_DATA_OVERRIDE when set), which is gitignored. Their text is
+appended verbatim under one "# Captain's standards" heading whose opening lines tell
+the worker to follow it like the rest of the brief. A missing or whitespace-only file
+adds nothing, so with neither present the brief is unchanged. A path that exists but
+is not a readable regular file stops the scaffold rather than leaving the standards
+out silently. A <repo-name> that is not a plain name (it holds a slash, or is . or
+..) looks up no project notes and says so on stderr. The secondmate charter and the
+print-only modes carry neither file: a charter is not a worker brief, and the crews a
+secondmate briefs get the files of the secondmate's own home.
+help exit=0

@@ -1,0 +1,5 @@
+=== S11: the new data files are gitignored captain-private files (git check-ignore against the repo's .gitignore) ===
+.gitignore:3:data/	data/brief-standards.md
+.gitignore:3:data/	data/project-notes/alpha.md
+.gitignore:3:data/	data/notes/deploy.md
+check-ignore exit=0

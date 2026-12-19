@@ -1,0 +1,8 @@
+=== S10: firstmate's own AGENTS.md obeys PR #64's never-grow budget (bin/fm-ensure-agents-md.sh on a disposable clone) ===
+base AGENTS.md bytes (merge-base): 62292   branch AGENTS.md bytes: 62243
+helper on branch AGENTS.md: exit=0 changed_file=no output: unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-brief-validate.2kzwoq/agents-clone
+--- adversarial: the same branch file plus 50 bytes (would exceed the 62292-byte fork-point size) ---
+grown AGENTS.md bytes: 62294
+helper on grown AGENTS.md: exit=1 output: unchanged: AGENTS.md with CLAUDE.md -> AGENTS.md in /tmp/fm-brief-validate.2kzwoq/agents-clone
+over budget: AGENTS.md in /tmp/fm-brief-validate.2kzwoq/agents-clone is 62294 bytes, over the 12000-byte budget and larger than the 62292 bytes where this branch left the default branch; cut it to 62292 bytes or less before adding anything
+cut how features work, feature lists or history, design narrative, numbers or measurements, and long option lists; move what is still needed into the code, tests, README, or a docs/ file with a one-line pointer from AGENTS.md
