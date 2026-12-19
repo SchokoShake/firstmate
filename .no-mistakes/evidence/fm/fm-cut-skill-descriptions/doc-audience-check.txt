@@ -1,0 +1,7 @@
+$ bin/fm-doc-audience-check.sh   # worktree at eb89375
+fm-doc-audience-check: ok surfaces=70 local_links=313
+exit=0
+
+$ (disposable clone at eb89375 with the .agents/skills/afk/daemon.md inventory entry removed) bin/fm-doc-audience-check.sh
+fm-doc-audience-check: unclassified: .agents/skills/afk/daemon.md
+exit=1

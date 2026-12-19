@@ -1,0 +1,21 @@
+[process-event-sources] base Use-sentence == target Use-sentence: True
+[secondmate-provisioning] base Use-sentence == target Use-sentence: True
+[firstmate-coding-guidelines] base Use-sentence == target Use-sentence: False
+  base:   Use before editing any of that material, whether working as firstmate directly or as a crewmate briefed on a firstmate-repo task.
+  target: None
+[bootstrap-diagnostics] base prefixes (17): ['BACKEND_INVALID', 'BOOTSTRAP_INFO', 'CREW_DISPATCH invalid', 'FLEET_SYNC', 'FMX', 'LOGBOOK_NOTIFY', 'MISSING', 'MISSING_MANUAL', 'NEEDS_GH_AUTH', 'NETWORK_CHECKS', 'NUDGE_SECONDMATES', 'PR_CHECK_MIGRATION', 'SECONDMATE_HANDOFF', 'SECONDMATE_LIVENESS', 'SECONDMATE_SYNC', 'STARTUP_MEMORY_BUDGET', 'TANGLE']
+[bootstrap-diagnostics] target prefixes (17): ['BACKEND_INVALID', 'BOOTSTRAP_INFO', 'CREW_DISPATCH invalid', 'FLEET_SYNC', 'FMX', 'LOGBOOK_NOTIFY', 'MISSING', 'MISSING_MANUAL', 'NEEDS_GH_AUTH', 'NETWORK_CHECKS', 'NUDGE_SECONDMATES', 'PR_CHECK_MIGRATION', 'SECONDMATE_HANDOFF', 'SECONDMATE_LIVENESS', 'SECONDMATE_SYNC', 'STARTUP_MEMORY_BUDGET', 'TANGLE']
+[bootstrap-diagnostics] identical prefix set: True; CONFIG_REREAD present: False; BOOTSTRAP_INFO excluded wording kept: True
+[afk] trigger '/afk': base=True target=True
+[afk] trigger 'going afk': base=True target=True
+[afk] trigger '`state/.afk` exists': base=True target=True
+[afk] trigger '`FM_INJECT_MARK`': base=True target=True
+[afk] trigger '`state/.subsuper-*` marker': base=True target=True
+[updatefirstmate] trigger '/updatefirstmate': base=True target=True
+[updatefirstmate] trigger 'update firstmate': base=True target=True
+[updatefirstmate] trigger 'pull the latest firstmate': base=True target=True
+
+Note: the firstmate-coding-guidelines 'False' above is a regex artifact (the '.' inside 'AGENTS.md' stops the sentence match). Side-by-side:
+  base:   Agent-only reference for changing firstmate's shared, tracked material per AGENTS.md section 1. Use before editing any of that material, whether working as firstmate directly or as a crewmate briefed on a firstmate-repo task.
+  target: Agent-only. Use before editing firstmate's shared, tracked material (the list in AGENTS.md section 1), whether as firstmate directly or as a crewmate briefed on a firstmate-repo task.
+  -> same trigger: before editing AGENTS.md section-1 shared tracked material, as firstmate or as a firstmate-repo crewmate.

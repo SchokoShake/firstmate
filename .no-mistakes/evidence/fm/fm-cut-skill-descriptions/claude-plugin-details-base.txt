@@ -1,0 +1,40 @@
+$ CLAUDE_CONFIG_DIR=<tmp> claude --plugin-dir <base .agents/skills as plugin> plugin details fm   # skills from git a7ff395
+fm 0.0.1
+  Description: disposable firstmate skill check (base)
+  Source: fm@inline
+
+Component inventory
+  Skills (19)  afk, ahoy, ask-user-authority, bearings, bootstrap-diagnostics, decision-hold-lifecycle, diagnostic-reasoning, firstmate-codexapp, firstmate-coding-guidelines, firstmate-orca, fmx-respond, harness-adapters, process-event-sources, project-management, quota-array-dispatch, secondmate-provisioning, stow, stuck-crewmate-recovery, updatefirstmate
+  Agents (0)
+  Hooks (0)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~2,050 tok   added to every session
+
+Per-component (rounded)
+  component                    always-on  on-invoke
+  updatefirstmate                   ~130      ~1.1k
+  decision-hold-lifecycle            ~80      ~1.1k
+  process-event-sources             ~150      ~2.4k
+  firstmate-codexapp                 ~90      ~1.3k
+  bearings                          ~120      ~2.4k
+  stuck-crewmate-recovery           ~120      ~1.8k
+  ahoy                               ~60      ~1.5k
+  stow                               ~90      ~7.7k
+  afk                               ~130        ~5k
+  project-management                 ~90      ~1.8k
+  diagnostic-reasoning               ~70       ~980
+  secondmate-provisioning           ~140      ~6.9k
+  quota-array-dispatch               ~70        ~3k
+  bootstrap-diagnostics             ~160        ~3k
+  fmx-respond                       ~180      ~7.9k
+  harness-adapters                  ~100     ~19.3k
+  firstmate-coding-guidelines       ~150      ~2.6k
+  ask-user-authority                 ~70       ~950
+  firstmate-orca                     ~70      ~1.2k
+
+  On-invoke cost is paid each time a skill or agent fires.
+  Token counts are estimates and may differ from actual usage.
+exit=0

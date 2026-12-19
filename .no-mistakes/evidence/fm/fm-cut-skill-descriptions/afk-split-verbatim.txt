@@ -1,0 +1,22 @@
+# afk split: lines removed from SKILL.md (minus the 2 old description lines) vs daemon.md body (from its first ## heading)
+removed lines: 159  daemon.md body lines: 157
+$ diff <(removed lines minus old description) <(daemon.md from line 6)
+diff exit=0
+
+## headings in daemon.md:
+6:## Busy-guard and composer guard
+34:## Submit model
+64:## Classification policy
+96:## Injection hardening
+147:## Reliability properties
+
+## headings in SKILL.md (target):
+19:## What it does
+57:## How to exit afk
+74:## Orthogonal to approval authority
+81:## Operational prefix contract
+89:## How the daemon works
+94:## Stale-artifact lifecycle
+
+## quoted section references ("..." below/above) in both files:
+.agents/skills/afk/daemon.md:10:"Auto-discovered supervisor pane" below

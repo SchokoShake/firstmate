@@ -1,0 +1,16 @@
+# disposable clone at eb89375 (target)
+$ printf x >> .agents/skills/afk/daemon.md && bin/fm-test-run.sh --changed --base HEAD --list   # skill reference edit
+tests/fm-arm-pretool-check.test.sh
+tests/fm-ask-user-authority.test.sh
+tests/fm-ask.test.sh
+tests/fm-board-session.test.sh
+tests/fm-vendor-auth-probe.test.sh
+exit=0
+
+$ add untracked-in-diff helper .agents/skills/afk/helper.sh (non-markdown) + edit it -> must still fail closed
+fm-test-run: no changed-test mapping for source path: .agents/skills/afk/helper.sh
+exit=2
+
+$ edit src-like unmapped path bin/../newdir/unmapped.ts -> must still fail closed
+fm-test-run: no changed-test mapping for source path: newdir/unmapped.ts
+exit=2

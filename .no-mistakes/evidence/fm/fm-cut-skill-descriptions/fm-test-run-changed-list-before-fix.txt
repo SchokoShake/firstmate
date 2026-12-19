@@ -1,0 +1,3 @@
+$ bin/fm-test-run.sh --changed --base a7ff395 --list   # at 41023e2, BEFORE the review fix (disposable clone)
+fm-test-run: no changed-test mapping for source path: .agents/skills/afk/daemon.md
+exit=2
