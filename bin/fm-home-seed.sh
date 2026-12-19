@@ -313,6 +313,10 @@ validate_existing_parent_binding() {
   local home=$1 record recorded_parent requested_parent
   record="$home/$SUB_HOME_PARENT_MARKER"
   [ -f "$record" ] && [ ! -L "$record" ] || return 0
+  if [ ! -f "$home/$SUB_HOME_MARKER" ]; then
+    echo "error: $record is left over from a retired secondmate (no $SUB_HOME_MARKER beside it); clear that home's leftover records before seeding it" >&2
+    return 1
+  fi
   fm_secondmate_parent_record_parse "$record" || return 0
   [ "$FM_SECONDMATE_PARENT_ROUTE" = local ] || return 0
 

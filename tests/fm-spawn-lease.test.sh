@@ -209,11 +209,68 @@ test_spawn_strips_a_retired_home_marker() {
   pass "fm-spawn: a worker in a retired secondmate home's slot is not taken for that home"
 }
 
+run_seed() {  # <case> <id> <home|->
+  printf '%s\n' "$1/pool/1/project" > "$1/queue"
+  FM_ROOT_OVERRIDE='' FM_HOME="$1/home" \
+    FM_STATE_OVERRIDE="$1/home/state" FM_DATA_OVERRIDE="$1/home/data" \
+    FM_PROJECTS_OVERRIDE="$1/home/projects" FM_CONFIG_OVERRIDE="$1/home/config" \
+    FM_SECONDMATE_CHARTER="charter of $2" FM_SECONDMATE_SCOPE="scope of $2" \
+    FM_FAKE_TREEHOUSE_LOG="$1/treehouse.log" FM_FAKE_TREEHOUSE_QUEUE="$1/queue" \
+    PATH="$1/fake/fakebin:$PATH" \
+    "$ROOT/bin/fm-home-seed.sh" "$2" "$3" alpha 2>&1
+}
+
+test_seed_refuses_a_retired_home_slot_before_and_after_a_worker() {
+  local dir id=lease-reseed-l7 project slot out rc target
+  dir=$(make_case reseed "$id")
+  project="$dir/project"
+  slot=$(cd "$dir/pool/1/project" && pwd -P)
+  mkdir "$project/bin"
+  : > "$project/bin/tool"
+  : > "$project/AGENTS.md"
+  cp "$ROOT/.gitignore" "$project/.gitignore"
+  git -C "$project" add -A
+  git -C "$project" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qm home-shape
+  git -C "$project" push --quiet origin main
+  git -C "$slot" checkout --quiet --detach main
+  fm_git_init_commit "$dir/home/projects/alpha"
+  fm_git_add_origin "$dir/home/projects/alpha" "$dir/alpha.git"
+  printf '%s\n' '- alpha [direct-PR] - alpha project (added 2026-06-22)' > "$dir/home/data/projects.md"
+
+  out=$(run_seed "$dir" retired-mate -) || fail "could not seed the home to retire"$'\n'"$out"
+  printf 'work queued for retired-mate\n' > "$slot/data/backlog.md"
+  # Retiring the secondmate drops its route and keeps the slot's gitignored files.
+  rm "$dir/home/data/secondmates.md"
+
+  out=$(run_seed "$dir" new-mate -)
+  rc=$?
+  [ "$rc" -ne 0 ] || fail "a new secondmate was seeded onto a retired one's records"
+  assert_contains "$out" "already marked for retired-mate" "the seed did not name the retired secondmate"
+
+  printf '%s\n' "$slot" > "$dir/queue"
+  out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off)
+  rc=$?
+  expect_code 0 "$rc" "a worker spawn into the retired home's slot"$'\n'"$out"
+
+  for target in - "$slot"; do
+    out=$(run_seed "$dir" new-mate "$target")
+    rc=$?
+    [ "$rc" -ne 0 ] || fail "after a worker used the slot, seeding home '$target' adopted the retired one's records"
+    assert_contains "$out" "$slot/.fm-secondmate-parent is left over" "the seed did not name the leftover file"
+    assert_absent "$slot/.fm-secondmate-home" "the refused seed marked the slot"
+    assert_absent "$dir/home/data/secondmates.md" "the refused seed registered a route"
+  done
+  assert_grep 'work queued for retired-mate' "$slot/data/backlog.md" "the refused seed changed the leftover backlog"
+  assert_grep 'charter of retired-mate' "$slot/data/charter.md" "the refused seed replaced the leftover charter"
+  pass "fm-home-seed: a retired secondmate home's slot is refused before and after a worker used it"
+}
+
 test_fresh_spawn_takes_a_durable_lease
 test_spawn_skips_a_slot_another_record_names
 test_spawn_gives_up_when_every_leased_slot_is_named
 test_aborted_spawn_hands_back_a_clean_lease
 test_aborted_spawn_keeps_a_dirty_lease
 test_spawn_strips_a_retired_home_marker
+test_seed_refuses_a_retired_home_slot_before_and_after_a_worker
 
 echo "# all fm-spawn-lease tests passed"
