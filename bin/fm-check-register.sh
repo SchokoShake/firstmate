@@ -4,8 +4,8 @@
 #   - keep it an ordinary single-link file (no symlink, no hard link), mode 0700;
 #   - print one line only when firstmate should wake, and nothing otherwise;
 #   - finish before FM_CHECK_TIMEOUT (docs/configuration.md);
-#   - run this script after writing it and again after every edit: the watcher runs
-#     only the registered bytes and reports any other check as unauthenticated.
+#   - run this script after writing it and again after every edit: the watcher never
+#     runs a check whose bytes are not the registered ones.
 # Usage: fm-check-register.sh <id>
 set -u
 
