@@ -3565,11 +3565,11 @@ agent_view_launch() {
 # nothing unless an earlier launch capped this task and the cap must be lifted.
 spawn_cap_memory() {
   local result="$TASK_TMP/memory-cap"
-  local verdict='runs without a memory cap: its terminal did not confirm one within 15s'
-  if [ "$MEMORY_CAP" = off ]; then
-    [ -n "$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-      systemctl --user list-units --no-legend "fm-cap-$ID-*.scope" 2>/dev/null)" ] || return 0
-    verdict='may still have its earlier memory cap: its terminal did not confirm lifting it within 15s'
+  local verdict='may run without a memory cap or still under an earlier one: its terminal did not confirm the setting within 15s'
+  if [ "$MEMORY_CAP" = off ] \
+     && [ -z "$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+       systemctl --user list-units --no-legend "fm-cap-$ID-*.scope" 2>/dev/null)" ]; then
+    return 0
   fi
   rm -f "$result"
   spawn_send_text_line "$T" "$(shell_quote "$SCRIPT_DIR/fm-memory-cap.sh") attach $ID $MEMORY_CAP $(shell_quote "$result")"

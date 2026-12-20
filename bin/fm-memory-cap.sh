@@ -84,9 +84,12 @@ attach() {  # <task-id> <bytes|off>
   local unit="fm-cap-$1-$PPID.scope" max=$2 swap=0 refusal path
   local uncapped='runs without a memory cap:'
   path=$(shell_cgroup)
+  if [ "${path##*/}" = "$unit" ] && [ "$(cat "/sys/fs/cgroup$path/memory.swap.max" 2>/dev/null)" = 0 ]; then
+    uncapped='keeps its earlier memory cap:'
+  fi
   if [ "$max" = off ]; then
     [ "${path##*/}" = "$unit" ] || report ok
-    max=$NO_LIMIT swap=$NO_LIMIT uncapped='keeps its earlier memory cap:'
+    max=$NO_LIMIT swap=$NO_LIMIT
   fi
   [ "$(uname -s)" = Linux ] || report "$uncapped only Linux can enforce one"
   command -v busctl >/dev/null 2>&1 || report "$uncapped this machine has no systemd"
@@ -111,7 +114,7 @@ attach() {  # <task-id> <bytes|off>
     fi
     sleep 0.1
   done
-  report "$uncapped the kernel enforces no memory and swap limit for this user's systemd units"
+  report "$uncapped systemd accepted the memory and swap limit, but the kernel does not enforce it"
 }
 
 case "${1:-}" in

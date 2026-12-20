@@ -152,6 +152,14 @@ assert_only_the_hog_dies() {  # <why>
   agent_reads alive || fail "$1: the agent is gone"
 }
 
+relaunch_while_systemd_refuses() {
+  printf '#!/bin/sh\necho "Connection timed out" >&2\nexit 1\n' > "$LAB/bin/busctl"
+  chmod +x "$LAB/bin/busctl"
+  fm fm-control.sh "$ID" relaunch --note "again"
+  rm -f "$LAB/bin/busctl"
+  expect_code 0 "$RC" "relaunch while systemd refuses"$'\n'"$OUT"
+}
+
 can_cap() {
   local path
   path=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
@@ -238,6 +246,10 @@ test_relaunch_keeps_and_resizes_the_cap() {
     assert_capped_at 262144000 0 "relaunch"
   done
   assert_only_the_hog_dies "relaunch"
+  printf '300M\n' > "$SETTING"
+  relaunch_while_systemd_refuses
+  assert_capped_at 262144000 0 "refused resize"
+  assert_contains "$OUT" "warning: worker $ID keeps its earlier memory cap: " "a refused resize must say the earlier cap holds"
   pass "fm-control relaunch: the same terminal keeps one cap, at the current size, however often it runs"
 }
 
@@ -261,6 +273,11 @@ test_off_lifts_the_cap() {
   expect_code 0 "$RC" "relaunch with the cap off"$'\n'"$OUT"
   assert_not_contains "$OUT" "memory cap" "a lifted cap must not warn"
   assert_capped_at max max "off"
+  printf '200M\n' > "$SETTING"
+  relaunch_while_systemd_refuses
+  assert_capped_at max max "refused cap after off"
+  assert_contains "$OUT" "warning: worker $ID runs without a memory cap: " "a lifted cap must not pass as an earlier one"
+  printf 'off\n' > "$SETTING"
   pass "fm-control relaunch: turning the setting off lifts a cap the terminal already has"
 }
 
@@ -271,7 +288,7 @@ test_unconfirmed_off_does_not_claim_uncapped() {
   fm fm-control.sh "$ID" relaunch --note "again"
   rmdir "$block"
   expect_code 0 "$RC" "relaunch whose terminal does not answer"$'\n'"$OUT"
-  assert_contains "$OUT" "warning: worker $ID may still have its earlier memory cap: " "the relaunch must say the cap may remain"
+  assert_contains "$OUT" "warning: worker $ID may run without a memory cap or still under an earlier one: " "the relaunch must say the cap may remain"
   assert_not_contains "$OUT" "runs without a memory cap" "the relaunch must not claim the cap is gone"
   pass "fm-control relaunch: an unconfirmed off says the earlier cap may remain"
 }
