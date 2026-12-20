@@ -422,6 +422,27 @@ The Kimi installer requires an existing regular non-symlink `~/.kimi-code/config
 Its `remove` action excises only the marker-delimited Firstmate region and removes Firstmate's hook files.
 For Pi and pi-signed secondmate launches, `fm-spawn.sh` starts the selected executable with `-e` pointed at the secondmate home's own tracked `.pi/extensions/fm-primary-pi-watch.ts` and `.pi/extensions/fm-primary-turnend-guard.ts`, both already present from the secondmate home's git worktree.
 
+## Worker memory cap (config/worker-memory-max)
+
+Every ship and scout worker runs under one memory cap, shared by its agent and everything the agent starts, so a runaway process ends itself instead of the machine.
+At the cap the kernel kills the worker's largest process: that command fails with exit code 137, and the agent and its terminal carry on.
+The optional local, gitignored `config/worker-memory-max` file sets the size as a whole number of gigabytes or megabytes, such as `24G` or `800M`, or turns the cap off with `off`.
+An absent file means `16G`, and any other content refuses a spawn, relaunch, or revive before it changes anything.
+A capped worker gets no swap, so the size is all the memory it can take from the machine.
+A change reaches a running worker at its next relaunch or revive.
+The setting is local to each home and is not part of secondmate inherited configuration.
+A secondmate's own agent has no cap, while the workers it spawns do; `bin/fm-memory-cap.sh`'s header owns the reason and the mechanics.
+
+The cap needs Linux with cgroup v2 and a systemd user manager that controls memory and supports `OOMPolicy=` on scopes.
+Where it cannot be applied the worker starts anyway, and the spawn prints one warning that says so and why.
+That is always the case on Orca and cmux, which run only on macOS, and for an agent-view pilot worker, which runs inside Claude Code's shared background service rather than in its own terminal.
+
+The cap covers only what descends from the worker's terminal:
+
+- The no-mistakes daemon runs its agents and test steps itself, so a validation run is not capped.
+- Docker containers run under the Docker daemon, so they are not capped either.
+- A shared service that a worker is the first to start counts against that worker's cap for as long as it runs, the no-mistakes daemon included when no managed service runs it.
+
 ## Agent-view pilot (config/agent-view-workers)
 
 The optional local, gitignored `config/agent-view-workers` file opts a home in to launching its new Claude Code crewmates and scouts as Claude Code background sessions, so each one appears as a row in Claude Code's agent view.
@@ -743,6 +764,7 @@ FM_CONFIG_OVERRIDE=      # alternate config dir, mainly for tests
 FM_CAPTAIN_HOLD_NOW=     # pin today's date for captain-hold deadlines, mainly for tests
 FM_PROC_ROOT_OVERRIDE=   # alternate /proc root for Linux process-identity reads in fm-wake-lib.sh and fm-teardown.sh, mainly for tests
 FM_BACKEND=             # optional runtime backend override for new spawns; tmux/herdr/zellij/orca/cmux support ship/scout spawns, codex-app is not accepted
+FM_WORKER_MEMORY_MAX=   # stands in for config/worker-memory-max, mainly for tests; see "Worker memory cap"
 FM_TRACE_CONTEXT=       # optional trace-context override; see "Trace context propagation"
 HERDR_SESSION=default  # herdr-only: named session for normal backend ops; not enough for destructive cleanup (docs/herdr-backend.md)
 FM_BACKEND_HERDR_SUBMIT_POLLS=6  # herdr-only: agent-state samples spread across each Enter attempt's budget when confirming a submit (docs/herdr-backend.md "Current transport behavior")
