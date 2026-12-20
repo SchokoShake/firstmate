@@ -1,0 +1,47 @@
+# Live run: real fm-spawn.sh at 6a9954e where no cap can be applied. The worker must start, and the spawn must say once that it is uncapped and why. No hog runs here.
+   config/worker-memory-max: absent
+
+## 1. No systemd user manager to reach (session bus missing)
+   $ bin/fm-spawn.sh capnobus3263651 <lab>/proj-capnobus3263651 --harness claude --mode local-only --yolo off
+     | notice: capnobus3263651 ships mode=local-only while the standing posture for proj-capnobus3263651 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | warning: worker capnobus3263651 runs without a memory cap: systemd refused it (Failed to connect to bus: No such file or directory)
+     | spawned capnobus3263651 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capnobus3263651 worktree=<lab>/pool/capnobus3263651/wt
+     exit=0
+   PASS  the worker started anyway
+   PASS  exactly one line says it runs uncapped
+   PASS  the line gives the reason: systemd refused it
+
+## 2. A machine without systemd (terminal PATH holds no busctl)
+   $ bin/fm-spawn.sh capnosd3263651 <lab>/proj-capnosd3263651 --harness claude --mode local-only --yolo off
+     | notice: capnosd3263651 ships mode=local-only while the standing posture for proj-capnosd3263651 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | warning: worker capnosd3263651 runs without a memory cap: this machine has no systemd
+     | spawned capnosd3263651 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capnosd3263651 worktree=<lab>/pool/capnosd3263651/wt
+     exit=0
+   PASS  the worker started anyway
+   PASS  exactly one line says it runs uncapped
+   PASS  the line gives the reason: this machine has no systemd
+
+## 3. macOS, simulated: uname answers Darwin in the worker's terminal
+   $ bin/fm-spawn.sh capmac3263651 <lab>/proj-capmac3263651 --harness claude --mode local-only --yolo off
+     | notice: capmac3263651 ships mode=local-only while the standing posture for proj-capmac3263651 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | warning: worker capmac3263651 runs without a memory cap: only Linux can enforce one
+     | spawned capmac3263651 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capmac3263651 worktree=<lab>/pool/capmac3263651/wt
+     exit=0
+   PASS  the worker started anyway
+   PASS  exactly one line says it runs uncapped
+   PASS  the line gives the reason: only Linux can enforce one
+
+## 4. A real second systemd user manager that has no memory controller
+   second manager runs; controllers it has: ''
+   PASS  it has no memory controller
+   $ bin/fm-spawn.sh capnomem3263651 <lab>/proj-capnomem3263651 --harness claude --mode local-only --yolo off
+     | notice: capnomem3263651 ships mode=local-only while the standing posture for proj-capnomem3263651 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | warning: worker capnomem3263651 runs without a memory cap: systemd accepted the memory and swap limit, but the kernel does not enforce it
+     | spawned capnomem3263651 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capnomem3263651 worktree=<lab>/pool/capnomem3263651/wt
+     exit=0
+   PASS  the worker started anyway
+   PASS  exactly one line says it runs uncapped
+   PASS  the line gives the reason: the kernel does not enforce it
+   agent's scope: fm-cap-capnomem3263651-3288121.scope  memory.max file: absent
+
+RESULT: all checks passed

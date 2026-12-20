@@ -1,0 +1,79 @@
+# Live run: real fm-spawn.sh / fm-control.sh at 6a9954e, real tmux 3.4 on a private socket, real systemd user manager. Stand-in agent; hog bounded at 600 MB / 60 s.
+
+## 1. Ship worker, no setting: 16 GB cap over the whole process tree
+   config/worker-memory-max: absent
+   $ bin/fm-spawn.sh capship3556461 <lab>/proj-capship3556461 --harness claude --mode local-only --yolo off
+     | notice: capship3556461 ships mode=local-only while the standing posture for proj-capship3556461 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | spawned capship3556461 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capship3556461 worktree=<lab>/pool/capship3556461/wt
+     exit=0
+   PASS  spawn succeeds
+   PASS  spawn prints no cap warning
+   agent pid 3562571  scope fm-cap-capship3556461-3556878.scope  memory.max=17179869184  memory.swap.max=0
+   PASS  memory.max is 16 GB (16*1024^3)
+   PASS  memory.swap.max is 0
+   agent runs: sleep 301 & setsid -f sleep 302; (nohup setsid bash -c 'exec -a mcp-server sleep 303' >/dev/null 2>&1 &); echo started > <lab>/started
+     in scope: 3556878 bash --norc --noprofile 
+     in scope: 3562571 claude <lab>/agent-loop 
+     in scope: 3562705 sleep 301 
+     in scope: 3562708 sleep 302 
+     in scope: 3562711 mcp-server 303 
+   PASS  'sleep 301' runs inside the cap
+   PASS  'sleep 302' runs inside the cap
+   PASS  'mcp-server' runs inside the cap
+   PASS  'claude' runs inside the cap
+   PASS  the terminal's own shell is inside the cap
+   PASS  the terminal server is outside the cap
+
+## 2. Second worker (scout) gets a cap of its own, not a share of the first
+   config/worker-memory-max: 200M
+   $ bin/fm-spawn.sh capscout3556461 <lab>/proj-capscout3556461 --harness claude --scout
+     | spawned capscout3556461 harness=claude kind=scout window=firstmate:fm-capscout3556461 worktree=<lab>/pool/capscout3556461/wt
+     exit=0
+   agent pid 3570829  scope fm-cap-capscout3556461-3564890.scope  memory.max=209715200  memory.swap.max=0
+   PASS  scout at 200 MB
+   PASS  different scopes
+   PASS  first worker still at 16 GB: a new size reaches it only at its next relaunch
+
+## 3. A runaway in the scout: only the runaway dies, no swap used
+   agent runs: hog; echo "exit code seen by agent: $?" | tee <lab>/rc1
+   exit code seen by agent: 137
+   PASS  foreground hog exits 137
+   agent runs: (hog; echo $? > <lab>/rc2) &
+   PASS  background hog exits 137 (got 137)
+   agent runs: setsid -f bash -c 'hog; echo $? > <lab>/rc3'
+   PASS  detached (setsid) hog exits 137 (got 137)
+   PASS  same agent process still runs
+   PASS  same terminal shell still runs
+     memory.events: max 94
+     memory.events: oom_kill 3
+   PASS  kernel counted exactly three kills
+   PASS  peak swap of the worker is 0
+   PASS  current swap of the worker is 0
+   host SwapFree: 20970996 kB of 20970996 kB (swap was available to take)
+   worker's terminal, as a person attached to it sees it:
+     > ES2M9/bin/fm-memory-cap.sh' attach capscout3556461 209715200 '/tmp/fm-capscout35
+     > 56461/memory-cap'
+     > bash-5.2$ export GOTMPDIR=/tmp/fm-capscout3556461/gotmp
+     > bash-5.2$ env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUG
+     > GESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permiss
+     > ions --name 'fm-capscout3556461' "$('~/.no-mistakes/worktrees/5f97ed91
+     > bec6/01MA9YS2Q1G130HZP6DR0ES2M9/bin/fm-operational-input.sh' encode launch-brief
+     >  < '<lab>/fmhome/data/capscout3556461/brief.md')"
+     > hog; echo "exit code seen by agent: $?" | tee <lab>/rc1
+     > <lab>/agent-loop: line 4: 3570986 Killed                  hog
+     > exit code seen by agent: 137
+     > (hog; echo $? > <lab>/rc2) &
+     > <lab>/agent-loop: line 4: 3571289 Killed                  hog
+     > setsid -f bash -c 'hog; echo $? > <lab>/rc3'
+     > bash: line 1: 3571609 Killed                  hog
+
+## 4. Many medium processes: the documented case where the agent itself can be the largest
+   agent runs: blob=$(head -c 60000000 /dev/zero | tr '\\0' x)
+   agent RSS: 3920 kB
+   agent runs: for i in 1 2 3 4 5 6 7; do (ulimit -v 200000; exec timeout 20 perl -e '$x = "x" x (25 << 20); sleep 15') & done
+   the agent survived; a medium process was picked
+   (annotation: the agent stand-in was small here because the step that should have enlarged it did not work; 02-relaunch-revive-setting.txt section 5 repeats it with a 60 MB agent)
+   PASS  terminal shell survives either way
+   PASS  worktree survives
+
+RESULT: all checks passed

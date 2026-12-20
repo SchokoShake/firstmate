@@ -1,0 +1,53 @@
+# Live run: real fm-spawn.sh / fm-control.sh at 6a9954e on real herdr 0.9.5 in a named lab session (bin/fm-herdr-lab.sh). Stand-in agent; hog bounded at 600 MB / 60 s.
+
+## 1. Spawn on Herdr
+   config/worker-memory-max: 200M
+   $ bin/fm-spawn.sh caph3673224 <lab>/proj-caph3673224 --harness claude --scout --backend herdr
+     | warning: herdr presentation parent is absent or ambiguous; using the ordinary flat layout without projection
+     | spawned caph3673224 harness=claude kind=scout window=fm-lab-memcap-3673263-5304:w1:p2 worktree=<lab>/pool/caph3673224/wt
+     exit=0
+   agent pid 3674050  scope fm-cap-caph3673224-3673595.scope  memory.max=209715200  memory.swap.max=0
+   PASS  capped at 200 MB, no swap, no warning
+   PASS  the Herdr pane's shell is inside the cap
+
+## 2. Runaway
+   agent runs: hog; echo $? > <lab>/rc
+   PASS  runaway exits 137, same agent and pane shell carry on
+     > HZP6DR0ES2M9/bin/fm-memory-cap.sh' attach caph3673224 209715200 '/tmp/fm-caph3673224/memory-cap'
+     > user@host:<lab>/pool/caph3673224/wt$ export GOTMPDIR=/tmp/fm-caph3673224/gotmp
+     > user@host:<lab>/pool/caph3673224/wt$ env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u HERDR_ENV CLAUDE_CO
+     > DE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-cap
+     > h3673224' "$('<repo>/bin/fm-operational-input.sh' e
+     > ncode launch-brief < '<lab>/fmhome/data/caph3673224/brief.md')"
+     > hog; echo $? > <lab>/rc
+     > <lab>/agent-loop: line 4: 3674122 Killed                  hog
+
+## 3. Relaunch twice, resized
+   config/worker-memory-max: 250M
+   $ bin/fm-control.sh caph3673224 relaunch --note again
+     | relaunched caph3673224 harness=claude from=claude model=default effort=default backend=herdr endpoint=fm-lab-memcap-3673263-5304:w1:p2 worktree=<lab>/pool/caph3673224/wt
+     exit=0
+   agent pid 3675685  scope fm-cap-caph3673224-3673595.scope  memory.max=262144000  memory.swap.max=0
+   PASS  same scope, 250 MB, no swap, no warning
+   $ bin/fm-control.sh caph3673224 relaunch --note again
+     | relaunched caph3673224 harness=claude from=claude model=default effort=default backend=herdr endpoint=fm-lab-memcap-3673263-5304:w1:p2 worktree=<lab>/pool/caph3673224/wt
+     exit=0
+   agent pid 3681505  scope fm-cap-caph3673224-3673595.scope  memory.max=262144000  memory.swap.max=0
+   PASS  same scope, 250 MB, no swap, no warning
+
+## 4. Revive: living terminal, then a closed one
+   $ bin/fm-control.sh revive caph3673224 --fresh
+     | revived caph3673224 via=fresh harness=claude model=default effort=default backend=herdr endpoint=fm-lab-memcap-3673263-5304:w1:p2 worktree=<lab>/pool/caph3673224/wt fresh_because="--fresh was passed"
+     exit=0
+   agent pid 3700022  scope fm-cap-caph3673224-3673595.scope  memory.max=262144000  memory.swap.max=0
+   PASS  capped in the old pane
+   agent runs: hog; echo $? > <lab>/rc
+   PASS  runaway after revive exits 137, agent up
+   $ bin/fm-control.sh revive caph3673224 --fresh
+     | error: task caph3673224's endpoint is gone, and the herdr backend cannot reopen a gone endpoint under its recorded identity; spawn the task afresh from its branch through bin/fm-spawn.sh
+     | error: 1 of 1 revives did not complete; each one above names its task and what is left to do
+     exit=1
+   PASS  a closed pane is refused, as Herdr always did, so no uncapped worker appears
+
+RESULT: all checks passed
+   herdr lab session torn down, fleet tripwire intact

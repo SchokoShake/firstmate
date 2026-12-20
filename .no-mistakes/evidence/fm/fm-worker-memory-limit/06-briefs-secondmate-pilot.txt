@@ -1,0 +1,57 @@
+# Live run at 6a9954e: who is told about the cap, and who runs without one. Real fm-brief.sh, fm-spawn.sh and tmux; stand-in agent.
+
+## 1. Generated briefs explain exit code 137
+   $ bin/fm-brief.sh ship-no-mistakes demo --mode no-mistakes
+     brief line 62:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+   PASS  ship brief (no-mistakes) says it once, on one line
+   $ bin/fm-brief.sh ship-direct-PR demo --mode direct-PR
+     brief line 61:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+   PASS  ship brief (direct-PR) says it once, on one line
+   $ bin/fm-brief.sh ship-local-only demo --mode local-only
+     brief line 61:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+   PASS  ship brief (local-only) says it once, on one line
+   $ bin/fm-brief.sh scout1 demo --scout
+     brief line 55:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+   PASS  scout brief says it once, on one line
+   $ bin/fm-brief.sh mate1 --secondmate --no-projects
+   PASS  a secondmate's charter, which has no cap, does not mention it
+   surrounding rules as a scout reads them:
+     > 9. Never stop, restart, or update the shared `no-mistakes` daemon - it is one instance serving
+     >    every lane/home, so restarting it kills other lanes' in-flight pipeline runs. On ANY no-mistakes
+     >    daemon error, append `blocked: {the daemon error}` and stop; only firstmate manages the daemon.
+     > 10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+     > 
+     > # Definition of done
+
+## 2. A secondmate's own agent has no cap and no warning; the worker it spawns has one
+   config/worker-memory-max: absent
+   $ bin/fm-spawn.sh mate3515350 <lab>/mates/mate3515350/wt --harness claude --secondmate
+     | warning: secondmate mate3515350 sync skipped before launch: primary default-branch commit cannot be resolved
+     | spawned mate3515350 harness=claude kind=secondmate mode=secondmate yolo=off window=firstmate:fm-mate3515350 worktree=<lab>/mates/mate3515350/wt
+     exit=0
+   PASS  secondmate runs, no scope of its own, no limit, no warning
+   the secondmate spawns a worker from its own home:
+   $ bin/fm-spawn.sh matework3515350 <lab>/proj-matework3515350 --harness claude --mode local-only --yolo off
+     | notice: matework3515350 ships mode=local-only while the standing posture for proj-matework3515350 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | spawned matework3515350 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-matework3515350 worktree=<lab>/pool/matework3515350/wt
+     exit=0
+   agent pid 3521291  scope fm-cap-matework3515350-3518494.scope  memory.max=17179869184  memory.swap.max=0
+   PASS  its worker is capped at 16 GB, no swap
+
+## 3. Agent-view pilot: starts uncapped and says so (the recorded exception)
+   config/agent-view-workers: on
+   $ bin/fm-spawn.sh cappilot3515350 <lab>/proj-cappilot3515350 --harness claude --mode local-only --yolo off
+     | notice: cappilot3515350 ships mode=local-only while the standing posture for proj-cappilot3515350 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | warning: worker cappilot3515350 runs without a memory cap: an agent-view pilot runs inside Claude Code's shared background service, not in its own terminal
+     | spawned cappilot3515350 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-cappilot3515350 worktree=<lab>/pool/cappilot3515350/wt agent_view=0a1b2c3d
+     exit=0
+   PASS  pilot starts
+   PASS  one line says it is uncapped and why
+   config/worker-memory-max: off
+   $ bin/fm-spawn.sh capquiet3515350 <lab>/proj-capquiet3515350 --harness claude --mode local-only --yolo off
+     | notice: capquiet3515350 ships mode=local-only while the standing posture for proj-capquiet3515350 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | spawned capquiet3515350 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capquiet3515350 worktree=<lab>/pool/capquiet3515350/wt agent_view=1b2c3d4e
+     exit=0
+   PASS  with the cap turned off there is nothing to warn about
+
+RESULT: all checks passed

@@ -1,0 +1,117 @@
+# Live run: real fm-control.sh relaunch / revive at 6a9954e, real tmux on a private socket. Stand-in agent; hog bounded at 600 MB / 60 s.
+
+## 1. A worker started by the version BEFORE this change (a726e92) has no cap; relaunch caps its existing terminal
+   $ bin/fm-spawn.sh capold3601587 <lab>/proj-capold3601587 --harness claude --mode local-only --yolo off
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | spawned capold3601587 harness=claude kind=ship mode=local-only yolo=off window=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   PASS  before: the agent has no scope of its own
+   PASS  before: nothing limits the agent's memory or swap
+   config/worker-memory-max: absent
+   $ bin/fm-control.sh capold3601587 relaunch --note upgrade
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | relaunched capold3601587 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   agent pid 3603116  scope fm-cap-capold3601587-3601745.scope  memory.max=17179869184  memory.swap.max=0
+   PASS  after: 16 GB, no swap
+   PASS  same terminal shell, now inside the cap
+
+## 2. Relaunch three times more, resizing; never fails because a cap is there, and one scope only
+   config/worker-memory-max: 200M
+   $ bin/fm-control.sh capold3601587 relaunch --note again
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | relaunched capold3601587 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   PASS  relaunch succeeds without a cap warning
+   agent pid 3606072  scope fm-cap-capold3601587-3601745.scope  memory.max=209715200  memory.swap.max=0
+   PASS  still the one scope
+   config/worker-memory-max: 200M
+   $ bin/fm-control.sh capold3601587 relaunch --note again
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | relaunched capold3601587 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   PASS  relaunch succeeds without a cap warning
+   agent pid 3616775  scope fm-cap-capold3601587-3601745.scope  memory.max=209715200  memory.swap.max=0
+   PASS  still the one scope
+   config/worker-memory-max: 250M
+   $ bin/fm-control.sh capold3601587 relaunch --note again
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | relaunched capold3601587 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   PASS  relaunch succeeds without a cap warning
+   agent pid 3627022  scope fm-cap-capold3601587-3601745.scope  memory.max=262144000  memory.swap.max=0
+   PASS  still the one scope
+   PASS  ends at 250 MB, no swap
+   agent runs: hog; echo $? > <lab>/rc
+   PASS  runaway after relaunch exits 137 (got 137) and the agent is up
+
+## 3. Malformed setting: refused by name on relaunch and revive, running agent untouched
+   config/worker-memory-max: 16GB
+   $ bin/fm-control.sh capold3601587 relaunch --note again
+     | error: config/worker-memory-max must be a whole number of gigabytes or megabytes such as 16G or 800M, or off; it says '16GB'
+     exit=1
+   PASS  relaunch refused, names the file and the value
+   PASS  agent untouched
+   $ bin/fm-control.sh revive capold3601587 --fresh
+     | error: config/worker-memory-max must be a whole number of gigabytes or megabytes such as 16G or 800M, or off; it says '16GB'
+     | error: 1 of 1 revives did not complete; each one above names its task and what is left to do
+     exit=1
+   PASS  revive refused, names the file
+   PASS  revive started nothing and left the record alone
+
+## 4. Revive, twice: in the living terminal, then in a new one after the terminal is gone
+   config/worker-memory-max: 200M
+   $ bin/fm-control.sh revive capold3601587 --fresh
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | revived capold3601587 via=fresh harness=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt fresh_because="--fresh was passed"
+     exit=0
+   agent pid 3635823  scope fm-cap-capold3601587-3601745.scope  memory.max=209715200  memory.swap.max=0
+   PASS  revived in the old terminal and scope at 200 MB
+   $ bin/fm-control.sh revive capold3601587 --fresh
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | revived capold3601587 via=fresh harness=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt fresh_because="--fresh was passed"
+     exit=0
+   PASS  a second revive in the same terminal works too
+   $ bin/fm-control.sh revive capold3601587 --fresh
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | revived capold3601587 via=fresh harness=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt reopened=yes fresh_because="--fresh was passed"
+     exit=0
+   agent pid 3650981  scope fm-cap-capold3601587-3646725.scope  memory.max=209715200  memory.swap.max=0
+   PASS  new terminal, new scope, 200 MB, no swap
+   PASS  the old scope is gone
+   agent runs: hog; echo $? > <lab>/rc
+   PASS  runaway after revive exits 137 and the agent is up
+
+## 5. Many medium processes while the agent is the largest: the documented limit, and the documented way back
+   agent runs: printf -v blob '%60000000s' x
+   agent RSS: 62508 kB
+   agent runs: for i in 1 2 3 4 5 6 7 8; do (ulimit -v 200000; exec timeout 20 perl -e '$x = "x"; $x x= (25 << 20); sleep 15') & done
+   PASS  the agent is the kernel's pick, as docs/configuration.md warns
+   PASS  its terminal survives
+   PASS  its local copy survives
+   $ bin/fm-control.sh revive capold3601587 --fresh
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | revived capold3601587 via=fresh harness=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt fresh_because="--fresh was passed"
+     exit=0
+   agent pid 3659710  scope fm-cap-capold3601587-3646725.scope  memory.max=209715200  memory.swap.max=0
+   PASS  revive brings it back in the same terminal, capped
+
+## 6. off
+   config/worker-memory-max: off
+   $ bin/fm-control.sh capold3601587 relaunch --note off
+     | notice: capold3601587 ships mode=local-only while the standing posture for proj-capold3601587 is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+     | relaunched capold3601587 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-capold3601587 worktree=<lab>/pool/capold3601587/wt
+     exit=0
+   agent pid 3670437  scope fm-cap-capold3601587-3646725.scope  memory.max=max  memory.swap.max=max
+   PASS  relaunch lifts the cap, no warning
+   $ bin/fm-spawn.sh capoff3601587 <lab>/proj-capoff3601587 --harness claude --scout
+     | spawned capoff3601587 harness=claude kind=scout window=firstmate:fm-capoff3601587 worktree=<lab>/pool/capoff3601587/wt
+     exit=0
+   PASS  a fresh spawn with off: no scope, no warning
+   config/worker-memory-max: lots
+   $ bin/fm-spawn.sh capbad3601587 <lab>/proj-capbad3601587 --harness claude --scout
+     | error: config/worker-memory-max must be a whole number of gigabytes or megabytes such as 16G or 800M, or off; it says 'lots'
+     exit=1
+   PASS  a fresh spawn with a malformed value is refused, nothing created
+
+RESULT: all checks passed

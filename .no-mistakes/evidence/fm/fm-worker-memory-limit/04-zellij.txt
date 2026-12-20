@@ -1,0 +1,22 @@
+# Live run: real fm-spawn.sh at 6a9954e on real zellij 0.44.0 (official release binary) in a throwaway session. Stand-in agent; hog bounded at 600 MB / 60 s.
+
+## 1. Spawn on Zellij
+   config/worker-memory-max: 200M
+   $ bin/fm-spawn.sh capz2637111 <lab>/proj-capz2637111 --harness claude --scout --backend zellij
+     | spawned capz2637111 harness=claude kind=scout window=fmcap2637111:1 worktree=<lab>/pool/capz2637111/wt
+     exit=0
+   agent pid 2650165  scope fm-cap-capz2637111-2639434.scope  memory.max=209715200  memory.swap.max=0
+   PASS  capped at 200 MB, no swap, no warning
+   PASS  the Zellij pane's shell is inside the cap
+
+## 2. Runaway
+   agent runs: hog; echo $? > <lab>/rc
+   PASS  runaway exits 137, same agent and pane shell carry on
+
+## 3. Relaunch and revive are refused on Zellij, as before this change, so there is no uncapped way back in
+   $ bin/fm-control.sh capz2637111 relaunch --note again
+     | error: task capz2637111 runs on the zellij backend, which has no recovery-grade agent-state classifier, so 'relaunch' cannot prove the agent actually stopped; refusing rather than reporting an unproven transition as done
+     exit=1
+   PASS  refused
+
+RESULT: all checks passed

@@ -1,0 +1,17 @@
+bash-5.2$ cd -- '<lab>/pool/capscout3556461/wt'
+bash-5.2$ '~/.no-mistakes/worktrees/5f97ed91bec6/01MA9YS2Q1G130HZP6DR0
+ES2M9/bin/fm-memory-cap.sh' attach capscout3556461 209715200 '/tmp/fm-capscout35
+56461/memory-cap'
+bash-5.2$ export GOTMPDIR=/tmp/fm-capscout3556461/gotmp
+bash-5.2$ env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUG
+GESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permiss
+ions --name 'fm-capscout3556461' "$('~/.no-mistakes/worktrees/5f97ed91
+bec6/01MA9YS2Q1G130HZP6DR0ES2M9/bin/fm-operational-input.sh' encode launch-brief
+ < '<lab>/fmhome/data/capscout3556461/brief.md')"
+hog; echo "exit code seen by agent: $?" | tee <lab>/rc1
+<lab>/agent-loop: line 4: 3570986 Killed                  hog
+exit code seen by agent: 137
+(hog; echo $? > <lab>/rc2) &
+<lab>/agent-loop: line 4: 3571289 Killed                  hog
+setsid -f bash -c 'hog; echo $? > <lab>/rc3'
+bash: line 1: 3571609 Killed                  hog
