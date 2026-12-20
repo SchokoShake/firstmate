@@ -424,18 +424,21 @@ For Pi and pi-signed secondmate launches, `fm-spawn.sh` starts the selected exec
 
 ## Worker memory cap (config/worker-memory-max)
 
-Every ship and scout worker runs under one memory cap, shared by its agent and everything the agent starts, so a runaway process ends itself instead of the machine.
-At the cap the kernel kills the worker's largest process: that command fails with exit code 137, and the agent and its terminal carry on.
+Every ship and scout worker, except an [agent-view pilot](#agent-view-pilot-configagent-view-workers) worker, runs under one memory cap, shared by its agent and everything the agent starts, so a runaway process ends itself instead of the machine.
+At the cap the kernel kills the worker's largest single process.
+When one command ran away, that is the command: it fails with exit code 137, and the agent and its terminal carry on.
+When many medium-sized processes reach the cap together, the largest can be the agent itself: its terminal and the local copy survive, and on tmux and Herdr [`bin/fm-control.sh revive`](agent-control.md#revive-after-a-stop) brings the worker back.
 The optional local, gitignored `config/worker-memory-max` file sets the size as a whole number of gigabytes or megabytes, such as `24G` or `800M`, or turns the cap off with `off`.
 An absent file means `16G`, and any other content refuses a spawn, relaunch, or revive before it changes anything.
 A capped worker gets no swap, so the size is all the memory it can take from the machine.
 A change reaches a running worker at its next relaunch or revive.
 The setting is local to each home and is not part of secondmate inherited configuration.
-A secondmate's own agent has no cap, while the workers it spawns do; `bin/fm-memory-cap.sh`'s header owns the reason and the mechanics.
+A secondmate's own agent has no cap, while the workers it spawns follow the same rule as any other; `bin/fm-memory-cap.sh`'s header owns the reason and the mechanics.
 
 The cap needs Linux with cgroup v2 and a systemd user manager that controls memory and supports `OOMPolicy=` on scopes.
 Where it cannot be applied the worker starts anyway, and the spawn prints one warning that says so and why.
-That is always the case on Orca and cmux, which run only on macOS, and for an agent-view pilot worker, which runs inside Claude Code's shared background service rather than in its own terminal.
+That is always the case on Orca and cmux, which run only on macOS.
+An agent-view pilot worker always starts without the cap, with the same warning, because it runs inside Claude Code's shared background service rather than in its own terminal.
 
 The cap covers only what descends from the worker's terminal:
 
@@ -764,7 +767,6 @@ FM_CONFIG_OVERRIDE=      # alternate config dir, mainly for tests
 FM_CAPTAIN_HOLD_NOW=     # pin today's date for captain-hold deadlines, mainly for tests
 FM_PROC_ROOT_OVERRIDE=   # alternate /proc root for Linux process-identity reads in fm-wake-lib.sh and fm-teardown.sh, mainly for tests
 FM_BACKEND=             # optional runtime backend override for new spawns; tmux/herdr/zellij/orca/cmux support ship/scout spawns, codex-app is not accepted
-FM_WORKER_MEMORY_MAX=   # stands in for config/worker-memory-max, mainly for tests; see "Worker memory cap"
 FM_TRACE_CONTEXT=       # optional trace-context override; see "Trace context propagation"
 HERDR_SESSION=default  # herdr-only: named session for normal backend ops; not enough for destructive cleanup (docs/herdr-backend.md)
 FM_BACKEND_HERDR_SUBMIT_POLLS=6  # herdr-only: agent-state samples spread across each Enter attempt's budget when confirming a submit (docs/herdr-backend.md "Current transport behavior")

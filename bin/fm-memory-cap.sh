@@ -8,9 +8,9 @@
 #        fm-memory-cap.sh attach <task-id> <bytes|off> <result-file>
 #
 # limit prints the home's cap in bytes, or `off`. An absent file means 16G; any
-# content but <n>G, <n>M, or off is refused. FM_WORKER_MEMORY_MAX, when set,
-# stands in for the file's content. The test suite sets it to off, because a
-# stand-in terminal never runs the attach line and the spawn would wait for it.
+# content but <n>G, <n>M, or off is refused. FM_WORKER_MEMORY_MAX=off is a switch
+# for the test suite only, because a stand-in terminal never runs the attach line
+# and the spawn would wait for it; any other value of it is refused.
 #
 # attach is the line bin/fm-spawn.sh types into a ship or scout worker's
 # terminal before the agent launches. It caps the shell that ran it, so the
@@ -22,8 +22,8 @@
 # The shell is moved into a systemd user scope of its own,
 # fm-cap-<task-id>-<shell pid>.scope:
 #   - MemorySwapMax=0, so a capped worker cannot fill the swap instead.
-#   - OOMPolicy=continue, so the kernel ends only the process that grew; the
-#     default, stop, ends the agent and its shell along with it. A systemd that
+#   - OOMPolicy=continue, so only the process the kernel picks, the largest one,
+#     ends; the default, stop, ends everything in the scope with it. A systemd that
 #     does not know the property refuses the whole scope, which leaves the
 #     worker uncapped rather than fragile.
 #   - CollectMode=inactive-or-failed, so a scope that saw a kill is not kept.
@@ -31,9 +31,13 @@
 # scope, so what the previous agent left running keeps counting. Every other
 # scope, including one this shell merely inherited, is left alone.
 #
+# An agent-view pilot worker gets no cap: Claude Code's shared background service
+# starts its agent, not the worker's terminal, and bin/fm-spawn.sh warns of it.
+#
 # A secondmate gets no cap. It hands project work to workers, whom its own
-# spawns cap, and it can be the first to start the session server its whole
-# fleet runs in, which would put every worker under one worker's limit.
+# spawns cap with that same exception, and it can be the first to start the
+# session server its whole fleet runs in, which would put every worker under one
+# worker's limit.
 set -u
 
 NO_LIMIT=18446744073709551615
@@ -41,8 +45,11 @@ NO_LIMIT=18446744073709551615
 limit() {  # <config-dir>
   local file="$1/worker-memory-max" value=16G
   if [ -n "${FM_WORKER_MEMORY_MAX:-}" ]; then
-    value=$FM_WORKER_MEMORY_MAX
-  elif [ -e "$file" ] || [ -L "$file" ]; then
+    [ "$FM_WORKER_MEMORY_MAX" != off ] || { echo off; return; }
+    echo "error: the FM_WORKER_MEMORY_MAX environment variable is a test switch that can only be off; it says '$FM_WORKER_MEMORY_MAX'" >&2
+    return 1
+  fi
+  if [ -e "$file" ] || [ -L "$file" ]; then
     value=$(cat "$file") || value=
   fi
   if [ "$value" = off ]; then

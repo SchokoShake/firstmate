@@ -273,9 +273,10 @@
 # deliberate release rather than discarded.
 # Before the agent launches, fresh or relaunched, a ship or scout worker's
 # terminal is put under the home's memory cap (bin/fm-memory-cap.sh owns it and
-# why a secondmate has none). A malformed config/worker-memory-max refuses before
-# anything is created; a cap that cannot be applied is a warning on stderr and
-# the worker starts without it.
+# why a secondmate and an agent-view pilot worker have none). A malformed
+# config/worker-memory-max refuses before anything is created; where the cap
+# cannot be applied, and for a pilot, the worker starts without it and a warning
+# on stderr says so.
 # When the home session's frozen trace-context decision is enabled (see
 # docs/configuration.md and bin/fm-trace-context-lib.sh), the meta also records
 # one W3C traceparent= carrier, the same value injected into the pane as
@@ -3563,10 +3564,12 @@ agent_view_launch() {
 # memory cap, and say so when it runs without one. An `off` setting types
 # nothing unless an earlier launch capped this task and the cap must be lifted.
 spawn_cap_memory() {
-  local result="$TASK_TMP/memory-cap" verdict=
-  if [ "$MEMORY_CAP" = off ] \
-     && [ -z "$(systemctl --user list-units --no-legend "fm-cap-$ID-*.scope" 2>/dev/null)" ]; then
-    return 0
+  local result="$TASK_TMP/memory-cap"
+  local verdict='runs without a memory cap: its terminal did not confirm one within 15s'
+  if [ "$MEMORY_CAP" = off ]; then
+    [ -n "$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+      systemctl --user list-units --no-legend "fm-cap-$ID-*.scope" 2>/dev/null)" ] || return 0
+    verdict='may still have its earlier memory cap: its terminal did not confirm lifting it within 15s'
   fi
   rm -f "$result"
   spawn_send_text_line "$T" "$(shell_quote "$SCRIPT_DIR/fm-memory-cap.sh") attach $ID $MEMORY_CAP $(shell_quote "$result")"
@@ -3574,7 +3577,7 @@ spawn_cap_memory() {
     [ ! -s "$result" ] || break
     sleep 0.2
   done
-  verdict=$(cat "$result" 2>/dev/null) || verdict='runs without a memory cap: its terminal did not confirm one within 15s'
+  [ ! -s "$result" ] || verdict=$(cat "$result")
   [ "$verdict" = ok ] || echo "warning: worker $ID $verdict" >&2
 }
 

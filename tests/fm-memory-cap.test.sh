@@ -178,7 +178,11 @@ test_setting() {
     out=$(limit_of "$value") && fail "'$value' must be refused, got '$out'"
     assert_contains "$out" "config/worker-memory-max must be" "the refusal of '$value' must name the file"
   done
-  pass "fm-memory-cap limit: 16G by default, <n>G, <n>M, and off are read, anything else is refused"
+  [ "$(FM_WORKER_MEMORY_MAX=off limit_of '24G')" = off ] || fail "the test switch did not turn the cap off"
+  out=$(FM_WORKER_MEMORY_MAX=8G limit_of '24G') && fail "the test switch must refuse a size, got '$out'"
+  assert_contains "$out" "FM_WORKER_MEMORY_MAX" "the refusal must name the variable"
+  assert_not_contains "$out" "config/worker-memory-max" "the refusal must not blame the file"
+  pass "fm-memory-cap limit: 16G by default, <n>G, <n>M, and off are read, anything else is refused by its source's name"
 }
 
 test_malformed_setting_refuses_a_spawn() {
@@ -248,12 +252,28 @@ test_malformed_setting_leaves_the_running_agent() {
   pass "fm-control relaunch: a malformed setting refuses while the running agent is untouched"
 }
 
+# Firstmate itself may run without the session bus variables, under cron or `su -`,
+# so from here on it does.
 test_off_lifts_the_cap() {
+  unset XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
   printf 'off\n' > "$SETTING"
   fm fm-control.sh "$ID" relaunch --note "again"
   expect_code 0 "$RC" "relaunch with the cap off"$'\n'"$OUT"
+  assert_not_contains "$OUT" "memory cap" "a lifted cap must not warn"
   assert_capped_at max max "off"
   pass "fm-control relaunch: turning the setting off lifts a cap the terminal already has"
+}
+
+test_unconfirmed_off_does_not_claim_uncapped() {
+  local block="/tmp/fm-$ID/memory-cap.tmp"
+  # The terminal cannot write its answer over a directory.
+  mkdir "$block"
+  fm fm-control.sh "$ID" relaunch --note "again"
+  rmdir "$block"
+  expect_code 0 "$RC" "relaunch whose terminal does not answer"$'\n'"$OUT"
+  assert_contains "$OUT" "warning: worker $ID may still have its earlier memory cap: " "the relaunch must say the cap may remain"
+  assert_not_contains "$OUT" "runs without a memory cap" "the relaunch must not claim the cap is gone"
+  pass "fm-control relaunch: an unconfirmed off says the earlier cap may remain"
 }
 
 test_revived_worker_is_capped() {
@@ -283,6 +303,7 @@ if can_cap; then
   test_relaunch_keeps_and_resizes_the_cap
   test_malformed_setting_leaves_the_running_agent
   test_off_lifts_the_cap
+  test_unconfirmed_off_does_not_claim_uncapped
   test_revived_worker_is_capped
 else
   echo "skip: no systemd user manager with the memory controller, so no cap to test"
