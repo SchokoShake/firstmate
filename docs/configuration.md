@@ -439,6 +439,7 @@ The cap needs Linux with cgroup v2 and a systemd user manager that controls memo
 Where it cannot be applied the worker starts anyway, and the spawn prints one warning that says so and why.
 That is always the case on Orca and cmux, which run only on macOS.
 An agent-view pilot worker always starts without the cap, with the same warning, because it runs inside Claude Code's shared background service rather than in its own terminal.
+When a relaunch or revive cannot apply a changed setting in a terminal that is already capped, the earlier cap stays in force, and the warning says that instead.
 
 The cap covers only what descends from the worker's terminal:
 

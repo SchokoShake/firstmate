@@ -274,9 +274,9 @@
 # Before the agent launches, fresh or relaunched, a ship or scout worker's
 # terminal is put under the home's memory cap (bin/fm-memory-cap.sh owns it and
 # why a secondmate and an agent-view pilot worker have none). A malformed
-# config/worker-memory-max refuses before anything is created; where the cap
-# cannot be applied, and for a pilot, the worker starts without it and a warning
-# on stderr says so.
+# config/worker-memory-max refuses before anything is created; where the setting
+# cannot be applied, and for a pilot, the worker starts anyway and a warning on
+# stderr says whether it has no cap or keeps an earlier one.
 # When the home session's frozen trace-context decision is enabled (see
 # docs/configuration.md and bin/fm-trace-context-lib.sh), the meta also records
 # one W3C traceparent= carrier, the same value injected into the pane as
@@ -3561,7 +3561,7 @@ agent_view_launch() {
 }
 
 # spawn_cap_memory: have the terminal's own shell put itself under the worker's
-# memory cap, and say so when it runs without one. An `off` setting types
+# memory cap, and warn when the setting did not take effect. An `off` setting types
 # nothing unless an earlier launch capped this task and the cap must be lifted.
 spawn_cap_memory() {
   local result="$TASK_TMP/memory-cap"
