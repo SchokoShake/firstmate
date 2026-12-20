@@ -62,9 +62,11 @@ report() {  # <result>
   exit
 }
 
-user_manager() {  # <method> <signature> <args...>
-  busctl --user --timeout=5 call org.freedesktop.systemd1 /org/freedesktop/systemd1 \
-    org.freedesktop.systemd1.Manager "$@" 2>&1 >/dev/null
+user_manager() {  # <method> <signature> <args...>: prints only a refusal
+  {
+    busctl --user --timeout=5 call org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+      org.freedesktop.systemd1.Manager "$@" >/dev/null
+  } 2>&1
 }
 
 shell_cgroup() {

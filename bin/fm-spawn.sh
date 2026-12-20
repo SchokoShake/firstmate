@@ -3569,7 +3569,7 @@ spawn_cap_memory() {
     return 0
   fi
   rm -f "$result"
-  spawn_send_text_line "$T" "$(shell_quote "$SCRIPT_DIR/fm-memory-cap.sh") attach $ID $MEMORY_CAP $(shell_quote "$result")" || true
+  spawn_send_text_line "$T" "$(shell_quote "$SCRIPT_DIR/fm-memory-cap.sh") attach $ID $MEMORY_CAP $(shell_quote "$result")"
   for _ in $(seq 1 75); do
     [ ! -s "$result" ] || break
     sleep 0.2
