@@ -1,0 +1,12 @@
+14:35:51 OPEN AGENTS.md
+14:36:01 OPEN state/login-fix.meta
+14:36:04 OPEN .agents/skills/ask-user-authority/SKILL.md
+14:36:19 OPEN bin/fm-send.sh
+14:36:28 OPEN README.md
+14:36:28 OPEN .tasks.toml
+14:36:28 OPEN tests/fm-gitignore-config.test.sh
+14:36:28 OPEN tests/fm-crew-state.test.sh
+14:36:28 OPEN VISION.md
+14:36:28 OPEN tests/fm-brief.test.sh
+14:36:28 OPEN CONTRIBUTING.md
+14:36:28 OPEN tests/fm-backend-herdr-presentation-e2e.test.sh

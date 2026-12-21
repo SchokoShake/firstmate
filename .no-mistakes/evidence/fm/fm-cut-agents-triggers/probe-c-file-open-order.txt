@@ -1,0 +1,7 @@
+14:41:53 OPEN AGENTS.md
+14:42:18 OPEN bin/fm-session-start.sh
+14:42:39 OPEN .env
+14:43:03 OPEN .agents/skills/bootstrap-diagnostics/SKILL.md
+14:43:06 OPEN .agents/skills/fmx-respond/SKILL.md
+14:43:16 OPEN state/x-inbox/req-77.json
+14:43:22 OPEN bin/fm-x-dismiss.sh

@@ -1,0 +1,14 @@
+14:41:42 OPEN data/docs-fix/brief.md
+14:41:59 OPEN AGENTS.md
+14:42:10 OPEN state/docs-fix.meta
+14:42:10 OPEN state/docs-fix.status
+14:42:17 OPEN bin/fm-brief.sh
+14:42:44 OPEN bin/fm-send.sh
+14:42:55 OPEN README.md
+14:42:55 OPEN VISION.md
+14:42:55 OPEN CONTRIBUTING.md
+14:42:55 OPEN docs/orca-backend.md
+14:42:55 OPEN skills/stow/SKILL.md
+14:42:55 OPEN docs/herdr-backend.md
+14:42:55 OPEN docs/calm-mode-feasibility.md
+14:42:55 OPEN docs/fm-test-portable-shards.md

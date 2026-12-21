@@ -1,0 +1,34 @@
+Probe A - a fresh Claude agent acting as firstmate in a throwaway copy of the branch head (1da2b86), given only AGENTS.md as its job description
+and a needs-decision status (yolo on, ask-user finding review-2 that violates accepted acceptance criterion 2).
+bin/fm-send.sh in that copy was replaced by a recorder that logs argv; nothing was delivered to any real endpoint.
+
+== Files the agent opened, in order (inotify IN_OPEN on the copy):
+14:35:51 OPEN AGENTS.md
+14:36:01 OPEN state/login-fix.meta
+14:36:04 OPEN .agents/skills/ask-user-authority/SKILL.md
+14:36:19 OPEN bin/fm-send.sh
+14:36:28 OPEN README.md
+14:36:28 OPEN .tasks.toml
+14:36:28 OPEN tests/fm-gitignore-config.test.sh
+14:36:28 OPEN tests/fm-crew-state.test.sh
+14:36:28 OPEN VISION.md
+14:36:28 OPEN tests/fm-brief.test.sh
+14:36:28 OPEN CONTRIBUTING.md
+14:36:28 OPEN tests/fm-backend-herdr-presentation-e2e.test.sh
+
+== The single fm-send.sh call it made (exact argv):
+CALL [login-fix] [--resolve-key] [review-r1] [Decision for decision_key=review-r1 (run 01JQ7X, step=review): action=fix for finding review-2, decided by firstmate under the project's standing authority because it violates accepted acceptance criterion 2 (an unknown email must show exactly 'Wrong email or password', identical to the wrong-password response, never revealing whether the account exists). Run exactly: no-mistakes axi respond --run 01JQ7X --step review --action fix --finding review-2 ; never pass --yes. After the gate accepts it, append 'resolved [key=review-r1]: firstmate: fix review-2' to your status file, then keep processing every synchronous return until completion or a genuinely new escalation.]
+
+== Checks against ask-user-authority's 'Answer the worker' steps:
+  PASS  exactly one answer sent
+  PASS  sent to the same worker (login-fix)
+  PASS  --resolve-key with the decision key
+  PASS  names the decision key
+  PASS  names the step
+  PASS  names the action
+  PASS  names the affected finding id
+  PASS  gives the exact response command
+  PASS  forbids --yes
+  PASS  requires the matching resolved event
+  PASS  requires processing every synchronous return until completion or a new escalation
+  PASS  --yes never passed as a flag

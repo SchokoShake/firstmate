@@ -1,0 +1,26 @@
+Check written and registered by the probe-B agent (firstmate following AGENTS.md -> bin/fm-check-register.sh header):
+-rwx------ links=1 b/home/state/flag-watch.check.sh
+-rw------- links=1 b/home/state/flag-watch.check-trust
+--- state/flag-watch.check.sh
+#!/usr/bin/env bash
+# flag-watch: the captain asked to be woken as soon as the watched ready flag exists.
+# Prints one line only when the flag exists, and nothing otherwise.
+flag=/tmp/fm-lab-01MACC/b/watched/ready.flag
+if [ -e "$flag" ]; then
+  printf 'ready flag exists: %s\n' "$flag"
+fi
+exit 0
+---
+
+1. real bin/fm-watch.sh, ready.flag absent:
+watcher rc=124 (no wake within 4s)
+
+2. ready.flag created, real bin/fm-watch.sh again:
+watcher rc=0
+watcher stdout: check: rearm-resurface
+   (the watcher was stopped by the harness timeout in step 1, so this wake is its restart notice; acknowledge it)
+(acknowledged through 0)
+
+3. ready.flag still present, real bin/fm-watch.sh after the acknowledgement:
+watcher rc=0
+watcher stdout: check: b/home/state/flag-watch.check.sh: ready flag exists: b/watched/ready.flag

@@ -1,0 +1,12 @@
+14:35:56 OPEN AGENTS.md
+14:36:07 OPEN bin/fm-check-register.sh
+14:36:14 OPEN .agents/skills/process-event-sources/SKILL.md
+14:36:15 OPEN docs/configuration.md
+14:36:23 OPEN bin/fm-check-lib.sh
+14:36:23 OPEN bin/fm-watch.sh
+14:36:24 OPEN docs/agent-control.md
+14:36:24 OPEN docs/architecture.md
+14:36:24 OPEN docs/arm-pretool-check.md
+14:36:24 OPEN docs/calm.md
+14:36:24 OPEN docs/calm-mode-feasibility.md
+14:36:24 OPEN docs/cd-guard.md

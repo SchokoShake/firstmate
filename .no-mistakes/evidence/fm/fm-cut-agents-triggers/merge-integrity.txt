@@ -1,0 +1,23 @@
+$ git rev-parse HEAD origin/main
+1da2b86f162e7cc3be3fe5abb4a70890f0335817
+690ab18c48fef20626e9bf2d35e5fe3ea89a3fa8
+$ git merge-base HEAD origin/main
+690ab18c48fef20626e9bf2d35e5fe3ea89a3fa8
+$ git merge-base --is-ancestor origin/main HEAD && echo 'origin/main is fully merged into HEAD'
+origin/main is fully merged into HEAD
+$ git log --format='%h %p %s' -1 HEAD
+1da2b86 parents=621b071 690ab18 Merge remote-tracking branch 'origin/main' into fm/fm-cut-agents-triggers
+$ git show --cc --format= HEAD | wc -l   # combined diff of the merge: 0 lines = no conflict hunks resolved by hand
+0
+$ git diff --stat origin/main HEAD
+ .agents/skills/ask-user-authority/SKILL.md   | 15 ++++++++--
+ .agents/skills/fmx-respond/SKILL.md          |  2 +-
+ .agents/skills/quota-array-dispatch/SKILL.md | 10 ++++---
+ AGENTS.md                                    | 43 +++++++---------------------
+ bin/fm-bootstrap.sh                          |  3 +-
+ bin/fm-brief.sh                              | 10 +++++++
+ bin/fm-check-register.sh                     |  6 ++++
+ tests/fm-brief.test.sh                       |  6 ++++
+ 8 files changed, 54 insertions(+), 41 deletions(-)
+$ git diff --name-only 690ab18 HEAD -- bin/fm-spawn.sh bin/fm-home-seed.sh bin/fm-memory-cap.sh bin/fm-control.sh docs/configuration.md | wc -l   # files of #72/#73 untouched by the branch
+0

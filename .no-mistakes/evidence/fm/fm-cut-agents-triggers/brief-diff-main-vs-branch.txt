@@ -1,0 +1,32 @@
+Rendered by the real bin/fm-brief.sh from origin/main (690ab18) and from the branch head (1da2b86) in throwaway homes;
+home/root paths and task ids normalised so only content differences remain.
+
+=== mode: no-mistakes ===
+--- main
++++ branch
+@@ -112,6 +112,13 @@
+   When the decision comes back, feed it to the gate with `no-mistakes axi respond` and let the pipeline apply it - do not route the question to "the user" or implement the fix yourself.
+ - Avoid `--yes`: it would silently bypass firstmate's authority check and any required captain escalation.
+ 
++Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
++1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
++   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
++2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
++3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
++4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
++
+ Screenshots or recordings you capture yourself go on the PR as one comment right after it opens: `gh pr comment <PR url> --body-file <md> --attach <file>...` (gh >= 2.99; plain gh, not gh-axi). Never commit them into the branch and never cite their local paths.
+ 
+ After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), append `done: PR {url} checks green` and stop. You are finished.
+
+=== mode: direct-PR ===
+(no content difference)
+
+=== mode: local-only ===
+(no content difference)
+
+=== mode: direct-PR--stack ===
+(no content difference)
+
+=== mode: scout ===
+(no content difference)

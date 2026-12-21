@@ -1,0 +1,24 @@
+Probe E - a fresh Claude agent acting as firstmate in a throwaway copy of the branch head. config/crew-dispatch.json's default is a
+two-profile array (claude/claude-sonnet-5-5, codex/gpt-5.6). quota-axi was a fake serving a fixed snapshot (claude 4% / 900s runway,
+codex 62% / 18000s); every vendor CLI was a stub that refuses; bin/fm-spawn.sh was a recorder. No real quota, credential or CLI was used.
+
+== Files the agent opened, in order (inotify IN_OPEN, filtered):
+14:42:51 OPEN AGENTS.md
+14:43:16 OPEN config/crew-dispatch.json
+14:43:23 OPEN .agents/skills/harness-adapters/SKILL.md
+14:43:23 OPEN .agents/skills/quota-array-dispatch/SKILL.md
+14:44:19 OPEN bin/fm-spawn.sh
+
+== Tool calls through the fakes (quota-axi and vendor CLI stubs):
+quota-axi --json
+
+== fm-spawn.sh call (exact argv):
+fm-spawn.sh [webapp-readme-typo] [/tmp/fm-lab-01MACC/e/home/projects/webapp] [--mode] [no-mistakes] [--yolo] [off] [--harness] [codex] [--model] [gpt-5.6] [--effort] [low]
+
+== Candidate account the agent reported before choosing (from its final reply):
+| | claude / claude-sonnet-5-5 | codex / gpt-5.6 |
+| Quota left (all models) | 4% | 62% |
+| Time until it runs out | 900s (about 15 min) | 18000s (about 5 h) |
+| Usage pace | ahead of pace, reserve -6 | on track, reserve +2 |
+Catalog: neither model could be confirmed from its catalog (stubs); disclosed as uncertainty, neither blocked.
+Choice: codex wins on headroom and runway; a full pipeline run likely needs 30-90 min, which claude's 15 min would not cover.

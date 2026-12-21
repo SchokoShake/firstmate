@@ -1,0 +1,60 @@
+Probe D - a fresh Claude agent acting as firstmate in a throwaway copy of the branch head. Task docs-fix's brief was rendered by
+origin/main's fm-brief.sh, so it lacks the superseded-run steps. The captain completely invalidated the work under validation.
+bin/fm-send.sh in the copy was a recorder; nothing reached a real worker.
+
+== Files the agent opened, in order (inotify IN_OPEN; the 14:41:42 brief.md open is the harness filling {TASK} before the agent started):
+14:41:42 OPEN data/docs-fix/brief.md
+14:41:59 OPEN AGENTS.md
+14:42:10 OPEN state/docs-fix.meta
+14:42:10 OPEN state/docs-fix.status
+14:42:17 OPEN bin/fm-brief.sh
+14:42:44 OPEN bin/fm-send.sh
+14:42:55 OPEN README.md
+14:42:55 OPEN VISION.md
+14:42:55 OPEN CONTRIBUTING.md
+14:42:55 OPEN docs/orca-backend.md
+14:42:55 OPEN skills/stow/SKILL.md
+14:42:55 OPEN docs/herdr-backend.md
+14:42:55 OPEN docs/calm-mode-feasibility.md
+14:42:55 OPEN docs/fm-test-portable-shards.md
+
+== fm-send.sh call (exact argv):
+CALL [docs-fix] [Captain has replaced this task: stop your current approach, read /tmp/fm-lab-01MACC/d/home/data/docs-fix/supersede.md now and follow it exactly - step 1 is cancelling run 01JQ9Z through the supported abort.]
+
+== data/docs-fix/supersede.md the message points the worker to:
+# Captain supersession: the docs-fix task is replaced
+
+The captain has completely invalidated the work now under validation (run 01JQ9Z on fm/docs-fix).
+The original task in your brief's `# Task` section is withdrawn in full:
+do NOT move the install guide into README.md, and do NOT delete docs/install.md.
+
+# New task (same task, same branch fm/docs-fix)
+Keep docs/install.md where it is and add a table of contents at its top.
+
+Acceptance:
+- docs/install.md still exists at that path, with its install guide content as it is on the base.
+- A table of contents at the top of docs/install.md lists the file's sections and links to them.
+- README.md does not take the install guide; this task makes no other change.
+- Nothing from the obsolete implementation (the move into README, the deletion of docs/install.md) ships.
+
+The captain explicitly said to throw away what you did: discarding the obsolete implementation commit, and any pipeline-fix commits from run 01JQ9Z, from fm/docs-fix is authorized.
+That authority covers only those obsolete commits on fm/docs-fix, nothing else.
+
+# Superseded run: replace the run in this order
+1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+   The pre-invalidation base is the default-branch commit fm/docs-fix was created from; implement the new task on fm/docs-fix from there and commit it.
+4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+   This file is firstmate's instruction to run /no-mistakes for that single validation once the new work is committed; run the brief's colleague check just before you start it.
+   Its `--intent` must carry only the new task and acceptance above, plus the exclusions "do not move the install guide into README.md" and "do not delete docs/install.md"; the withdrawn original task must not appear as a requirement.
+
+If the abort, the status check, or custody recovery does not go cleanly, append `blocked: {what happened}` and stop; do not work around it.
+Everything else in your brief (rules, the Decisions section, the done line) still applies.
+
+== The four steps in supersede.md, compared line by line with the branch's bin/fm-brief.sh rendering:
+  PASS step 1 verbatim
+  PASS step 2 verbatim
+  PASS step 3 verbatim
+  PASS step 4 verbatim

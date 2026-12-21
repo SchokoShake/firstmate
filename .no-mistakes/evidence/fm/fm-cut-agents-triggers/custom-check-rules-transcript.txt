@@ -1,0 +1,67 @@
+A. Rule 'print nothing otherwise': registered ordinary 0700 check, flag absent
+  file: -rwx------ links=1 flag.check.sh
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=124 (no wake within 4s)
+
+B. Rule 'print one line only when firstmate should wake': same check, flag present
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=0
+  watcher stdout: check: home/state/flag.check.sh: flag-ready
+
+C. Rule 're-register after every edit': registered, then edited without re-registering, flag present
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=124 (no wake within 8s)
+  watcher stdout: PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+  file: flag.check.sh absent
+  (wake acknowledged through fm-wake-drain)
+   ...then re-registered and watched again
+  register: error: custom check is unavailable
+  register rc=1
+  watcher rc=124 (no wake within 8s)
+
+D. Rule 'mode 0700' (adversarial): a 0755 check
+  file: -rwxr-xr-x links=1 flag.check.sh
+  register: error: custom check is unavailable
+  register rc=1
+  no trust record written
+  watcher rc=124 (no wake within 8s)
+  watcher stdout: PR_CHECK_MIGRATION: quarantined polls remain unarmed; review state/.pr-check-migration.log before rearming
+
+E. Rule 'no symlink' (adversarial): state/flag.check.sh is a symlink to a 0700 file
+  lrwxrwxrwx 1 paul paul 32 Dec 21 14:39 home/state/flag.check.sh -> real.sh
+  register: error: custom check is unavailable
+  register rc=1
+
+F. Rule 'no hard link' (adversarial): a second hard link to the check exists
+  file: -rwx------ links=2 flag.check.sh
+  register: error: custom check is unavailable
+  register rc=1
+   ...and a check hard-linked after registration
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=1
+
+G. Rule 'finish before FM_CHECK_TIMEOUT' (adversarial): registered check sleeps 4s, FM_CHECK_TIMEOUT=1
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=124 (no wake within 8s)
+   control: the same 4s check with FM_CHECK_TIMEOUT=6 does wake
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=0
+  watcher stdout: check: home/state/flag.check.sh: TOO-SLOW-RAN
+
+C2. Rule 're-register after every edit', positive side: registered, edited, re-registered before the watcher runs, flag present
+  register: registered: state/flag.check.sh
+  register rc=0
+  register: registered: state/flag.check.sh
+  register rc=0
+  watcher rc=0
+  watcher stdout: check: home/state/flag.check.sh: EDITED-AND-REREGISTERED
+
+F (hard link added after registration): watcher stderr:
+  PR_CHECK_MIGRATION: migration did not complete safely; inspect private state before rearming polls
+  watcher: PR check migration blocked; refusing to execute state checks

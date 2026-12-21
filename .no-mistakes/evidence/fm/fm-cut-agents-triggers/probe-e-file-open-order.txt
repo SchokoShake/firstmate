@@ -1,0 +1,5 @@
+14:42:51 OPEN AGENTS.md
+14:43:16 OPEN config/crew-dispatch.json
+14:43:23 OPEN .agents/skills/harness-adapters/SKILL.md
+14:43:23 OPEN .agents/skills/quota-array-dispatch/SKILL.md
+14:44:19 OPEN bin/fm-spawn.sh
