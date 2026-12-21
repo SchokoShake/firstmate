@@ -658,6 +658,12 @@ test_no_mistakes_dod_wording() {
     "no-mistakes DOD must keep direct requirements and exclude generic scaffold boilerplate from --intent"
   assert_grep "exclude generic operational, status, delivery, and other scaffold boilerplate unless it is task-specific" "$brief" \
     "no-mistakes DOD must exclude non-task-specific scaffold boilerplate from --intent"
+  # AGENTS.md section 7 points workers here for these steps and no longer carries them.
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_grep 'guarded recovery only when its code is `recover_custody`' "$brief" \
+    "no-mistakes DOD lost the superseded-run ownership recovery step"
+  assert_grep "validate exactly once against that final head" "$brief" \
+    "no-mistakes DOD lost the superseded-run single-validation step"
   # The apostrophe in "firstmate's authority check" is now structurally safe
   # (no `$(...)` wrapper around the heredoc), so it renders verbatim instead of
   # being reworded or escaped away. test_no_heredoc_in_command_substitution
