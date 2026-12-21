@@ -14,7 +14,12 @@
 #       subject is the firstmate repo itself; it is mutually exclusive with a
 #       project list, and omitting both still fails loudly. A project-less seed
 #       refuses a home with project clones or project-registry entries, so it
-#       never converts populated homes in place. The charter brief
+#       never converts populated homes in place. Every seed refuses a home marked
+#       for another id, and one holding an .fm-secondmate-parent record with no
+#       .fm-secondmate-home marker: a retired secondmate's slot keeps its
+#       gitignored files, and a worker launched there has since removed only the
+#       marker (bin/fm-spawn.sh). Clear all of those leftovers before seeding, not
+#       just the record, or the new home adopts the rest. The charter brief
 #       is copied to data/charter.md, newly cloned no-mistakes projects are
 #       initialized, an ignored .fm-secondmate-parent binding is published before
 #       the .fm-secondmate-home identity marker, and data/secondmates.md is updated.
@@ -313,6 +318,10 @@ validate_existing_parent_binding() {
   local home=$1 record recorded_parent requested_parent
   record="$home/$SUB_HOME_PARENT_MARKER"
   [ -f "$record" ] && [ ! -L "$record" ] || return 0
+  if [ ! -f "$home/$SUB_HOME_MARKER" ]; then
+    echo "error: $record is left over from a retired secondmate (no $SUB_HOME_MARKER beside it); clear that home's leftover records before seeding it" >&2
+    return 1
+  fi
   fm_secondmate_parent_record_parse "$record" || return 0
   [ "$FM_SECONDMATE_PARENT_ROUTE" = local ] || return 0
 
