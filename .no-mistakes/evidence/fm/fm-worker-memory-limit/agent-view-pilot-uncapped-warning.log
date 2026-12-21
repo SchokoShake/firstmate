@@ -1,0 +1,13 @@
+--- pilot spawn output (rc=0) ---
+warning: /tmp/fm-agent-view-pilot.GCml6n/fmhome/data/avp2787105/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+warning: worker avp2787105 runs without a memory cap: an agent-view pilot runs inside Claude Code's shared background service, not in its own terminal
+spawned avp2787105 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-avp2787105 worktree=/tmp/fm-agent-view-pilot.GCml6n/pool/1/wt agent_view=5e6f7a8b
+--- end ---
+ok - fm-spawn: a pilot launches as a named background session, records its id, gates its hooks, and attaches its window
+--- pilot relaunch output (rc=0) ---
+warning: /tmp/fm-agent-view-pilot.GCml6n/fmhome/data/avp2787105/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+warning: worker avp2787105 runs without a memory cap: an agent-view pilot runs inside Claude Code's shared background service, not in its own terminal
+relaunched avp2787105 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-avp2787105 worktree=/tmp/fm-agent-view-pilot.GCml6n/pool/1/wt agent_view=5e6f7a8b via=restart
+--- end ---
+ok - fm-control: relaunch of a running, shown pilot stops and resumes its own conversation
+exit=0

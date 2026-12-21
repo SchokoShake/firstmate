@@ -1,0 +1,14 @@
+ok - fm-memory-cap limit: 16G by default, <n>G, <n>M, and off are read, anything else is refused by its source's name
+ok - fm-spawn: a malformed setting refuses before anything is created
+ok - fm-spawn: where no cap can be applied the worker starts, and the spawn says once that it is uncapped
+ok - fm-spawn: a runaway command dies with 137 at the cap, and the agent that ran it carries on
+ok - fm-control relaunch: the same terminal keeps one cap, at the current size, however often it runs
+ok - fm-control relaunch: a malformed setting refuses while the running agent is untouched
+ok - fm-control relaunch: turning the setting off lifts a cap the terminal already has
+ok - fm-control relaunch: an unconfirmed off says the earlier cap may remain
+ok - fm-control revive: the worker comes back capped, in its old terminal or a new one
+
+real	0m42.765s
+user	0m3.192s
+sys	0m3.857s
+exit=0

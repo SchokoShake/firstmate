@@ -1,0 +1,72 @@
+# probe: lab panes start the stand-in no-rc shell
+# herdr 0.9.5 lab session provisioned (fm-lab-*)
+# 1. spawn a scout on herdr with config/worker-memory-max = 200M
+  rc=0
+  | spawned hmc3012307 harness=claude kind=scout window=fm-lab-memcap-3012449-32480:w2:p2 worktree=$LAB/pool/1/wt
+  ok: spawn exit 0
+  ok: spawn prints no memory-cap warning
+  agent pid 3019492, cgroup leaf fm-cap-hmc3012307-3013889.scope
+  memory.max=209715200 memory.swap.max=0 swap.current=0
+  memory.events: low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+  ok: agent in fm-cap-hmc3012307-*.scope at 209715200 with swap.max 0
+  hog-rc: 137 3019492 (agent pid before: 3019492)
+  ok: bounded hog exits 137 and the same agent carries on
+  agent pid 3019492, cgroup leaf fm-cap-hmc3012307-3013889.scope
+  memory.max=209715200 memory.swap.max=0 swap.current=0
+  memory.events: low 0 high 0 max 36 oom 1 oom_kill 1 oom_group_kill 0 sock_throttled 0 
+# 2. relaunch with 250M (twice)
+  relaunch 1 rc=1
+  | error: exit-delivered hmc3012307 interrupt=delivered verified=agent-alive cancel=unconfirmed exit-command=delivered agent-state=unreadable exit=unconfirmed; the agent did not stop within 30s
+error: relaunch of hmc3012307 failed while stopping the old agent and its state is 'unreadable'; the durable record and progress note were retained for recovery
+  NOT OK: relaunch 1 exit 0
+  ok: relaunch 1 prints no memory-cap warning
+  (no new agent pid after relaunch 1)
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  agent pid 3019492, cgroup leaf 
+cat: /sys/fs/cgroup/memory.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.current: No such file or directory
+  memory.max= memory.swap.max= swap.current=
+/tmp/fm-memcap-validate.ImGlYa/herdr-memcap.sh: line 138: /sys/fs/cgroup/memory.events: No such file or directory
+  memory.events: 
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  NOT OK: relaunch 1: agent capped at 262144000, swap 0
+  relaunch 2 rc=1
+  | error: task hmc3012307's endpoint reads 'unreadable' rather than a positively classified state; refusing to send a lifecycle command into an unattributed endpoint
+error: relaunch of hmc3012307 failed while stopping the old agent and its state is 'unreadable'; the durable record and progress note were retained for recovery
+  NOT OK: relaunch 2 exit 0
+  ok: relaunch 2 prints no memory-cap warning
+  (no new agent pid after relaunch 2)
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  agent pid 3019492, cgroup leaf 
+cat: /sys/fs/cgroup/memory.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.current: No such file or directory
+  memory.max= memory.swap.max= swap.current=
+/tmp/fm-memcap-validate.ImGlYa/herdr-memcap.sh: line 138: /sys/fs/cgroup/memory.events: No such file or directory
+  memory.events: 
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  NOT OK: relaunch 2: agent capped at 262144000, swap 0
+  NOT OK: hog after relaunch exits 137 and the agent carries on
+# 3. revive in the living terminal after the agent is killed
+/tmp/fm-memcap-validate.ImGlYa/herdr-memcap.sh: line 195: kill: (3019492) - No such process
+  revive rc=1
+  | error: task hmc3012307's endpoint fm-lab-memcap-3012449-32480:w2:p2 reads 'unreadable' rather than a positively classified state; refusing to revive into an endpoint that may still hold an agent
+error: 1 of 1 revives did not complete; each one above names its task and what is left to do
+  NOT OK: revive exit 0
+  (no new agent pid after revive)
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  agent pid 3019492, cgroup leaf 
+cat: /sys/fs/cgroup/memory.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.max: No such file or directory
+cat: /sys/fs/cgroup/memory.swap.current: No such file or directory
+  memory.max= memory.swap.max= swap.current=
+/tmp/fm-memcap-validate.ImGlYa/herdr-memcap.sh: line 138: /sys/fs/cgroup/memory.events: No such file or directory
+  memory.events: 
+sed: can't read /proc/3019492/cgroup: No such file or directory
+  NOT OK: revive: agent capped at 209715200, swap 0
+  NOT OK: hog after revive exits 137 and the agent carries on
+# report-agent log:
+# FAILS=8
+teardown of fm-lab-memcap-3012449-32480 done (rc=1)
+exit=1

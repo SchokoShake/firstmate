@@ -1,0 +1,47 @@
+# spawn with no config/worker-memory-max file
+spawned mc2791551 harness=claude kind=scout window=firstmate:fm-mc2791551 worktree=/tmp/fm-memory-cap.HbyyaL/pool/mc2791551/wt
+## after spawn with the setting absent
+agent pid: 2793078   agent cgroup leaf: fm-cap-mc2791551-2791713.scope
+  memory.max           17179869184
+  memory.swap.max      0
+  memory.current       1478656
+  memory.swap.current  0
+  memory.peak          2027520
+  memory.events:      low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+  memory.swap.events: high 0 max 0 fail 0 
+  systemd: OOMPolicy=continue MemoryMax=17179869184 MemorySwapMax=0 
+ok - fm-spawn: an absent setting caps the worker at 16 GiB (17179869184 bytes) with no swap
+# relaunch with config/worker-memory-max = 200M
+relaunched mc2791551 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-mc2791551 worktree=/tmp/fm-memory-cap.HbyyaL/pool/mc2791551/wt
+## after relaunch at 200M, before the hog
+agent pid: 2797733   agent cgroup leaf: fm-cap-mc2791551-2791713.scope
+  memory.max           209715200
+  memory.swap.max      0
+  memory.current       1843200
+  memory.swap.current  0
+  memory.peak          5050368
+  memory.events:      low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+  memory.swap.events: high 0 max 0 fail 0 
+  systemd: OOMPolicy=continue MemoryMax=209715200 MemorySwapMax=0 
+# the agent stand-in ran: hog; echo $? $$  ->  137 2797733
+## after the hog (bounded: 600 MB / 60 s / ulimit -v 1 GB) ran under the 200M cap
+agent pid: 2797733   agent cgroup leaf: fm-cap-mc2791551-2791713.scope
+  memory.max           209715200
+  memory.swap.max      0
+  memory.current       1171456
+  memory.swap.current  0
+  memory.peak          209715200
+  memory.events:      low 0 high 0 max 39 oom 1 oom_kill 1 oom_group_kill 0 sock_throttled 0 
+  memory.swap.events: high 0 max 0 fail 0 
+  systemd: OOMPolicy=continue MemoryMax=209715200 MemorySwapMax=0 
+# worker pane after the hog:
+bash-5.2$ unset TRACEPARENT; env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_COD
+E_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dange
+rously-skip-permissions --name 'fm-mc2791551' "$('~/.no-mistakes/workt
+rees/5f97ed91bec6/01MACA05Y6JCVZ0NHPCM4W7RQ7/bin/fm-operational-input.sh' encode
+ launch-brief < '/tmp/fm-memory-cap.HbyyaL/fmhome/data/mc2791551/brief.md')"
+hog; echo $? $$ > /tmp/fm-memory-cap.HbyyaL/hog-rc
+/tmp/fm-memory-cap.HbyyaL/agent-loop: line 4: 2798195 Killed                  ho
+g
+ok - fm-control relaunch: the hog died by the kernel's OOM kill at 200M with zero swap used, and the agent carried on
+exit=0

@@ -1,0 +1,18 @@
+=== shipdemo: generated /tmp/fm-memcap-validate.ImGlYa/bhome/data/shipdemo/brief.md, Rules 8-10 ===
+35:8. If a decision belongs above the implementation worker (product choices, destructive actions, ask-user findings),
+36:   append `needs-decision: {summary of options}` and stop. Firstmate will apply the configured authority and reply with the decision.
+37:   A decision or blocker you opened stays open until a `resolved` line carrying its exact key lands; a later `done:` or `working:` line never closes it, even when the answer is what started that work.
+38:   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append `resolved: {how it cleared}` yourself (same `[key=<slug>]` if you opened it with one) as you resume.
+39:9. Never stop, restart, or update the shared `no-mistakes` daemon - it is one instance serving
+40:   every lane/home, so restarting it kills other lanes' in-flight pipeline runs. On ANY no-mistakes
+41:   daemon error, append `blocked: {the daemon error}` and stop; only firstmate manages the daemon.
+42:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
+=== scoutdemo: generated /tmp/fm-memcap-validate.ImGlYa/bhome/data/scoutdemo/brief.md, Rules 8-10 ===
+32:8. If a decision belongs to a human (product choices, destructive actions),
+33:   append `needs-decision: {summary of options}` and stop. Firstmate will reply with the decision.
+34:   A decision or blocker you opened stays open until a `resolved` line carrying its exact key lands; a later `done:` or `working:` line never closes it, even when the answer is what started that work.
+35:   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append `resolved: {how it cleared}` yourself (same `[key=<slug>]` if you opened it with one) as you resume.
+36:9. Never stop, restart, or update the shared `no-mistakes` daemon - it is one instance serving
+37:   every lane/home, so restarting it kills other lanes' in-flight pipeline runs. On ANY no-mistakes
+38:   daemon error, append `blocked: {the daemon error}` and stop; only firstmate manages the daemon.
+39:10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again.
