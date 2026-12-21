@@ -421,6 +421,9 @@ EOF
 # own, so trim it or every render gains a blank line inside the numbered list.
 COAUTHOR_RULE=${COAUTHOR_RULE%$'\n'}
 
+# Standing rule 10, the same for ship and scout. bin/fm-memory-cap.sh owns the cap.
+MEMORY_RULE="10. Exit code 137 usually means a command outgrew the memory limit that you and everything you start share, and was killed: find out why it grew before you run it again."
+
 # Standing rule 3, defined once beside rule 2 so ship and scout cannot drift.
 # The fleet has one global git identity and no per-repo override, so there is nothing
 # repo-specific left for a crew to set. Crews that set it anyway authored commits with the
@@ -610,6 +613,7 @@ $IDENTITY_RULE
 9. Never stop, restart, or update the shared \`no-mistakes\` daemon - it is one instance serving
    every lane/home, so restarting it kills other lanes' in-flight pipeline runs. On ANY no-mistakes
    daemon error, append \`blocked: {the daemon error}\` and stop; only firstmate manages the daemon.
+$MEMORY_RULE
 
 # Definition of done
 Write your findings to \`$DATA/$ID/report.md\`.
@@ -798,6 +802,7 @@ $IDENTITY_RULE
 9. Never stop, restart, or update the shared \`no-mistakes\` daemon - it is one instance serving
    every lane/home, so restarting it kills other lanes' in-flight pipeline runs. On ANY no-mistakes
    daemon error, append \`blocked: {the daemon error}\` and stop; only firstmate manages the daemon.
+$MEMORY_RULE
 
 $PEER_SECTION
 

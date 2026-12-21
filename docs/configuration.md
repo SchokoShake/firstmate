@@ -423,6 +423,31 @@ The Kimi installer requires an existing regular non-symlink `~/.kimi-code/config
 Its `remove` action excises only the marker-delimited Firstmate region and removes Firstmate's hook files.
 For Pi and pi-signed secondmate launches, `fm-spawn.sh` starts the selected executable with `-e` pointed at the secondmate home's own tracked `.pi/extensions/fm-primary-pi-watch.ts` and `.pi/extensions/fm-primary-turnend-guard.ts`, both already present from the secondmate home's git worktree.
 
+## Worker memory cap (config/worker-memory-max)
+
+Every ship and scout worker, except an [agent-view pilot](#agent-view-pilot-configagent-view-workers) worker, runs under one memory cap, shared by its agent and everything the agent starts, so a runaway process ends itself instead of the machine.
+At the cap the kernel kills the worker's largest single process.
+When one command ran away, that is the command: it fails with exit code 137, and the agent and its terminal carry on.
+When many medium-sized processes reach the cap together, the largest can be the agent itself: its terminal and the local copy survive, and on tmux and Herdr [`bin/fm-control.sh revive`](agent-control.md#revive-after-a-stop) brings the worker back.
+The optional local, gitignored `config/worker-memory-max` file sets the size as a whole number of gigabytes or megabytes, such as `24G` or `800M`, or turns the cap off with `off`.
+An absent file means `16G`, and any other content refuses a spawn, relaunch, or revive before it changes anything.
+A capped worker gets no swap, so the size is all the memory it can take from the machine.
+A change reaches a running worker at its next relaunch or revive.
+The setting is local to each home and is not part of secondmate inherited configuration.
+A secondmate's own agent has no cap, while the workers it spawns follow the same rule as any other; `bin/fm-memory-cap.sh`'s header owns the reason and the mechanics.
+
+The cap needs Linux with cgroup v2 and a systemd user manager that controls memory and supports `OOMPolicy=` on scopes.
+Where it cannot be applied the worker starts anyway, and the spawn prints one warning that says so and why.
+That is always the case on Orca and cmux, which run only on macOS.
+An agent-view pilot worker always starts without the cap, with the same warning, because it runs inside Claude Code's shared background service rather than in its own terminal.
+When a relaunch or revive cannot apply a changed setting in a terminal that is already capped, the earlier cap stays in force, and the warning says that instead.
+
+The cap covers only what descends from the worker's terminal:
+
+- The no-mistakes daemon runs its agents and test steps itself, so a validation run is not capped.
+- Docker containers run under the Docker daemon, so they are not capped either.
+- A shared service that a worker is the first to start counts against that worker's cap for as long as it runs, the no-mistakes daemon included when no managed service runs it.
+
 ## Agent-view pilot (config/agent-view-workers)
 
 The optional local, gitignored `config/agent-view-workers` file opts a home in to launching its new Claude Code crewmates and scouts as Claude Code background sessions, so each one appears as a row in Claude Code's agent view.

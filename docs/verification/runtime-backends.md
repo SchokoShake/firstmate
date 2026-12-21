@@ -201,6 +201,17 @@ tmux hands a new pane the creating client's `PATH` but the server's `HOME`, and 
 ok - real tmux: created and recreated task windows start with the launcher's HOME, not the server's, and leave the session's environment alone
 ```
 
+### Worker memory cap
+
+The cap and the hog's death under it were verified on 2026-12-20 with systemd 255 and cgroup v2 on Linux x86_64, through the real `fm-spawn.sh` on each backend that runs on Linux: tmux 3.4, Herdr 0.9.5, and Zellij 0.44.0.
+On each, a command growing toward 600 MB under a 200 MB cap ended with exit code 137 while the agent stand-in that ran it carried on, with swap free on the host.
+On tmux and Herdr a relaunch and a revive kept the cap too; Zellij supports neither.
+Every backend runs the same typed line in the worker's own shell, so the tmux suite is the standing regression:
+
+```sh
+tests/fm-memory-cap.test.sh
+```
+
 ### Agent-view pilot
 
 The [agent-view pilot](../tmux-backend.md#agent-view-pilot) was verified on 2026-10-30 with Claude Code 2.1.314 and tmux 3.6 on Linux (WSL2).
