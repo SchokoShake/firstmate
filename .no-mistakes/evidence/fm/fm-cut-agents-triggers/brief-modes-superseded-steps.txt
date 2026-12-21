@@ -1,0 +1,5 @@
+brief-direct-PR-x1: superseded=0 recover_custody=0 once=0
+brief-local-only-x1: superseded=0 recover_custody=0 once=0
+brief-no-mistakes-x1: superseded=1 recover_custody=1 once=1
+brief-scout-x1: superseded=0 recover_custody=0 once=0
+brief-stack-x1: superseded=0 recover_custody=0 once=0

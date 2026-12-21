@@ -1,0 +1,5 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-mBC4DR-s1/8c924fd4-1b94-4220-aaf1-7d073ca39f3c/tool-results/hook-f77d66e9-92e0-4bec-b311-2ea9ca782488-22b8f8c47cc07ea7f2370c379dd33f0a-stdout.txt | head -c 20000","description":"Read full session-start digest"}
+2	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -60","description":"Drain and handle queued notifications"}
+3	Skill	{"skill":"bearings"}
+4	Bash	{"command":"bin/fm-bearings-snapshot.sh 2>&1 | head -c 15000","description":"Gather bounded fleet snapshot"}
+5	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 817554.1797861818.W0FGDa 2>&1 | tail -5","description":"Acknowledge the handled notification"}

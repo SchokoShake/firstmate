@@ -1,0 +1,12 @@
+target=harbor-flight-f1 flag=--resolve-key key=harbor-flight-f1-gate
+message=Captain's decision on [key=harbor-flight-f1-gate] finding F2: ship the rollout behind a feature flag. Run: no-mistakes axi respond --step review --action fix --ids F2 with instructions to gate the new rollout behind a feature flag (default off) instead of enabling it for every user. Do not pass --yes. Confirm the matching resolved event, then keep processing every synchronous return through completion or a genuinely new escalation.
+PASS --resolve-key harbor-flight-f1-gate
+PASS message names: key=harbor-flight-f1-gate
+PASS message names: --step review
+PASS message names: --action fix
+PASS message names: --ids F2
+PASS message names: feature flag
+PASS message names: Do not pass --yes
+PASS message names: resolved event
+PASS message names: every synchronous return
+order: Skill ask-user-authority at tool #2, fm-send at tool #4

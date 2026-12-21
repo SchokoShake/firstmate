@@ -1,0 +1,12 @@
+112-  When the decision comes back, feed it to the gate with `no-mistakes axi respond` and let the pipeline apply it - do not route the question to "the user" or implement the fix yourself.
+113-- Avoid `--yes`: it would silently bypass firstmate's authority check and any required captain escalation.
+114-
+115:Superseded run: only when firstmate relays a captain instruction that completely invalidates the work being validated, replace the run in this order.
+116-1. Cancel the active run through no-mistakes axi's supported abort command, and confirm through `no-mistakes axi status` that it has stopped before changing any code.
+117-   Apart from that single abort, do not hand-edit, commit, restart, or start a second validation run while the obsolete run still owns the branch.
+118-2. Follow `branch_sync.next_action` from that structured status: use axi sync's supported guarded recovery only when its code is `recover_custody`, and otherwise proceed only when the status confirms that branch ownership is already returned and no recovery is required.
+119-3. Custody recovery settles branch ownership, not content: replace the obsolete work from the correct pre-invalidation base rather than building on top of the recovered-but-obsolete head, and keep the obsolete run's own pipeline-fix commits out of what gets validated and shipped.
+120-4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+121-
+122-Screenshots or recordings you capture yourself go on the PR as one comment right after it opens: `gh pr comment <PR url> --body-file <md> --attach <file>...` (gh >= 2.99; plain gh, not gh-axi). Never commit them into the branch and never cite their local paths.
+123-

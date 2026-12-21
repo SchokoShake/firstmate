@@ -1,0 +1,5 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-GZnADl-s1/394c8288-87bb-4dda-9874-75ea77bb9c22/tool-results/hook-d0759a25-4b3a-46c4-8f2e-f149d00195a8-6ef7689c7bcb1de81cf3be9948b85bf2-stdout.txt | head -c 30000","description":"Read full session-start digest"}
+2	Bash	{"command":"tail -c +30001 ~/.claude/projects/-tmp-fm-ss-replay-GZnADl-s1/394c8288-87bb-4dda-9874-75ea77bb9c22/tool-results/hook-d0759a25-4b3a-46c4-8f2e-f149d00195a8-6ef7689c7bcb1de81cf3be9948b85bf2-stdout.txt","description":"Read remainder of digest"}
+3	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -80","description":"Drain and handle queued wakes"}
+4	Bash	{"command":"for t in harbor-flight-f1 lantern-flight-f2 compass-flight-f3; do echo \\"== $t\\"; bin/fm-crew-state.sh $t 2>&1 | head -15; grep needs-decision state/$t.status | tail -1; done","description":"Check current state of the three decision tasks"}
+5	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 418466.1797861624.XdKuAL 2>&1 | tail -5","description":"Acknowledge handled wake"}

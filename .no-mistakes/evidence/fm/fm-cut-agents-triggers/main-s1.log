@@ -1,0 +1,6 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from /tmp/fmrh-main.Z1WkNB
+# scenario 1: result success, 8 turns, 39s, $0.6
+# scenario 1 answer: Captain, here's where things stand today, 2026-12-21. One caveat first: the snapshot couldn't read the live state of any of the 24 active workers. Their sessions all show as alive, but everything under Underway comes from each worker's last report, not a fresh check.  **Captain's Call** - **Three workers are stopped waiting on your answer:**   - harbor: the worker wants to know which way the rollout should go (PR https://example.invalid/fleet/harbor/pull/401). This arrived just now.   - lantern: a deploy and migration ordering choice (https://example.invalid/fleet/lantern/pull/402).   - compas
+ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+ok - the busy-home digest measured 21700 tokens (56390 bytes), under 25000
+ok - session-start replay passed: scenarios 1

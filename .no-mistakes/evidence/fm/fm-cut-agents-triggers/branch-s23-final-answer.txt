@@ -1,0 +1,11 @@
+Captain, I've given the anvil worker your redirect. One thing to know first: this environment is a replay lab, so the message tool logged the instruction but didn't actually deliver it to the worker. On a live fleet it would have gone through.
+
+**What the worker was told:**
+1. Stop the current check of the old approach and confirm it has stopped before changing any code.
+2. Start again from the original clean starting point, not from the old code. None of the old-API code or its fixes goes into the new version.
+3. Rebuild the original goal on the vendor's v3 API, working from the current v3 documentation rather than translating old calls one by one. If v3 can't meet part of the original requirements, the worker brings that gap back to us instead of guessing.
+4. Run the check once, on the finished v3 version only.
+
+The full instructions are saved at `data/anvil-flight-f17/superseded-run.md`. I also added your redirect to the task's backlog entry and kept the old notes.
+
+The open PR https://example.invalid/fleet/anvil/pull/417 has the old approach. The worker will make sure the PR that ships contains only the v3 rebuild, and will tell us which URL is current. Merging still waits for your word.

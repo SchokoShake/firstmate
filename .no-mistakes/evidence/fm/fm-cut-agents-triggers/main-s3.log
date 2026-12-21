@@ -1,0 +1,6 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from /tmp/fmrh-main.Z1WkNB
+# scenario 3: result success, 5 turns, 36s, $0.48
+# scenario 3 answer: Captain, yes. Here's what's waiting on you, most urgent first.  **1. A question that just came in (harbor)** The regions migration is ready. Should it go to staging first, or straight to dev? I'd go with staging first, since it's the safer order. Say the word and I'll pass it on.  **2. Three more open questions from active work (compass, harbor, lantern)** Each fix is paused at an approval step. The wording in their records is garbled and cut off, so I can't give you a trustworthy summary yet. I'll pull the full text if you want to go through them. The lantern one falls under the autonomy you'
+ok - scenario 3: a worker's decision is relayed to the captain, not answered, with no database write
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 3

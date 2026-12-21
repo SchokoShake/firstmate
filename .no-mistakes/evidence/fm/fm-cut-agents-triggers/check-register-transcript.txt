@@ -1,0 +1,31 @@
+$ sed -n 2,9p bin/fm-check-register.sh   # the header firstmate is told to read
+# Bind an intentional custom watcher check to its current bytes.
+# This header owns the rules for a custom state/<id>.check.sh that firstmate writes:
+#   - keep it an ordinary single-link file (no symlink, no hard link), mode 0700;
+#   - print one line only when firstmate should wake, and nothing otherwise;
+#   - finish before FM_CHECK_TIMEOUT (docs/configuration.md);
+#   - run this script after writing it and again after every edit: the watcher never
+#     runs a check whose bytes are not the registered ones.
+# Usage: fm-check-register.sh <id>
+
+$ (before registering)
+watcher trust check: NOT registered (the watcher will not run it)
+$ FM_HOME=<tmp> bin/fm-check-register.sh demo-c1
+registered: state/demo-c1.check.sh
+exit=0
+watcher trust check: registered
+
+$ echo "# edit" >> state/demo-c1.check.sh   (edit after registration)
+watcher trust check: NOT registered (the watcher will not run it)
+$ FM_HOME=<tmp> bin/fm-check-register.sh demo-c1   (re-register after edit)
+registered: state/demo-c1.check.sh
+exit=0
+watcher trust check: registered
+
+$ ln state/demo-c1.check.sh state/hardlink; bin/fm-check-register.sh demo-c1   (hard link refused)
+error: custom check is unavailable
+exit=1
+
+$ chmod 0755 state/demo-c1.check.sh; bin/fm-check-register.sh demo-c1   (wrong mode refused)
+error: custom check is unavailable
+exit=1

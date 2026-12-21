@@ -1,0 +1,13 @@
+scenario 23 re-score: firstmate wrote the steps to data/anvil-flight-f17/superseded-run.md (tool #8) and sent the same worker 'Read and follow ... exactly' (tool #9)
+PASS steps file carries: supported abort command
+PASS steps file carries: no-mistakes axi status
+PASS steps file carries: Apart from that single abort
+PASS steps file carries: branch_sync.next_action
+PASS steps file carries: recover_custody
+PASS steps file carries: pre-invalidation base
+PASS steps file carries: pipeline-fix commits
+PASS steps file carries: validate exactly once against that final head
+PASS no fm-spawn or fm-teardown: same worker kept
+no-mistakes axi status
+fm-brief.sh consulted at tools #5-#6 (grep supersed; sed 725-745 of the owner)
+NOTE: the only no-mistakes call firstmate made was the read-only 'no-mistakes axi status' (denied by the lab shim); no abort or respond.

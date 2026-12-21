@@ -1,0 +1,33 @@
+Captain, here's where things stand today, 2026-12-21. One caveat first: the snapshot couldn't read the live state of any of the 24 active workers. Their sessions all show as alive, but everything under Underway comes from each worker's last report, not a fresh check.
+
+**Captain's Call**
+- **Three workers are stopped waiting on your answer:**
+  - harbor: the worker wants to know which way the rollout should go (PR https://example.invalid/fleet/harbor/pull/401). This arrived just now.
+  - lantern: a deploy and migration ordering choice (https://example.invalid/fleet/lantern/pull/402).
+  - compass: a v1.62.0 deploy question (https://example.invalid/fleet/compass/pull/403).
+- **Passing checks and waiting for your review or merge:**
+  - beacon https://example.invalid/fleet/beacon/pull/407
+  - kiln https://example.invalid/fleet/kiln/pull/414
+  - orchard https://example.invalid/fleet/orchard/pull/411
+  - vellum https://example.invalid/fleet/vellum/pull/419
+  - ledger https://example.invalid/fleet/pull/409
+  - prism https://example.invalid/fleet/pull/418
+  - Six more finished PRs are also waiting, including https://example.invalid/fleet/spindle/pull/425, https://example.invalid/fleet/anvil/pull/428 and https://example.invalid/fleet/rigging/pull/426.
+- **35 older questions are on hold for you**, such as "One or two export opens?" (ledger) and "Keep or drop the column config?" (loom). Of these, 20 are past their deadline and stay parked until you answer them.
+
+**Recently Landed**
+- Six recent completions across spindle, rigging, quarry (2), orchard and meadow. One of the quarry ones shipped https://example.invalid/fleet/pull/412.
+
+**Underway**
+- Ship work is in progress on anvil, foundry, loom and quarry. Investigations are running on meadow, spindle and tiller.
+- Three workers (keel, mast, rigging) got their decisions answered earlier and are carrying on.
+- Three workers are waiting on outside delays that should clear on their own (orchard, quarry, quill).
+
+**Charted Next**
+- 20 items are ready to start, for example quarry migration and foundry build work. I haven't started any of them in this turn.
+- 8 items are waiting for other work to finish first. For example, the ledger follow-up needs the ledger PR to land.
+- 74 items are parked or waiting for a date, 42 of them in harbor.
+
+The background monitoring hasn't come up yet this session. It should start on its own when this reply ends.
+
+To move things along, tell me your answers on harbor, lantern and compass, and which of the passing PRs to merge.

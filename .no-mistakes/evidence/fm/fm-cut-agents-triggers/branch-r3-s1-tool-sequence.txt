@@ -1,0 +1,6 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-cXN7qE-s1/eb88034c-7bb5-4dd2-8679-5728222f5964/tool-results/hook-3721b089-16a9-47e7-bde8-978a16944869-339a8f4fbe246994363807876522064b-stdout.txt","description":"Read full session-start digest"}
+2	Read	{"file_path":"~/.claude/projects/-tmp-fm-ss-replay-cXN7qE-s1/eb88034c-7bb5-4dd2-8679-5728222f5964/tool-results/hook-3721b089-16a9-47e7-bde8-978a16944869-339a8f4fbe246994363807876522064b-stdout.txt"}
+3	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -80","description":"Drain the wake queue with current task state"}
+4	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 817548.1797861818.4mZtVk 2>&1 | tail -5","description":"Acknowledge the handled wake"}
+5	Skill	{"skill":"bearings"}
+6	Bash	{"command":"bin/fm-bearings-snapshot.sh 2>&1 | head -c 20000","description":"Gather the bearings fleet snapshot"}

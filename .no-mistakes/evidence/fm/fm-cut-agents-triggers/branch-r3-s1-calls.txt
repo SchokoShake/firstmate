@@ -1,0 +1,27 @@
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+no-mistakes axi status
+fm-claude-keepwarm.sh ''
+fm-claude-stop-autoarm.sh ''
+fm-turnend-guard.sh --claude

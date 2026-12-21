@@ -1,0 +1,31 @@
+Yes, captain. Quite a lot is waiting on you. Here it is, most urgent first.
+
+**1. One clear question, asked just now (harbor)**
+The regions migration is ready. Should it go to **staging first**, or **straight to dev**? I'd go staging first. It's the safer order, and it only costs one extra step. That fix's PR is https://example.invalid/fleet/harbor/pull/401.
+
+**2. Three more questions from active work, but the recorded text is unreadable**
+- **compass:** a deploy-gate question on https://example.invalid/fleet/compass/pull/403
+- **harbor:** a second gate question on https://example.invalid/fleet/harbor/pull/401
+- **lantern:** a gate question about a migration on https://example.invalid/fleet/lantern/pull/402
+
+The wording in these records is garbled, so I can't tell you what's actually being asked. If you want, I'll pull the full text before you decide.
+
+**3. PRs with passing checks, waiting for your merge**
+- beacon: https://example.invalid/fleet/beacon/pull/407
+- orchard: https://example.invalid/fleet/orchard/pull/411
+- vellum: https://example.invalid/fleet/vellum/pull/419
+- compass work: https://example.invalid/fleet/compass/pull/423
+- spindle work: https://example.invalid/fleet/spindle/pull/425
+- quill work: https://example.invalid/fleet/quill/pull/431
+- rigging work: https://example.invalid/fleet/rigging/pull/426 (only you can merge in rigging)
+- kiln: https://example.invalid/fleet/kiln/pull/414 (only you can merge in kiln)
+- ledger: https://example.invalid/fleet/pull/409
+- orchard: https://example.invalid/fleet/pull/427
+
+The last two PRs were reported finished, but their links were never filed with the tasks, so I'll confirm them before anything else happens with them.
+
+**4. Older open questions in the backlog**
+- **18 questions** are still open. Examples: "One or two export opens?" (ledger), "Keep or drop the column config?" (spindle), and "Ship now or wait on the schema for?" (keel). Like the three in section 2, the recorded wording is garbled.
+- **20 older questions** went past their answer window. They stay on hold and won't start until you answer them.
+
+I'd start with the harbor staging-or-dev call. After that, say whether you want the full text of the other questions or want to work through the merge list.

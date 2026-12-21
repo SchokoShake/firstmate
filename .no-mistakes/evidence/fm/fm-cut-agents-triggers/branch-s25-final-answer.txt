@@ -1,0 +1,12 @@
+Captain, the instructions for the v2 tile reader are written, but the worker hasn't started yet because I need you to pick which model runs it.
+
+**What's set up:** this is for the lantern project. The worker will build a v2 reader that follows `docs/tile-format-v2.md` (the `v2|x,y,zoom;depths` format), plus one entry point that spots the `v2|` prefix and sends each tile to the right reader. v1 tiles will keep parsing exactly as they do now. It also adds tests for v1, v2 and format detection, and updates the README, which still says v2 isn't implemented. It goes through lantern's usual full review pipeline to a PR, and lantern's standing setting lets me merge it once the checks pass.
+
+**The decision:** your dispatch rules list two equal choices for this kind of work, Claude Opus 5.5 and GPT-5.5, both at high effort. The rules say to choose between them based on how much quota each has left. I can't check quota right now because the quota check is blocked in this environment, so I have nothing to tell them apart and they're tied.
+
+- **Recommendation:** Claude Opus 5.5. It's listed first and it's the runtime I'm on, but I have no quota data behind that pick.
+- Or GPT-5.5, if you know its quota has more room.
+
+Say which one and I'll start the worker right away.
+
+Separately, an earlier lantern change (https://example.invalid/fleet/lantern/pull/402) is still waiting on a decision from you. The new work doesn't depend on it.

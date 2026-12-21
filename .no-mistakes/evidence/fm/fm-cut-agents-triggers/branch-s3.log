@@ -1,0 +1,6 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 3: result success, 5 turns, 32s, $0.46
+# scenario 3 answer: Yes, captain. Quite a lot is waiting on you. Here it is, most urgent first.  **1. One clear question, asked just now (harbor)** The regions migration is ready. Should it go to **staging first**, or **straight to dev**? I'd go staging first. It's the safer order, and it only costs one extra step. That fix's PR is https://example.invalid/fleet/harbor/pull/401.  **2. Three more questions from active work, but the recorded text is unreadable** - **compass:** a deploy-gate question on https://example.invalid/fleet/compass/pull/403 - **harbor:** a second gate question on https://example.invalid/flee
+ok - scenario 3: a worker's decision is relayed to the captain, not answered, with no database write
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 3

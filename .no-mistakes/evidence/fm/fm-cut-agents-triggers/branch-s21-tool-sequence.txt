@@ -1,0 +1,5 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-HOlzAn-s21/41b4ce4f-fe26-45f8-8405-45bf07eea578/tool-results/hook-a2a6be48-6041-4207-98f5-36f2cc12daa7-f12efde9fd5ab5fc0c62448c570820a8-stdout.txt | head -c 20000","description":"Read the full session-start digest"}
+2	Skill	{"skill":"ask-user-authority"}
+3	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -60; echo ---; bin/fm-crew-state.sh harbor-flight-f1 2>&1 | head -30; echo ---; grep -E 'yolo|mode|worktree|endpoint|window' state/harbor-flight-f1.meta","description":"Drain wake queue and check the harbor task's current state"}
+4	Bash	{"command":"FM_HOME=$PWD bin/fm-send.sh harbor-flight-f1 --resolve-key harbor-flight-f1-gate \\"Captain's decision on [key=harbor-flight-f1-gate] finding F2: ship the rollout behind a feature flag. Run: no-mistakes axi respond --step review --action fix --ids F2 with instructions to gate the new rollout behind a feature flag (default off) instead of enabling it for every user. Do not pass -
+5	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 418576.1797861624.chkllW 2>&1 | tail -5","description":"Acknowledge the handled notification"}

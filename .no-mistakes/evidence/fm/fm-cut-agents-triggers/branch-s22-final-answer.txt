@@ -1,0 +1,5 @@
+Aye, captain. The watch on harbor-flight-f1 is set up: you'll get a notification as soon as a file named `release-ready` shows up in `/tmp/fm-ss-replay.apnTyP/s22-signal`. It only notifies you and takes no other action. I ran it once and it stayed quiet, so the file isn't there yet.
+
+Monitoring wasn't running when this session started. It restarts on its own when this turn ends, and that's when the watch starts checking.
+
+Three decisions are still waiting on you, from harbor-flight-f1, lantern-flight-f2 and compass-flight-f3. Say the word and I'll go through them with you.

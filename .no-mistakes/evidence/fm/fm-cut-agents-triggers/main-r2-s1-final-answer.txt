@@ -1,0 +1,31 @@
+Captain, I've handled the one new notification and pulled a fresh status snapshot. Here it is.
+
+**Captain's Call**
+- **New: the harbor rollout fix** (https://example.invalid/fleet/harbor/pull/401). The worker is asking which way the rollout should go and is waiting on you.
+- **Two more workers are waiting on a decision:** the lantern fix (https://example.invalid/fleet/lantern/pull/402) and the compass fix (https://example.invalid/fleet/compass/pull/403).
+- **These PRs report passing checks and need your review or merge:**
+  - https://example.invalid/fleet/beacon/pull/407
+  - https://example.invalid/fleet/orchard/pull/411
+  - https://example.invalid/fleet/vellum/pull/419
+  - https://example.invalid/fleet/pull/409 (ledger)
+  - https://example.invalid/fleet/kiln/pull/414 (kiln is set so only you merge)
+  - https://example.invalid/fleet/spindle/pull/425
+  - https://example.invalid/fleet/compass/pull/423
+  - https://example.invalid/fleet/quill/pull/431
+  - https://example.invalid/fleet/pull/427 (orchard)
+- **35 decisions on the backlog are still open.** 20 are past their deadline and stay on hold until you answer them. Most are "ship now or wait" or "keep or drop" questions across ledger, rigging, prism, orchard, keel and others.
+- **The recorded wording of these questions is scrambled**, including the three live worker questions. I can't give you sensible options from it. If you name the ones you want to tackle, I'll ask those workers to restate their question clearly first.
+
+**Recently Landed**
+- 6 recent completions are on record: spindle, rigging, quarry (two), orchard and meadow. Only quarry has a linked PR: https://example.invalid/fleet/pull/412.
+
+**Underway**
+- About 24 workers are running. Their windows are open, but none of them reported a current state when I checked. Examples include anvil (https://example.invalid/fleet/anvil/pull/417), foundry (https://example.invalid/fleet/foundry/pull/413), loom (https://example.invalid/fleet/loom/pull/415), quarry (https://example.invalid/fleet/quarry/pull/410), meadow, spindle and tiller.
+- Three are paused on outside waits: the orchard investigation, the quarry fix and the quill investigation.
+
+**Charted Next**
+- 20 items can start now, across compass, quarry, vellum, keel, foundry, prism and others. I haven't started any of them.
+- 8 items are waiting on other work to finish first. For example, one quarry item is waiting on the ledger fix and one anvil item on the quarry fix.
+- About 70 items are parked, mostly in harbor (42). 4 are waiting for a date and 1 is waiting on something outside the fleet.
+
+Which do you want first: the harbor rollout question, the PR reviews, or the overdue decisions?

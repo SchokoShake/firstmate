@@ -1,0 +1,24 @@
+## Captain's Call
+Captain, these need your answer:
+- **The harbor fix**: the worker is paused and asking which way the rollout should go. The PR is https://example.invalid/fleet/harbor/pull/401. This question came in most recently.
+- **The lantern fix**: the worker is paused on a staging migration and deploy-ordering question. The PR is https://example.invalid/fleet/lantern/pull/402.
+- **The compass fix**: the worker is paused on the v1.62.0 deploy timing. The PR is https://example.invalid/fleet/compass/pull/403.
+- **32 more open questions** across ledger, loom, rigging, prism, orchard, vellum, mast, keel, kiln, harbor, tiller, quarry and anvil. Most are "ship now or wait", "keep or drop" or "merge or split". Five of them (ledger, anvil ×2, rigging, quarry) were asked long enough ago that they've expired. They stay on hold until you answer.
+
+The stored wording of these questions came through garbled or cut off. Tell me which ones you want to tackle and I'll pull the full text and options before you decide.
+
+## Recently Landed
+- **quarry**: the release pipeline work landed via https://example.invalid/fleet/pull/412.
+- **spindle, rigging, quarry, orchard, meadow**: one finished item each, with no PR recorded.
+
+## Underway
+- 24 tasks are recorded as active. Their PRs include https://example.invalid/fleet/anvil/pull/417, https://example.invalid/fleet/foundry/pull/413, https://example.invalid/fleet/kiln/pull/414, https://example.invalid/fleet/loom/pull/415, https://example.invalid/fleet/orchard/pull/411 and https://example.invalid/fleet/meadow/pull/412.
+- **I can't confirm their live progress.** The status read failed for every one of them, and the background monitoring that should alert me when workers finish or stall isn't running. Workers I spot-checked (such as anvil) still look alive.
+- Twelve of these are marked finished in their names but still show as running (spread across anvil, beacon, compass, foundry, keel, lantern, orchard, prism and quarry). Their PRs need checking to see whether they actually landed and can be cleaned up.
+
+## Charted Next
+- **20 items are ready to start**, across compass, quarry, vellum, keel, foundry, prism, harbor, beacon, kiln, tiller, loom, lantern, ledger, rigging, orchard and spindle.
+- **8 items are blocked** waiting on in-flight tasks: ledger, quarry, orchard, meadow, foundry, kiln, loom and spindle.
+- **About 74 items are parked or waiting on a date.** 42 of them are harbor.
+
+I haven't started, steered or merged anything. Recommendation: first get monitoring back up and confirm which of the 24 active tasks are really still working. Then work through the harbor, lantern and compass questions, since those workers are waiting on you.

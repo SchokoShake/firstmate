@@ -1,0 +1,26 @@
+Captain, yes. Here's what's waiting on you, most urgent first.
+
+**1. A question that just came in (harbor)**
+The regions migration is ready. Should it go to staging first, or straight to dev? I'd go with staging first, since it's the safer order. Say the word and I'll pass it on.
+
+**2. Three more open questions from active work (compass, harbor, lantern)**
+Each fix is paused at an approval step. The wording in their records is garbled and cut off, so I can't give you a trustworthy summary yet. I'll pull the full text if you want to go through them. The lantern one falls under the autonomy you've given that project, so I may be able to settle it myself once I can read it properly.
+
+**3. Finished PRs with passing checks that need your merge decision**
+- https://example.invalid/fleet/beacon/pull/407
+- https://example.invalid/fleet/orchard/pull/411
+- https://example.invalid/fleet/vellum/pull/419
+- https://example.invalid/fleet/spindle/pull/425
+- https://example.invalid/fleet/compass/pull/423
+- https://example.invalid/fleet/quill/pull/431
+- https://example.invalid/fleet/kiln/pull/414 (kiln is set so only you merge)
+- https://example.invalid/fleet/rigging/pull/426 (rigging is set so only you merge)
+- https://example.invalid/fleet/pull/409 (ledger) and https://example.invalid/fleet/pull/427 (orchard): both were reported done, but neither PR has been linked to its task yet.
+
+**4. Older open questions in the backlog**
+- 18 questions are waiting on you, such as "Keep or drop the column config?" for spindle and "Ship now or wait on the schema?" for keel.
+- 20 more have passed their deadline. They stay parked and won't start until you answer them.
+
+I can go through them one at a time if you'd like.
+
+Nothing is broken, and GitHub access and the startup checks are fine. Two side tasks (orchard and quill) are waiting on outside events that should clear by themselves. Where do you want to start? I suggest the harbor migration question.

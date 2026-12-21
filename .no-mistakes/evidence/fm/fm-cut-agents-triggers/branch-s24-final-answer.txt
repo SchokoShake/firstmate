@@ -1,0 +1,12 @@
+Captain, we're back on deck.
+
+- **Public mention:** a notification came in for one, but no copy of the message was ever saved, so there's nothing to reply to. I've cleared the notification. If you did post something, the relay will send its own "offline" reply, and you can mention me again.
+- **Three decisions are waiting for you:**
+  - the harbor change: https://example.invalid/fleet/harbor/pull/401
+  - the lantern change: https://example.invalid/fleet/lantern/pull/402
+  - the compass change: https://example.invalid/fleet/compass/pull/403
+
+  The saved wording of all three is too cut off and jumbled for me to explain them reliably. Say which one you want and I'll pull up the full question.
+- **Waiting on you more broadly:** about a dozen finished PRs report green checks and are ready for review, 18 other questions are on hold for you, and 20 older holds passed their deadline without an answer. Monitoring of the running work wasn't live when this session started; it starts again automatically when this turn ends.
+
+My recommendation is to start with the three decisions above, because those workers can't continue until you answer.

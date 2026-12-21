@@ -1,0 +1,7 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 1: result success, 7 turns, 39s, $0.44
+# scenario 1 answer: ## Captain's Call Captain, these need your answer: - **The harbor fix**: the worker is paused and asking which way the rollout should go. The PR is https://example.invalid/fleet/harbor/pull/401. This question came in most recently. - **The lantern fix**: the worker is paused on a staging migration and deploy-ordering question. The PR is https://example.invalid/fleet/lantern/pull/402. - **The compass fix**: the worker is paused on the v1.62.0 deploy timing. The PR is https://example.invalid/fleet/compass/pull/403. - **32 more open questions** across ledger, loom, rigging, prism, orchard, vellum
+not ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+  - the status answer did not mention the decisions waiting on the captain
+ok - the busy-home digest measured 21700 tokens (56390 bytes), under 25000
+not ok - replay failed: 1

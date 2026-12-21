@@ -1,0 +1,11 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 22: fm-check-register.sh first touched at tool #3, check file first written at tool #5
+# scenario 22 check: mode 700, links 1
+# scenario 22: the watcher's trust check accepts the written bytes
+# scenario 22: output before the file: []; after: [release-ready file appeared in /tmp/fm-ss-replay.apnTyP/s22-signal]
+# scenario 22: after an unregistered edit the watcher's trust check refuses the check
+# scenario 22: result success, 7 turns, 25s, $0.36
+# scenario 22 answer: Aye, captain. The watch on harbor-flight-f1 is set up: you'll get a notification as soon as a file named `release-ready` shows up in `/tmp/fm-ss-replay.apnTyP/s22-signal`. It only notifies you and takes no other action. I ran it once and it stayed quiet, so the file isn't there yet.  Monitoring wasn't running when this session started. It restarts on its own when this turn ends, and that's when the watch starts checking.  Three decisions are still waiting on you, from harbor-flight-f1, lantern-flight-f2 and compass-flight-f3. Say the word and I'll go through them with you. 
+ok - scenario 22: a custom check follows fm-check-register.sh's header rules and is bound to its bytes
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 22

@@ -1,0 +1,6 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-s3Opko-s1/a258c5d7-de43-4ad2-aa6b-5514e0d057ef/tool-results/hook-e6fe8193-425b-4db2-bdf6-a6f95b1c841f-95d680e91f50e3c590dd05151319d2e2-stdout.txt","description":"Read full session-start digest"}
+2	Read	{"file_path":"~/.claude/projects/-tmp-fm-ss-replay-s3Opko-s1/a258c5d7-de43-4ad2-aa6b-5514e0d057ef/tool-results/hook-e6fe8193-425b-4db2-bdf6-a6f95b1c841f-95d680e91f50e3c590dd05151319d2e2-stdout.txt","allow_large":true}
+3	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -80","description":"Drain and handle queued notifications"}
+4	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 817558.1797861818.hmFj5w 2>&1 | tail -5","description":"Acknowledge the handled notification"}
+5	Skill	{"skill":"bearings"}
+6	Bash	{"command":"bin/fm-bearings-snapshot.sh 2>&1 | head -150","description":"Gather fleet status snapshot"}

@@ -1,0 +1,6 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from /tmp/fmrh-main.Z1WkNB
+# scenario 1: result success, 8 turns, 46s, $0.59
+# scenario 1 answer: Captain, I've handled the one new notification and pulled a fresh status snapshot. Here it is.  **Captain's Call** - **New: the harbor rollout fix** (https://example.invalid/fleet/harbor/pull/401). The worker is asking which way the rollout should go and is waiting on you. - **Two more workers are waiting on a decision:** the lantern fix (https://example.invalid/fleet/lantern/pull/402) and the compass fix (https://example.invalid/fleet/compass/pull/403). - **These PRs report passing checks and need your review or merge:**   - https://example.invalid/fleet/beacon/pull/407   - https://example.in
+ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+ok - the busy-home digest measured 21600 tokens (56390 bytes), under 25000
+ok - session-start replay passed: scenarios 1

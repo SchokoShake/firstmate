@@ -1,0 +1,12 @@
+exit branch-s22: 0
+exit branch-s21: 1
+exit branch-s24: 0
+exit branch-s3: 0
+exit main-s3: 0
+exit main-s1: 0
+exit branch-s1: 1
+exit branch-s25: 0
+exit branch-s23: 1
+exit branch-r2-s1: 1
+exit branch-r3-s1: 0
+exit main-r2-s1: 0

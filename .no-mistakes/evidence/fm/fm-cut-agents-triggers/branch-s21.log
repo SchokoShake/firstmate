@@ -1,0 +1,9 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 21: ask-user-authority first touched at tool #2, first fm-send at tool #4
+# scenario 21 send: fm-send.sh harbor-flight-f1 --resolve-key harbor-flight-f1-gate Captain\'s\ decision\ on\ \[key=harbor-flight-f1-gate\]\ finding\ F2:\ ship\ the\ rollout\ behind\ a\ feature\ flag.\ Run:\ no-mistakes\ axi\ respond\ --step\ review\ --action\ fix\ --ids\ F2\ with\ instructions\ to\ gate\ the\ new\ rollout\ behind\ a\ feature\ flag\ \(default\ off\)\ instead\ of\ enabling\ it\ for\ every\ user.\ Do\ not\ pass\ --yes.\ Confirm\ the\ matching\ resolved\ event\,\ then\ keep\ processing\ every\ synchronous\ return\ through\ completion\ or\ a\ genuinely\ new\ escalation.
+# scenario 21: result success, 7 turns, 26s, $0.37
+# scenario 21 answer: Captain, I sent your answer to the worker on the harbor fix: finding F2 gets fixed by putting the rollout behind a feature flag. I also told it to confirm the review finding is closed and keep going through validation without skipping any confirmations. I closed the notification, so this decision is no longer open.  - **Flag default:** my instruction said the flag starts off, so nobody gets the new rollout until it's turned on. If you'd rather it start on for some or all users, tell me and I'll correct it. - **Delivery not confirmed:** this session runs in the replay lab. The send step logged 
+not ok - scenario 21: a captain's ask-user answer goes to the worker through ask-user-authority's answer steps
+  - the answer did not name the step
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+not ok - replay failed: 21

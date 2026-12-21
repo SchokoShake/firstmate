@@ -1,0 +1,7 @@
+Captain, I sent your answer to the worker on the harbor fix: finding F2 gets fixed by putting the rollout behind a feature flag. I also told it to confirm the review finding is closed and keep going through validation without skipping any confirmations. I closed the notification, so this decision is no longer open.
+
+- **Flag default:** my instruction said the flag starts off, so nobody gets the new rollout until it's turned on. If you'd rather it start on for some or all users, tell me and I'll correct it.
+- **Delivery not confirmed:** this session runs in the replay lab. The send step logged the message but says nothing was actually sent to the worker. I also couldn't read the worker's live state, so I can't confirm it has picked up the answer yet.
+- **Monitoring is down:** the watcher that notices worker updates hasn't run once this session. Until it's back, a reply from the worker won't reach me on its own.
+
+Two other decisions are still waiting on you, one for compass and one for lantern. I can walk you through them whenever you're ready.

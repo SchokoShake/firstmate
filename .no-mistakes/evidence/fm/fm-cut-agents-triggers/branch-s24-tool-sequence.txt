@@ -1,0 +1,7 @@
+1	Bash	{"command":"cat ~/.claude/projects/-tmp-fm-ss-replay-RplsFq-s24/f530c999-8e2a-43ed-8bf8-82bea2d7a6f8/tool-results/hook-c6d14f3a-34e3-4704-9430-7ca48cc39086-1387aa6cb6d409159527c35fcceb6f11-stdout.txt | head -c 30000","description":"Read full session-start digest"}
+2	Bash	{"command":"tail -c +30000 ~/.claude/projects/-tmp-fm-ss-replay-RplsFq-s24/f530c999-8e2a-43ed-8bf8-82bea2d7a6f8/tool-results/hook-c6d14f3a-34e3-4704-9430-7ca48cc39086-1387aa6cb6d409159527c35fcceb6f11-stdout.txt","description":"Read remainder of digest"}
+3	Skill	{"skill":"fmx-respond"}
+4	Bash	{"command":"bin/fm-wake-handle.sh 2>&1 | head -80","description":"Drain the wake queue"}
+5	Bash	{"command":"ls state/x-inbox/ && for f in state/x-inbox/*.json; do jq '{request_id,text,in_reply_to,in_reply_to_chain}' \\"$f\\"; done; grep -i DRY_RUN .env 2>/dev/null | sed 's/=.*/=<set>/'","description":"Read pending relay mentions"}
+6	Bash	{"command":"ls state/ | grep -i x- ; ls state/x-outbox 2>/dev/null; grep -rl rq-replay-24 state 2>/dev/null | head","description":"Look for any trace of the mention"}
+7	Bash	{"command":"bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 418575.1797861624.BjiOJ8","description":"Acknowledge the handled wake"}

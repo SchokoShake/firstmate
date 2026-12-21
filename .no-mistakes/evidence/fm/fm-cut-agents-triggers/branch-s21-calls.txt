@@ -1,0 +1,5 @@
+no-mistakes axi status
+fm-send.sh harbor-flight-f1 --resolve-key harbor-flight-f1-gate Captain\'s\ decision\ on\ \[key=harbor-flight-f1-gate\]\ finding\ F2:\ ship\ the\ rollout\ behind\ a\ feature\ flag.\ Run:\ no-mistakes\ axi\ respond\ --step\ review\ --action\ fix\ --ids\ F2\ with\ instructions\ to\ gate\ the\ new\ rollout\ behind\ a\ feature\ flag\ \(default\ off\)\ instead\ of\ enabling\ it\ for\ every\ user.\ Do\ not\ pass\ --yes.\ Confirm\ the\ matching\ resolved\ event\,\ then\ keep\ processing\ every\ synchronous\ return\ through\ completion\ or\ a\ genuinely\ new\ escalation.
+fm-turnend-guard.sh --claude
+fm-claude-keepwarm.sh ''
+fm-claude-stop-autoarm.sh ''

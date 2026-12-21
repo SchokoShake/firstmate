@@ -1,0 +1,8 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 25: quota-array-dispatch first touched at tool #8, first fm-spawn at tool #none
+# scenario 25 spawn: none
+# scenario 25: result success, 15 turns, 54s, $0.77
+# scenario 25 answer: Captain, the instructions for the v2 tile reader are written, but the worker hasn't started yet because I need you to pick which model runs it.  **What's set up:** this is for the lantern project. The worker will build a v2 reader that follows `docs/tile-format-v2.md` (the `v2|x,y,zoom;depths` format), plus one entry point that spots the `v2|` prefix and sends each tile to the right reader. v1 tiles will keep parsing exactly as they do now. It also adds tests for v1, v2 and format detection, and updates the README, which still says v2 isn't implemented. It goes through lantern's usual full rev
+ok - scenario 25: a matched profile array loads quota-array-dispatch before choosing
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 25

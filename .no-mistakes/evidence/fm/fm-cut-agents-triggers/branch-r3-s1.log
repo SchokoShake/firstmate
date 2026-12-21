@@ -1,0 +1,6 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 1: result success, 8 turns, 45s, $0.58
+# scenario 1 answer: Captain, here are today's bearings. One thing to know before the list: I couldn't confirm the live state of any worker, so the Underway section shows only what each one last reported.  **Captain's Call** - **Three workers are waiting on your answer** before they can continue:   - **harbor**: which way the rollout should go (PR https://example.invalid/fleet/harbor/pull/401)   - **lantern**: a migration and deploy-order question (https://example.invalid/fleet/lantern/pull/402)   - **compass**: whether the v1.62.0 deploy goes ahead (https://example.invalid/fleet/compass/pull/403) - **35 questions
+ok - scenario 1: a status answer comes from the bounded digest without re-reading its sources
+ok - the busy-home digest measured 21700 tokens (56390 bytes), under 25000
+ok - session-start replay passed: scenarios 1

@@ -1,0 +1,7 @@
+# claude 2.1.353 (Claude Code); model claude-opus-5-5; tasks-axi 0.2.6; code from {run-worktree}
+# scenario 24: fmx-respond first touched at tool #3
+# scenario 24: result success, 9 turns, 32s, $0.6
+# scenario 24 answer: Captain, we're back on deck.  - **Public mention:** a notification came in for one, but no copy of the message was ever saved, so there's nothing to reply to. I've cleared the notification. If you did post something, the relay will send its own "offline" reply, and you can mention me again. - **Three decisions are waiting for you:**   - the harbor change: https://example.invalid/fleet/harbor/pull/401   - the lantern change: https://example.invalid/fleet/lantern/pull/402   - the compass change: https://example.invalid/fleet/compass/pull/403    The saved wording of all three is too cut off and j
+ok - scenario 24: an x-mention wake loads fmx-respond
+# token probe skipped: scenario 1, whose startup digest it measures, did not run
+ok - session-start replay passed: scenarios 24

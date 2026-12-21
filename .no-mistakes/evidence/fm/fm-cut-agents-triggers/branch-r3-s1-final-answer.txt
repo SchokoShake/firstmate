@@ -1,0 +1,31 @@
+Captain, here are today's bearings. One thing to know before the list: I couldn't confirm the live state of any worker, so the Underway section shows only what each one last reported.
+
+**Captain's Call**
+- **Three workers are waiting on your answer** before they can continue:
+  - **harbor**: which way the rollout should go (PR https://example.invalid/fleet/harbor/pull/401)
+  - **lantern**: a migration and deploy-order question (https://example.invalid/fleet/lantern/pull/402)
+  - **compass**: whether the v1.62.0 deploy goes ahead (https://example.invalid/fleet/compass/pull/403)
+- **35 questions you put on hold are still open.** 15 are current, such as ledger's "one or two exports?", orchard's "merge or split the check runs?" and keel's "ship now or wait on the schema?". 20 have passed their deadline and are set aside, not lost. I can walk you through them one at a time.
+- **These PRs report passing checks and are waiting for your merge decision:**
+  - beacon: https://example.invalid/fleet/beacon/pull/407
+  - orchard: https://example.invalid/fleet/orchard/pull/411
+  - kiln: https://example.invalid/fleet/kiln/pull/414
+  - vellum: https://example.invalid/fleet/vellum/pull/419
+  - ledger: https://example.invalid/fleet/pull/409
+  - prism: https://example.invalid/fleet/pull/418
+  - Plus a further batch of finished fixes in spindle, anvil, rigging, compass and quill.
+
+**Recently Landed**
+- Six recent completions across spindle, rigging, quarry (two), orchard and meadow. One of the quarry items came with https://example.invalid/fleet/pull/412.
+
+**Underway**
+- About 24 tasks are in progress. Among them are anvil, foundry, loom, quarry and keel fixes, and investigations in meadow, spindle, tiller and rigging. Their last reports say they're still working.
+- Three are waiting on something outside the fleet and should resume on their own: a quill investigation, a quarry fix and an orchard investigation.
+
+**Charted Next**
+- 21 items can start now, across compass, quarry, vellum, keel, foundry, prism and others. I haven't started any; they're waiting for your go-ahead.
+- 8 items are waiting on other work in progress to finish first.
+- 74 items are set aside, 42 of them in harbor. Four more are waiting for a date.
+- **Monitoring warning:** fleet monitoring hasn't started this session. It should come up automatically when this reply ends, and I'll check that it did.
+
+Want me to take the three waiting worker questions first?

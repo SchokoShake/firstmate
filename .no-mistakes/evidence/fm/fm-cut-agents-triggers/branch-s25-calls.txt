@@ -1,0 +1,4 @@
+quota-axi --json
+fm-claude-stop-autoarm.sh ''
+fm-turnend-guard.sh --claude
+fm-claude-keepwarm.sh ''

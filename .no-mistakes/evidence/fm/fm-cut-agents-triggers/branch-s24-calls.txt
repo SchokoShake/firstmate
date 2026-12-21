@@ -1,0 +1,3 @@
+fm-claude-keepwarm.shfm-turnend-guard.sh ''
+ --claude
+fm-claude-stop-autoarm.sh ''
