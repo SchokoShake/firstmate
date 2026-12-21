@@ -271,6 +271,16 @@
 # A spawn that stops before publishing its record hands its lease back, except
 # for a slot with uncommitted changes, which keeps its lease and is named for a
 # deliberate release rather than discarded.
+# A ship or scout launch, fresh or relaunched, first deletes any
+# .fm-secondmate-home marker from its copy: retiring a secondmate hands its home
+# back to the pool with that gitignored marker still in place, and every script
+# and hook that reads it would take the worker for that home's live session.
+# Before the agent launches, fresh or relaunched, a ship or scout worker's
+# terminal is put under the home's memory cap (bin/fm-memory-cap.sh owns it and
+# why a secondmate and an agent-view pilot worker have none). A malformed
+# config/worker-memory-max refuses before anything is created; where the setting
+# cannot be applied, and for a pilot, the worker starts anyway and a warning on
+# stderr says whether it has no cap or keeps an earlier one.
 # When the home session's frozen trace-context decision is enabled (see
 # docs/configuration.md and bin/fm-trace-context-lib.sh), the meta also records
 # one W3C traceparent= carrier, the same value injected into the pane as
@@ -1839,6 +1849,11 @@ elif [ -e "$CONFIG/agent-view-workers" ] || [ -L "$CONFIG/agent-view-workers" ];
   fi
 fi
 
+MEMORY_CAP=off
+if [ "$KIND" != secondmate ]; then
+  MEMORY_CAP=$("$SCRIPT_DIR/fm-memory-cap.sh" limit "$CONFIG") || exit 1
+fi
+
 # A resume continues the recorded conversation only on an adapter verified to
 # resume one by id, and never for a pilot worker, whose conversation lives in
 # its own background session.
@@ -2691,6 +2706,9 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
 fi
 if [ "$RELAUNCH" -eq 0 ] && [ "$KIND" != secondmate ]; then
   freshen_spawn_worktree_base "$WT" || exit 1
+fi
+if [ "$KIND" != secondmate ]; then
+  rm -f -- "$WT/$SUB_HOME_MARKER" || exit 1
 fi
 
 # Per-task temp root: /tmp/fm-<id>/ with Go's build temp nested at gotmp/. Go won't
@@ -3549,7 +3567,30 @@ agent_view_launch() {
   AGENT_VIEW_REPORT=" agent_view=$AGENT_VIEW_ID"
 }
 
+# spawn_cap_memory: have the terminal's own shell put itself under the worker's
+# memory cap, and warn when the setting did not take effect. An `off` setting types
+# nothing unless an earlier launch capped this task and the cap must be lifted.
+spawn_cap_memory() {
+  local result="$TASK_TMP/memory-cap"
+  local verdict='may run without a memory cap or still under an earlier one: its terminal did not confirm the setting within 15s'
+  if [ "$MEMORY_CAP" = off ] \
+     && [ -z "$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+       systemctl --user list-units --no-legend "fm-cap-$ID-*.scope" 2>/dev/null)" ]; then
+    return 0
+  fi
+  rm -f "$result"
+  spawn_send_text_line "$T" "$(shell_quote "$SCRIPT_DIR/fm-memory-cap.sh") attach $ID $MEMORY_CAP $(shell_quote "$result")"
+  for _ in $(seq 1 75); do
+    [ ! -s "$result" ] || break
+    sleep 0.2
+  done
+  [ ! -s "$result" ] || verdict=$(cat "$result")
+  [ "$verdict" = ok ] || echo "warning: worker $ID $verdict" >&2
+}
+
 if [ "$AGENT_VIEW" -eq 1 ]; then
+  [ "$MEMORY_CAP" = off ] \
+    || echo "warning: worker $ID runs without a memory cap: an agent-view pilot runs inside Claude Code's shared background service, not in its own terminal" >&2
   agent_view_launch || exit 1
 else
   # A relaunch adopts a shell that text typed at it may have left in quote
@@ -3559,6 +3600,7 @@ else
     echo "error: could not clear the shell prompt in $T before relaunching $ID" >&2
     exit 1
   fi
+  [ "$KIND" = secondmate ] || spawn_cap_memory
   # Export GOTMPDIR into the crewmate's pane shell so the agent and every child
   # process (go build, go test, ...) inherit it. Sent before the launch command so
   # the env is set when the agent starts; the brief sleep lets the export land.

@@ -1077,6 +1077,7 @@ test_commit_hygiene_rules_in_both_crewmate_scaffolds() {
       "$kind brief dropped the throwaway-test-repo exemption, leaving it to be inferred"
     assert_grep "4. Stay inside this worktree" "$f" "$kind brief Rules block is misnumbered after rule 3"
     assert_grep "9. Never stop, restart, or update the shared" "$f" "$kind brief Rules block tail is misnumbered"
+    assert_grep "10. Exit code 137" "$f" "$kind brief does not say what exit code 137 means"
   done
 
   assert_grep "escalate to firstmate (rule 8) and stop" "$ship" \

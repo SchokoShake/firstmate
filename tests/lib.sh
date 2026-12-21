@@ -35,6 +35,11 @@ FM_TEST_LIB_SOURCED=1
 # strips this to verify real refusal.
 export FM_GATE_REFUSE_BYPASS=1
 
+# A stand-in terminal never runs the line that caps a worker's memory, so a
+# spawn would wait for it (bin/fm-memory-cap.sh). tests/fm-memory-cap.test.sh
+# unsets this to exercise the cap in real terminals.
+export FM_WORKER_MEMORY_MAX=off
+
 # Resolve the repo root from this library's own location. Consumed by sourcing
 # test files, not by this library, so it reads as "unused" here.
 # shellcheck disable=SC2034

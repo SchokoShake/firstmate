@@ -354,6 +354,7 @@ A project-less seed requires no existing project clones or `data/projects.md` en
 A preexisting project-bearing charter is also refused until it is re-scaffolded with `--no-projects` or removed.
 The lease is held under the secondmate id until explicit retirement or seed rollback returns it, so normal restarts do not free or recycle the home.
 Teardown of a leased home fails closed if `treehouse return` cannot release the lease; plain-clone homes with no treehouse pool slot are removed directly.
+A returned slot keeps the retired home's gitignored files, so seeding refuses a slot still identified as a retired secondmate's; the header of `bin/fm-home-seed.sh` owns the exact checks and what to clear first.
 Secondmate routes cover `no-mistakes` and `direct-PR` projects; `local-only` projects remain main-firstmate work.
 For `no-mistakes` projects, seeding initializes only projects newly cloned into a secondmate home and refuses to mutate a preexisting clone that is not already initialized.
 After creating a secondmate, move existing main-backlog queued items that you have judged in-scope with `fm-backlog-handoff.sh <secondmate-id> <item-key>...`; it is idempotent and refuses In flight, Done, or non-secondmate homes.
@@ -421,6 +422,31 @@ Kimi continues to use the captain's normal Kimi home, including the existing con
 The Kimi installer requires an existing regular non-symlink `~/.kimi-code/config.toml`, `python3` with `tomllib`, and `jq`; it validates but never serializes the captain's TOML and refuses before writing when the config is missing, malformed, or surprising or when either tool requirement is unavailable.
 Its `remove` action excises only the marker-delimited Firstmate region and removes Firstmate's hook files.
 For Pi and pi-signed secondmate launches, `fm-spawn.sh` starts the selected executable with `-e` pointed at the secondmate home's own tracked `.pi/extensions/fm-primary-pi-watch.ts` and `.pi/extensions/fm-primary-turnend-guard.ts`, both already present from the secondmate home's git worktree.
+
+## Worker memory cap (config/worker-memory-max)
+
+Every ship and scout worker, except an [agent-view pilot](#agent-view-pilot-configagent-view-workers) worker, runs under one memory cap, shared by its agent and everything the agent starts, so a runaway process ends itself instead of the machine.
+At the cap the kernel kills the worker's largest single process.
+When one command ran away, that is the command: it fails with exit code 137, and the agent and its terminal carry on.
+When many medium-sized processes reach the cap together, the largest can be the agent itself: its terminal and the local copy survive, and on tmux and Herdr [`bin/fm-control.sh revive`](agent-control.md#revive-after-a-stop) brings the worker back.
+The optional local, gitignored `config/worker-memory-max` file sets the size as a whole number of gigabytes or megabytes, such as `24G` or `800M`, or turns the cap off with `off`.
+An absent file means `16G`, and any other content refuses a spawn, relaunch, or revive before it changes anything.
+A capped worker gets no swap, so the size is all the memory it can take from the machine.
+A change reaches a running worker at its next relaunch or revive.
+The setting is local to each home and is not part of secondmate inherited configuration.
+A secondmate's own agent has no cap, while the workers it spawns follow the same rule as any other; `bin/fm-memory-cap.sh`'s header owns the reason and the mechanics.
+
+The cap needs Linux with cgroup v2 and a systemd user manager that controls memory and supports `OOMPolicy=` on scopes.
+Where it cannot be applied the worker starts anyway, and the spawn prints one warning that says so and why.
+That is always the case on Orca and cmux, which run only on macOS.
+An agent-view pilot worker always starts without the cap, with the same warning, because it runs inside Claude Code's shared background service rather than in its own terminal.
+When a relaunch or revive cannot apply a changed setting in a terminal that is already capped, the earlier cap stays in force, and the warning says that instead.
+
+The cap covers only what descends from the worker's terminal:
+
+- The no-mistakes daemon runs its agents and test steps itself, so a validation run is not capped.
+- Docker containers run under the Docker daemon, so they are not capped either.
+- A shared service that a worker is the first to start counts against that worker's cap for as long as it runs, the no-mistakes daemon included when no managed service runs it.
 
 ## Agent-view pilot (config/agent-view-workers)
 

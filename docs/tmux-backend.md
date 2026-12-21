@@ -144,6 +144,7 @@ Requirements and limits:
 - Each pilot worker turn adds one small summary request to the captain's usage, made by the agent view.
 - The agent view is a research preview, so rerun the live guard below after every Claude Code update.
 - Secondmates and workers on a named Claude subscription are never piloted.
+- A pilot worker runs without the worker memory cap; [configuration.md](configuration.md#worker-memory-cap-configworker-memory-max) owns why.
 
 ## Limits and regression entry points
 
