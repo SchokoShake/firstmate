@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Spawn a direct report: a crewmate in a treehouse or Orca worktree, or a
 # secondmate in its isolated firstmate home.
-# Usage: fm-spawn.sh <task-id> <project-dir> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>]
-#        fm-spawn.sh <task-id> <project-dir> --scout [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>]
+# Usage: fm-spawn.sh <task-id> <project-dir> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>] [--redispatch]
+#        fm-spawn.sh <task-id> <project-dir> --scout [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--account <name>] [--backend <name>] [--base <branch>] [--redispatch]
 #        fm-spawn.sh <task-id> [<firstmate-home>] [--harness <name>|harness|launch-command] [--model <name>] [--effort <level>] [--backend <name>] --secondmate
 #   --mode and --yolo are this task's delivery contract, REQUIRED for every ship
 #   spawn and refused on --scout and --secondmate spawns. Firstmate resolves both
@@ -42,7 +42,8 @@
 #   worktree (bin/fm-slot-lib.sh owns that verdict): a re-leased slot names
 #   bin/fm-teardown.sh <id> --retire-record instead, and an unproven one names
 #   what a person can confirm by hand and then the supported paths: ordinary
-#   teardown once the work has landed, a fresh spawn from the branch, or
+#   teardown once the work has landed, a fresh spawn from the branch (with
+#   --redispatch for the same task id), or
 #   bin/fm-teardown.sh <id> --retire-record --unproven-confirmed, the flag for
 #   a record whose ownership could not be proven.
 #   Nothing it adds to the record lands after a recorded PR's lines, so that
@@ -190,6 +191,9 @@
 #   standalone {TASK} slots, a failed overwrite and a previous dispatch refuse
 #   launch. Saved older briefs can still launch without the new section headings.
 #   Use fm-control for an intentional relaunch, including a promoted scout.
+#   --redispatch is the deliberate same-id fresh spawn that fm-control's recovery
+#   refusals direct: it accepts that task's saved brief despite a previous
+#   dispatch, and still refuses an unfilled one.
 #   Before a fresh ship or scout worker starts, its clean task worktree fetches
 #   origin, resolves the current remote default branch, and resets to its tip.
 #   An unreachable origin, unresolved default branch, or non-clean worktree
@@ -418,6 +422,7 @@ YOLO_SET=0
 BASE_SET=0
 TRACEPARENT_SET=0
 RELAUNCH=0
+REDISPATCH=0
 RESUME_SESSION=
 RESUME_PROMPT=
 RESUME_SESSION_SET=0
@@ -450,6 +455,7 @@ for a in "$@"; do
     --scout) KIND=scout; KIND_SET=1 ;;
     --secondmate) KIND=secondmate; KIND_SET=1 ;;
     --relaunch) RELAUNCH=1 ;;
+    --redispatch) REDISPATCH=1 ;;
     --harness) want_value=harness ;;
     --harness=*) HARNESS_ARG=${a#--harness=}; HARNESS_SET=1 ;;
     --model) want_value=model ;;
@@ -547,6 +553,10 @@ fi
 # is refused there rather than silently ignored.
 if [ "$ACCOUNT_SET" -eq 1 ] && [ "$KIND" = secondmate ]; then
   echo "error: --account applies only to crewmates and scouts; a secondmate runs on firstmate's own login" >&2
+  exit 1
+fi
+if [ "$REDISPATCH" -eq 1 ] && { [ "$RELAUNCH" -eq 1 ] || [ "$KIND" = secondmate ]; }; then
+  echo "error: --redispatch applies only to a fresh ship or scout spawn" >&2
   exit 1
 fi
 
@@ -1144,6 +1154,7 @@ if [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart" ] && case "$idpart" in *
   [ "$MODE_SET" -eq 0 ] || shared_args+=(--mode "$MODE")
   [ "$YOLO_SET" -eq 0 ] || shared_args+=(--yolo "$YOLO")
   [ "$BASE_SET" -eq 0 ] || shared_args+=(--base "$BASE")
+  [ "$REDISPATCH" -eq 0 ] || shared_args+=(--redispatch)
   for pair in "${POS[@]}"; do
     case "$pair" in
       *=*) : ;;
@@ -2082,7 +2093,7 @@ fi
 if [ "$KIND" != secondmate ] && [ "$RESUME_SESSION_SET" -eq 0 ]; then
   # shellcheck source=bin/fm-brief-lib.sh
   . "$SCRIPT_DIR/fm-brief-lib.sh"
-  fm_brief_check "$BRIEF" "$KIND" "$ID" "$RELAUNCH"
+  fm_brief_check "$BRIEF" "$KIND" "$ID" "$((RELAUNCH || REDISPATCH))"
 fi
 
 delivery_rigor_rank() {  # <mode> -> 3 (most rigor) .. 1 (least); 0 = not a task mode

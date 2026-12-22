@@ -2,7 +2,8 @@
 # Shared ship/scout brief format and fresh-launch check.
 # .brief-launch lives with the brief so teardown cannot make it fresh again.
 # Only a successful scaffold arms it, and both a collision and publication of
-# the task record close it. A relaunch already has a task record.
+# the task record close it. A relaunch, or fm-spawn's deliberate --redispatch of
+# a recorded task, reuses the saved brief instead.
 
 FM_REQUEST_HEADING="## Captain's request and accepted behaviour"
 FM_NOTES_HEADING="## Firstmate's interpretation"
@@ -13,13 +14,13 @@ fm_brief_record() {  # <brief> <kind and id | closed>
   printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$ticket"
 }
 
-fm_brief_check() {  # <brief> <kind> <id> <relaunch>
+fm_brief_check() {  # <brief> <kind> <id> <saved: relaunch or redispatch>
   local brief=$1 ticket=${1%/*}/.brief-launch kind=$2 id=$3 relaunch=$4 fresh=0
   local data=${1%/*/*} file
   if [ "$relaunch" = 0 ]; then
     if [ -e "$ticket" ] || [ -L "$ticket" ]; then
       if [ ! -f "$ticket" ] || [ -L "$ticket" ] || [ "$(cat "$ticket")" != "$kind $id" ]; then
-        echo "error: stale brief or wrong task kind for $id; use a new task id or relaunch the recorded task" >&2
+        echo "error: stale brief or wrong task kind for $id; use a new task id for new work, or relaunch or --redispatch the recorded task" >&2
         return 1
       fi
       fresh=1

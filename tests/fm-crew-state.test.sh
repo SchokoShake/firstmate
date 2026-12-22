@@ -648,6 +648,47 @@ test_ci_monitoring_no_checks_terminal_surfaces_done() {
   pass "terminal no-checks ci-monitor marker surfaces done"
 }
 
+# The no-mistakes brief tells a worker whose checks never registered to stop with
+# needs-decision, and no-mistakes keeps monitoring, so the run has not moved past
+# that decision: it stays open rather than reading done or superseded.
+test_ci_no_checks_open_decision_stays_parked() {
+  reset_fakes
+  local d; d=$(new_case ci-nochecks-decision)
+  make_repo_on_branch "$d/wt" fm/feat-cinodecision
+  make_fakebin "$d" >/dev/null
+  fm_write_meta "$d/state/feat-cinodecision.meta" "window=fm:fm-feat-cinodecision" "worktree=$d/wt" "kind=ship"
+  printf 'needs-decision: CI did not register for PR https://github.com/o/r/pull/2\n' > "$d/state/feat-cinodecision.status"
+  FM_FAKE_AXI_STATUS="$(run_ci_monitoring fm/feat-cinodecision)"
+  FM_FAKE_CI_LOGS="no CI checks reported - still monitoring until merged or closed"
+  local out; out=$(run_crew_state "$d" feat-cinodecision)
+  assert_contains "$out" "state: parked" "an open decision on missing checks must read as waiting on it"
+  assert_contains "$out" "CI did not register" "the parked detail must carry the worker's decision"
+  assert_not_contains "$out" "superseded" "an open decision on missing checks was flagged stale"
+  assert_not_contains "$out" "state: done" "missing checks with an open decision must not read as ready"
+  pass "terminal no-checks run with an open needs-decision stays parked on it"
+}
+
+# The no-mistakes brief's partial-skip finish line is the same CI-ready report as
+# checks green, so an unreadable ci log must not hide the stopped worker.
+test_ci_ready_partial_skip_log_beats_monitoring_run() {
+  reset_fakes
+  local d; d=$(new_case ci-ready-skips)
+  make_repo_on_branch "$d/wt" fm/feat-ciskips
+  make_fakebin "$d" >/dev/null
+  fm_write_meta "$d/state/feat-ciskips.meta" "window=fm:fm-feat-ciskips" "worktree=$d/wt" "kind=ship"
+  printf 'done: PR https://github.com/o/r/pull/2 passed lint, test, skipped e2e\n' > "$d/state/feat-ciskips.status"
+  FM_FAKE_AXI_STATUS="$(run_ci_monitoring fm/feat-ciskips)"
+  local out; out=$(run_crew_state "$d" feat-ciskips)
+  assert_contains "$out" "state: done" "a partial-skip ready report -> done"
+  assert_contains "$out" "source: status-log" "partial-skip ready state comes from the status log"
+  assert_contains "$out" "skipped e2e" "partial-skip detail keeps the skipped checks"
+  assert_not_contains "$out" "checks green" "skipped checks must never read as green"
+  FM_FAKE_CI_LOGS="CI checks running, waiting for results..."
+  out=$(run_crew_state "$d" feat-ciskips)
+  assert_contains "$out" "state: working" "a partial-skip report must not mask checks still running"
+  pass "partial-skip ready status log beats a monitoring run"
+}
+
 test_ci_monitoring_green_then_rearm_stays_working() {
   reset_fakes
   local d; d=$(new_case ci-green-then-rearm)
@@ -1581,6 +1622,8 @@ test_ci_ready_done_log_beats_monitoring_run
 test_ci_monitoring_checks_green_surfaces_done
 test_top_level_ci_checks_green_surfaces_done
 test_ci_monitoring_no_checks_terminal_surfaces_done
+test_ci_no_checks_open_decision_stays_parked
+test_ci_ready_partial_skip_log_beats_monitoring_run
 test_ci_monitoring_green_then_rearm_stays_working
 test_ci_monitoring_no_checks_yet_stays_working
 test_ci_monitoring_still_waiting_stays_working

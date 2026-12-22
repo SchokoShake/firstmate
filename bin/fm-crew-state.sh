@@ -46,7 +46,8 @@
 #      the active step is ci, `axi status` alone cannot tell "still waiting on
 #      checks" from "checks green, waiting on merge" (see nm_ci_checks_state) -
 #      a ci-step log-tail check distinguishes passed checks from a terminal
-#      no-checks report. Both are done, only a pass is green.
+#      no-checks report. Both are done, only a pass is green. A no-checks report
+#      with an open needs-decision log is parked on that decision instead.
 #   3. Reconcile the status log: if its last line says needs-decision/blocked but
 #      the run-step shows the run moved on, the log is deterministically stale and
 #      is flagged superseded. A genuinely parked run plus a needs-decision log
@@ -249,7 +250,7 @@ nm_gate_findings_count() {
 log_reports_ci_ready() {
   [ "$LOG_VERB" = "done" ] || return 1
   case "$(status_line_note "$LOG_LINE")" in
-    *PR*"checks green"*|*"checks green"*PR*) return 0 ;;
+    *PR*"checks green"*|*"checks green"*PR*|*PR*" passed "*", skipped "*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -394,6 +395,9 @@ if [ "$HAVE_RUN" = 1 ]; then
           if [ "$CI_LOG_STATE" = green ]; then
             RUN_STATE="done"
             RUN_DETAIL="checks green: PR ready for review (still monitoring for merge/close)"
+          elif [ "$CI_LOG_STATE" = absent ] && [ "$LOG_VERB" = needs-decision ]; then
+            RUN_STATE=parked
+            RUN_DETAIL="no CI checks reported, awaiting decision: $(status_line_note "$LOG_LINE")"
           elif [ "$CI_LOG_STATE" = absent ]; then
             RUN_STATE="done"
             RUN_DETAIL="no CI checks reported (still monitoring for merge/close)"

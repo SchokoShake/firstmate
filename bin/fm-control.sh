@@ -1020,15 +1020,15 @@ safe_checkpoint() {
       own) ;;
       released)
         if [ "$VERB" = revive ]; then
-          die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to revive a worker inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim"
+          die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to revive a worker inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim"
         fi
-        die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement inside another holder's working copy. Stop the agent with bin/fm-control.sh $ID exit, then retire only this task's record with bin/fm-teardown.sh $ID --retire-record or spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim"
+        die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement inside another holder's working copy. Stop the agent with bin/fm-control.sh $ID exit, then retire only this task's record with bin/fm-teardown.sh $ID --retire-record or spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim"
         ;;
       *)
         if [ "$VERB" = revive ]; then
-          die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to revive a worker into a working copy that may hold another task's work, because ownership is never inferred. Spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
+          die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to revive a worker into a working copy that may hold another task's work, because ownership is never inferred. Spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
         fi
-        die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Stop the agent with bin/fm-control.sh $ID exit, then spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
+        die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Stop the agent with bin/fm-control.sh $ID exit, then spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
         ;;
     esac
   fi
@@ -1560,9 +1560,9 @@ do_revive() {
     return 0
   fi
   [ "$WINDOW_STATE" != missing ] || [ "$BACKEND" = tmux ] \
-    || die "task $ID's endpoint is gone, and the $BACKEND backend cannot reopen a gone endpoint under its recorded identity; spawn the task afresh from its branch through bin/fm-spawn.sh"
+    || die "task $ID's endpoint is gone, and the $BACKEND backend cannot reopen a gone endpoint under its recorded identity; spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch"
   [ "$RECORDED_HARNESS" = "$HARNESS" ] \
-    || die "task $ID records harness '$RECORDED_HARNESS', a raw launch command whose original form cannot be rebuilt from its recorded name, so revive cannot bring it back as itself; spawn the task afresh from its branch through bin/fm-spawn.sh"
+    || die "task $ID records harness '$RECORDED_HARNESS', a raw launch command whose original form cannot be rebuilt from its recorded name, so revive cannot bring it back as itself; spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch"
   RELAUNCH_BRIEF="$DATA/$ID/brief.md"
   [ -f "$RELAUNCH_BRIEF" ] \
     || die "task $ID has no instructions at $RELAUNCH_BRIEF; refusing to revive a worker with nothing to work from"

@@ -122,6 +122,8 @@ test_crew_brief_launch_gate() {
   brief="$home/data/fresh/brief.md"
   out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout)
   assert_contains "$out" "unfilled" "a failed replacement reached dispatch"
+  out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout --redispatch)
+  assert_contains "$out" "unfilled" "a deliberate redispatch launched an unfilled request"
   awk '/^{TASK}$/ {print "  "; next} {print} /Firstmate.s interpretation/ {print "Investigate this theory."}' "$brief" > "$TMP_ROOT/empty"
   cp "$TMP_ROOT/empty" "$brief"
   out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout)
@@ -144,6 +146,28 @@ test_crew_brief_launch_gate() {
   cmp -s "$TMP_ROOT/filled" "$brief" || fail "collision changed saved instructions"
   out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode no-mistakes --yolo off)
   assert_contains "$out" "stale brief" "dispatch continued after a scaffold collision"
+  out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode direct-PR --yolo off --redispatch)
+  assert_contains "$out" "delivery mismatch" "a deliberate redispatch of saved instructions was refused"
+  out=$(run_spawn "$home" "$fakebin" ship --relaunch --redispatch)
+  assert_contains "$out" "--redispatch applies only to a fresh ship or scout spawn" "redispatch was accepted on a relaunch"
+
+  local args
+  for args in "" "--mode no-mistakes --yolo on" "--mode --scout" "--mode no-mistakes --stack" "--mode direct-PR --ci-absent tests"; do
+    rm -rf "$home/data/early"
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" early proj --mode no-mistakes >/dev/null || fail "scaffold early"
+    brief="$home/data/early/brief.md"
+    sed 's/{TASK}/Fix the display./' "$brief" > "$TMP_ROOT/early"
+    cp "$TMP_ROOT/early" "$brief"
+    out=$(run_spawn "$home" "$fakebin" early "$proj" claude --mode direct-PR --yolo off)
+    assert_contains "$out" "delivery mismatch" "a filled fresh brief did not reach delivery preflight"
+    # shellcheck disable=SC2086 # Each case is a list of separate flags.
+    if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" early proj $args >/dev/null 2>&1; then
+      fail "an overwrite attempt with '$args' succeeded"
+    fi
+    cmp -s "$TMP_ROOT/early" "$brief" || fail "a failed overwrite with '$args' changed saved instructions"
+    out=$(run_spawn "$home" "$fakebin" early "$proj" claude --mode direct-PR --yolo off)
+    assert_contains "$out" "stale brief" "a failed overwrite with '$args' left the old brief launchable"
+  done
 
   write_brief "$home" legacy
   brief="$home/data/legacy/brief.md"
@@ -161,7 +185,7 @@ test_crew_brief_launch_gate() {
   : > "$brief"
   out=$(run_spawn "$home" "$fakebin" legacy "$proj" claude --scout)
   assert_contains "$out" "empty" "an empty file reached dispatch"
-  pass "fm-spawn: require a fresh, filled request while accepting saved briefs"
+  pass "fm-spawn: require a fresh, filled request or a deliberate redispatch while accepting saved briefs"
 }
 
 # The brief is what the worker actually follows, so a spawn whose explicit mode

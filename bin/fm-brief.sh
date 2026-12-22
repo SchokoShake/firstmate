@@ -7,7 +7,8 @@
 # added context, constraints and hypotheses under Firstmate's interpretation.
 # Leave that heading in place even when you have nothing to add.
 # Stop on any preparation error. Trying to overwrite a brief closes fresh
-# dispatch for that id. Use a new id for new work, fm-control for a relaunch.
+# dispatch for that id. Use a new id for new work, fm-control for a relaunch
+# and fm-spawn.sh --redispatch to spawn a recorded task afresh.
 # Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab] [--ci-absent <local-evidence>]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --lookout-review [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
@@ -188,19 +189,23 @@ LOOKOUT_REVIEW_STEP=0
 MODE=
 MODE_SET=0
 POS=()
+PARSE_ERROR=
 want_value=
 for a in "$@"; do
   if [ -n "$want_value" ]; then
     case "$a" in
-      --*) echo "error: --$want_value requires a value" >&2; exit 1 ;;
-    esac
-    case "$want_value" in
-      mode) MODE=$a; MODE_SET=1 ;;
-      ci-absent) LOCAL_EVIDENCE=$a ;;
-      *) echo "error: internal parser state for --$want_value" >&2; exit 1 ;;
+      --*) PARSE_ERROR=${PARSE_ERROR:-"error: --$want_value requires a value"} ;;
+      *)
+        case "$want_value" in
+          mode) MODE=$a; MODE_SET=1 ;;
+          ci-absent) LOCAL_EVIDENCE=$a ;;
+          *) echo "error: internal parser state for --$want_value" >&2; exit 1 ;;
+        esac
+        want_value=
+        continue
+        ;;
     esac
     want_value=
-    continue
   fi
   case "$a" in
     --scout) KIND=scout ;;
@@ -219,11 +224,22 @@ for a in "$@"; do
     # yolo never reaches the worker: it is firstmate's approval authority, not a
     # brief input. Refuse it loudly so it is never silently dropped here and then
     # believed to have been recorded.
-    --yolo|--yolo=*) echo "error: --yolo is not a brief input; pass it to bin/fm-spawn.sh, which records the task's approval posture" >&2; exit 1 ;;
+    --yolo|--yolo=*) PARSE_ERROR=${PARSE_ERROR:-"error: --yolo is not a brief input; pass it to bin/fm-spawn.sh, which records the task's approval posture"} ;;
     *) POS+=("$a") ;;
   esac
 done
-[ -z "$want_value" ] || { echo "error: --$want_value requires a value" >&2; exit 1; }
+[ -z "$want_value" ] || PARSE_ERROR=${PARSE_ERROR:-"error: --$want_value requires a value"}
+
+# Any attempt on an existing brief closes its fresh dispatch before another
+# input error can leave that saved brief launchable.
+ID=${POS[0]:-}
+BRIEF="$DATA/$ID/brief.md"
+if [ -n "$ID" ] && fm_task_id_creation_valid "$ID" && { [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; }; then
+  [ "$KIND" = secondmate ] || fm_brief_record "$BRIEF" closed
+  echo "error: $BRIEF already exists; choose a fresh task id for new work" >&2
+  exit 1
+fi
+[ -z "$PARSE_ERROR" ] || { echo "$PARSE_ERROR" >&2; exit 1; }
 
 if [ "$VALIDATION_STEP" -eq 1 ]; then
   if [ "$KIND" != ship ] || [ "${#POS[@]}" -gt 0 ] || (( MODE_SET || HERDR_LAB || NO_PROJECTS || STACK || PR_DECISIONS || LOOKOUT_REVIEW || LOOKOUT_REVIEW_STEP )); then
@@ -416,14 +432,7 @@ if [ "$KIND" = lookout-review-step ]; then
   printf '%s\n' "$LOOKOUT_REVIEW_SECTION"
   exit 0
 fi
-ID=${POS[0]:-}
 fm_task_id_creation_valid "$ID" || { echo "error: invalid task id" >&2; exit 2; }
-BRIEF="$DATA/$ID/brief.md"
-if [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; then
-  [ "$KIND" = secondmate ] || fm_brief_record "$BRIEF" closed
-  echo "error: $BRIEF already exists; choose a fresh task id for new work" >&2
-  exit 1
-fi
 
 if [ "$KIND" = secondmate ] && [ "$HERDR_LAB" -eq 1 ]; then
   echo "error: --herdr-lab applies only to crewmate ship or scout briefs" >&2

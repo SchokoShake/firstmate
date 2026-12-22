@@ -642,8 +642,6 @@ test_faster_paths_use_configured_authority_without_stacked_review() {
   pass "fm-brief.sh: faster paths use configured authority without stacked review"
 }
 
-# Pin the specific line the bug lived on: the no-mistakes DOD's no-mistakes
-# reference must render as plain prose with no dangling apostrophe artifact.
 test_validation_handoff() {
   local home="$TMP_ROOT/handoff" brief evidence='Run the full local test suite on main'
   mkdir -p "$home/data"
@@ -669,6 +667,8 @@ test_validation_handoff() {
   pass "fm-brief.sh: validation handoff and mutually exclusive PR outcomes"
 }
 
+# Pin the specific line the bug lived on: the no-mistakes DOD's no-mistakes
+# reference must render as plain prose with no dangling apostrophe artifact.
 test_no_mistakes_dod_wording() {
   local home id brief
   home="$TMP_ROOT/wording-home"

@@ -95,6 +95,12 @@ test_fresh_spawn_takes_a_durable_lease() {
   rm "$dir/home/state/$id.meta"
   out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off)
   assert_contains "$out" "stale brief" "removing the task record made used instructions launchable again"
+  slot="$dir/pool/2/project"
+  printf '%s\n' "$slot" > "$dir/queue"
+  out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off --redispatch)
+  rc=$?
+  expect_code 0 "$rc" "a deliberate same-id spawn after the record was retired"$'\n'"$out"
+  assert_grep "worktree=$slot" "$dir/home/state/$id.meta" "the retired task was not spawned afresh under its own id"
   pass "fm-spawn: a fresh spawn takes a durable treehouse lease, records its holder, and cds the pane into it"
 }
 
