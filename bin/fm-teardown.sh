@@ -17,7 +17,7 @@
 # A merged PR that the local work is NOT contained in also counts as landed when it
 # merged INTO A BRANCH ORIGIN HOLDS. This is the normal post-merge teardown of a
 # no-mistakes ship task, where the other clauses all fail at once: the pipeline pushes
-# to the gate remote, whose ref is pruned on merge (remote-reachability); it rebases
+# to the no-mistakes gate remote, which never counts (remote-reachability); it rebases
 # the branch server-side and pushes its own review/document fix commits, so the merged
 # head is a rebased superset the local worktree never had and local ancestry cannot
 # hold for any task that took a fix round (PR-head containment); and the local branch
