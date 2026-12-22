@@ -231,6 +231,8 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 . "$SCRIPT_DIR/fm-harness-session.sh"
 # shellcheck source=bin/fm-claude-accounts.sh
 . "$SCRIPT_DIR/fm-claude-accounts.sh"
+# shellcheck source=bin/fm-brief-lib.sh
+. "$SCRIPT_DIR/fm-brief-lib.sh"
 
 POLL=${FM_CONTROL_POLL:-0.5}
 SETTLE_WAIT=${FM_CONTROL_SETTLE_WAIT:-5}
@@ -1076,6 +1078,11 @@ rearm_pr_poll() {  # <journal-line>...
     || die "the PR merge poll for $ID could not be re-armed from its recorded PR $RELAUNCH_PR"
 }
 
+brief_preflight() {
+  fm_brief_check "$RELAUNCH_BRIEF" "$KIND" "$ID" 1 \
+    || die "refusing to $VERB task $ID before anything is stopped, noted or reopened: its instructions at $RELAUNCH_BRIEF fail the launch check, so fix them first"
+}
+
 # record_note: put the required progress note somewhere durable, and - for a
 # ship or scout, whose only record of the interrupted reasoning is the
 # conversation about to be discarded - into the instructions the replacement
@@ -1180,6 +1187,7 @@ do_relaunch() {
         *)
           [ "$NOTE_SET" = 1 ] && [ -n "$NOTE" ] \
             || die "relaunch of a $KIND task requires --note (or --note-file): the replacement worker inherits the local copy but none of the conversation, so it must be told what happened"
+          brief_preflight
           ;;
       esac
       ;;
@@ -1436,6 +1444,7 @@ confirm_resumed() {
 revive_transaction() {  # <note-into-instructions: 1|0>
   local into=$1 body state note_line="note_file=$NOTE_FILE" why_line='' report
   local -a spawn_args
+  [ "$REVIVE_VIA" != fresh ] || brief_preflight
   body=$(revive_note_body)
   [ -z "$REVIVE_WHY" ] || why_line="fresh_because=$REVIVE_WHY"
   cp -p "$META" "$META_PRIOR" || die "could not preserve task $ID's durable record before reviving"

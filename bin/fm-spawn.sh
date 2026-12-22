@@ -2095,7 +2095,7 @@ else
   BRIEF="$DATA/$ID/brief.md"
 fi
 [ -f "$BRIEF" ] || { echo "error: no brief at $BRIEF" >&2; exit 1; }
-if [ "$KIND" != secondmate ] && [ "$RESUME_SESSION_SET" -eq 0 ]; then
+if [ "$KIND" != secondmate ] && [ "$RESUME_SESSION_SET" -eq 0 ] && [ -z "$AGENT_VIEW_RESUME_ID" ]; then
   # shellcheck source=bin/fm-brief-lib.sh
   . "$SCRIPT_DIR/fm-brief-lib.sh"
   fm_brief_check "$BRIEF" "$KIND" "$ID" "$((RELAUNCH || REDISPATCH))"
