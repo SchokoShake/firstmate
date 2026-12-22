@@ -794,6 +794,27 @@ test_squash_merged_pr_allows_replayed_unpushed_patch() {
   pass "squash-merged PR accepts replayed unpushed local patches contained in the PR head"
 }
 
+test_merged_pr_differing_only_in_indentation_refuses() {
+  local mode case_dir rc pr_head merge_commit
+  for mode in no-mistakes direct-PR; do
+    case_dir=$(make_case "squash-indentation-$mode")
+    write_meta "$case_dir" "$mode" ship
+    wt_commit_file "$case_dir" config.yml $'a:\nb: 1' "add config"
+    append_pr_meta_url "$case_dir"
+    pr_head=$(land_equivalent_patch_on_origin_branch "$case_dir" pr-head config.yml $'a:\n  b: 1' "add config")
+    merge_commit=$(git -C "$case_dir/project" commit-tree "$pr_head^{tree}" -p refs/remotes/origin/main -m "squash merge PR #7")
+    git -C "$case_dir/project" push -q origin "$merge_commit:refs/heads/main" :refs/heads/pr-head
+    add_gh_pr_merged_into_base "$case_dir" main "$pr_head" "$merge_commit"
+
+    rc=0
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+    expect_code 1 "$rc" "squash-indentation-$mode: teardown should refuse a patch whose indentation the PR never carried"
+    assert_grep "not on any remote and not landed" "$case_dir/stderr" "squash-indentation-$mode: refusal did not cite unlanded work"
+  done
+  pass "a local patch differing from the squash-merged PR only in indentation is refused"
+}
+
 test_merged_pr_with_later_local_commit_refuses() {
   local case_dir rc pr_head
   case_dir=$(make_case stale-pr-head)
@@ -936,6 +957,20 @@ test_dirty_worktree_refuses() {
   grep -q REFUSED "$case_dir/stderr" || fail "dirty-wt: no REFUSED line in stderr"
   grep -q "uncommitted changes" "$case_dir/stderr" || fail "dirty-wt: refusal did not cite uncommitted changes"
   pass "dirty worktree is refused even when its committed work has landed (dirty always wins)"
+}
+
+test_untracked_file_hidden_by_git_config_refuses() {
+  local case_dir rc=0
+  case_dir=$(make_case hidden-untracked)
+  write_meta "$case_dir" no-mistakes ship
+  git -C "$case_dir/wt" config status.showUntrackedFiles no
+  printf '%s\n' "never added" > "$case_dir/wt/new.txt"
+
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 1 "$rc" "hidden-untracked: teardown should refuse an untracked file git status hides"
+  assert_grep "uncommitted changes" "$case_dir/stderr" "hidden-untracked: refusal did not cite uncommitted changes"
+  pass "an untracked file hidden by status.showUntrackedFiles is refused"
 }
 
 test_gh_error_and_content_absent_refuses() {
@@ -1294,6 +1329,24 @@ test_fractional_legacy_retry_wait_refuses_without_arithmetic_error() {
   assert_not_contains "$(cat "$case_dir/stderr")" "syntax error" \
     "fractional-legacy-retry-wait: teardown hit an arithmetic error"
   pass "fractional legacy retry wait remains supported without arithmetic"
+}
+
+test_no_mistakes_mirror_only_branch_refuses() {
+  local case_dir rc=0
+  case_dir=$(make_case nm-mirror-only)
+  write_meta "$case_dir" no-mistakes ship
+  wt_commit_file "$case_dir" feature.txt hello "mirror-only work"
+  git init -q --bare "$case_dir/mirror.git"
+  git -C "$case_dir/project" remote add no-mistakes "$case_dir/mirror.git"
+  git -C "$case_dir/wt" push -q no-mistakes fm/task-x1
+  git -C "$case_dir/wt" rev-parse --verify -q refs/remotes/no-mistakes/fm/task-x1 >/dev/null \
+    || fail "nm-mirror-only: fixture bug, no remote-tracking ref for the mirror"
+
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 1 "$rc" "nm-mirror-only: teardown should refuse work only the local mirror holds"
+  assert_grep "not on any remote" "$case_dir/stderr" "nm-mirror-only: refusal did not cite unpushed work"
+  pass "a branch pushed only to the local no-mistakes mirror is refused as unlanded"
 }
 
 test_local_only_force_overrides_unpushed() {
@@ -2835,9 +2888,11 @@ SH
 # and gains a document fix commit, and that rebased head is squash-merged. The local
 # worktree branch is left exactly where the crew had it - a diverged sibling of the
 # merged head - which is what defeats remote-reachability, PR-head containment AND the
-# content fallback all at once. Echoes "<pr head sha>\t<merge commit sha>".
+# content fallback all at once. The squash lands on [base], created from main when it
+# is another branch; [fixed_content] adds a review fix rewriting <file> after the
+# rebased work. Echoes "<pr head sha>\t<merge commit sha>".
 simulate_pipeline_rebase_and_merge() {
-  local case_dir=$1 file=$2 merged_content=$3 tmp pr_head merge_commit
+  local case_dir=$1 file=$2 merged_content=$3 base=${4:-main} fixed_content=${5:-} tmp pr_head merge_commit
   tmp="$case_dir/_pipeline"
   # The whole build is stdout-silenced, because this function's stdout IS its return
   # value and `git merge --squash` prints an unsuppressable note there.
@@ -2853,14 +2908,18 @@ simulate_pipeline_rebase_and_merge() {
     printf '%s\n' "$merged_content" > "$tmp/$file"
     git -C "$tmp" add -- "$file"
     git -C "$tmp" commit -q -m "rebased task work"
+    if [ -n "$fixed_content" ]; then
+      printf '%s\n' "$fixed_content" > "$tmp/$file"
+      git -C "$tmp" commit -q -am "no-mistakes review fix"
+    fi
     printf '%s\n' documented > "$tmp/docs.txt"
     git -C "$tmp" add -- docs.txt
     git -C "$tmp" commit -q -m "no-mistakes document fix"
     git -C "$tmp" push -q origin HEAD:refs/heads/pr-head
-    git -C "$tmp" checkout -q main
+    git -C "$tmp" checkout -q -B "$base" main
     git -C "$tmp" merge -q --squash pr-head
     git -C "$tmp" commit -q -m "squash merge PR #7"
-    git -C "$tmp" push -q origin HEAD:main
+    git -C "$tmp" push -q origin "HEAD:refs/heads/$base"
     # Pull the PR head object into the clone, then drop the head branch everywhere, so
     # nothing local becomes remote-reachable through it and the object still resolves.
     git -C "$case_dir/project" fetch -q origin
@@ -2868,16 +2927,16 @@ simulate_pipeline_rebase_and_merge() {
     git -C "$tmp" push -q origin --delete pr-head
   } >/dev/null
   pr_head=$(git -C "$tmp" rev-parse pr-head)
-  merge_commit=$(git -C "$tmp" rev-parse main)
+  merge_commit=$(git -C "$tmp" rev-parse "$base")
   rm -rf "$tmp"
   printf '%s\t%s\n' "$pr_head" "$merge_commit"
 }
 
-seed_pipeline_rebased_task() {
+seed_pipeline_rebased_task() {  # <case-dir> [base]
   local case_dir=$1
   wt_commit_file "$case_dir" feature.txt hello "add feature"
   append_pr_meta_url "$case_dir"
-  simulate_pipeline_rebase_and_merge "$case_dir" feature.txt "hello, reviewed"
+  simulate_pipeline_rebase_and_merge "$case_dir" feature.txt "hello, reviewed" "${2:-main}"
 }
 
 test_pipeline_rebased_pr_merged_into_default_allows() {
@@ -2910,16 +2969,53 @@ test_pipeline_rebased_pr_merged_into_default_allows() {
   pass "post-merge teardown of a server-side-rebased pipeline task succeeds without --force"
 }
 
-test_pr_merged_into_non_default_base_refuses() {
+test_pipeline_rebased_pr_merged_into_other_branch_allows() {
+  local case_dir rc=0 facts
+  case_dir=$(make_case merged-into-integration)
+  write_meta "$case_dir" no-mistakes ship
+  facts=$(seed_pipeline_rebased_task "$case_dir" integration)
+  add_gh_pr_merged_into_base "$case_dir" integration "${facts%%$'\t'*}" "${facts#*$'\t'}"
+
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 0 "$rc" "merged-into-integration: teardown should accept a merge origin's integration branch holds"
+  assert_grep "merged into integration" "$case_dir/stderr" "merged-into-integration: teardown did not name the branch"
+  pass "a PR squash-merged into a branch other than the default counts as landed when origin holds the merge"
+}
+
+# Another PR trims trailing whitespace inside the local commit's context before the
+# pipeline rebases it unchanged, and a review fix then rewrites the inserted line, so
+# neither PR-head containment nor the content check can accept the branch.
+test_pipeline_rebase_over_context_whitespace_allows() {
+  local case_dir rc=0 facts
+  case_dir=$(make_case rebased-context-whitespace)
+  write_meta "$case_dir" no-mistakes ship
+  land_on_origin_main "$case_dir" notes.txt $'one\ntwo  \nthree\nfour'
+  git -C "$case_dir/project" fetch -q origin
+  git -C "$case_dir/wt" reset -q --hard refs/remotes/origin/main
+  wt_commit_file "$case_dir" notes.txt $'one\ntwo  \nthree\ninserted\nfour' "insert a line"
+  append_pr_meta_url "$case_dir"
+  land_on_origin_main "$case_dir" notes.txt $'one\ntwo\nthree\nfour'
+  facts=$(simulate_pipeline_rebase_and_merge "$case_dir" notes.txt $'one\ntwo\nthree\ninserted\nfour' \
+    main $'one\ntwo\nthree\ninserted, reviewed\nfour')
+  add_gh_pr_merged_into_base "$case_dir" main "${facts%%$'\t'*}" "${facts#*$'\t'}"
+
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 0 "$rc" "rebased-context-whitespace: teardown should accept a commit the rebase carried over unchanged"
+  assert_grep "merged into main" "$case_dir/stderr" "rebased-context-whitespace: the merged-into-base proof did not accept it"
+  pass "a rebase that only changed the whitespace of a context line still counts as landed"
+}
+
+test_pr_merged_into_branch_missing_on_origin_refuses() {
   local case_dir rc facts pr_head merge_commit
-  case_dir=$(make_case merged-non-default-base)
+  case_dir=$(make_case merged-missing-base)
   write_meta "$case_dir" no-mistakes ship
   facts=$(seed_pipeline_rebased_task "$case_dir")
   pr_head=${facts%%$'\t'*}
   merge_commit=${facts#*$'\t'}
   # Deliberately generous on every other axis - the merge commit really is on
-  # origin/main - so the reported base ref is the only thing that can decide. A PR
-  # merged into an integration branch nobody cuts from is not landed work.
+  # origin/main - so only the reported base, which origin does not have, can decide.
   add_gh_pr_merged_into_base "$case_dir" integration "$pr_head" "$merge_commit"
 
   set +e
@@ -2927,9 +3023,9 @@ test_pr_merged_into_non_default_base_refuses() {
   rc=$?
   set -e
 
-  expect_code 1 "$rc" "merged-non-default-base: teardown should refuse a PR merged into a non-default base"
-  grep -q REFUSED "$case_dir/stderr" || fail "merged-non-default-base: no REFUSED line in stderr"
-  pass "a merged PR whose base is not the default branch never counts as landed"
+  expect_code 1 "$rc" "merged-missing-base: teardown should refuse a merge into a branch origin does not have"
+  grep -q REFUSED "$case_dir/stderr" || fail "merged-missing-base: no REFUSED line in stderr"
+  pass "a merged PR whose base branch origin cannot show never counts as landed"
 }
 
 test_merge_commit_absent_from_default_branch_refuses() {
@@ -3017,6 +3113,56 @@ test_dirty_worktree_refuses_even_when_pr_merged_into_default() {
   pass "the new clause never relaxes the uncommitted-changes refusal"
 }
 
+# The worker writes after the first landed-work proof: during the process scan (a fake
+# lsof), or as late as the Herdr pane close. The PR merged after a server-side rebase,
+# the one proof that would accept a commit it never saw.
+test_work_written_during_cleanup_refuses() {
+  local late case_dir rc facts writer
+  for late in edit commit edit-at-pane-close; do
+    case_dir=$(make_case "late-$late")
+    write_meta "$case_dir" no-mistakes ship
+    facts=$(seed_pipeline_rebased_task "$case_dir")
+    add_gh_pr_merged_into_base "$case_dir" main "${facts%%$'\t'*}" "${facts#*$'\t'}"
+    add_lsof_no_holder "$case_dir"
+    writer="$case_dir/fakebin/lsof"
+    if [ "$late" = edit-at-pane-close ]; then
+      configure_flat_herdr_teardown_case "$case_dir"
+      writer="$case_dir/fakebin/herdr"
+    fi
+    mv "$writer" "$writer.real"
+    cat > "$writer" <<SH
+#!/usr/bin/env bash
+case "$late:\$*" in
+  edit-at-pane-close:*"pane close"*|edit:*|commit:*)
+    if [ ! -e "$case_dir/wt/late.txt" ]; then
+      echo late > "$case_dir/wt/late.txt"
+      if [ "$late" = commit ]; then
+        git -C "$case_dir/wt" add late.txt
+        git -C "$case_dir/wt" commit -qm late
+      fi
+    fi ;;
+esac
+exec "$writer.real" "\$@"
+SH
+    printf '#!/usr/bin/env bash\necho returned > "%s"\n' "$case_dir/returned" > "$case_dir/fakebin/treehouse"
+    chmod +x "$writer"
+
+    rc=0
+    FM_FAKE_HERDR_LOG="$case_dir/herdr.log" FM_FAKE_HERDR_CLOSED="$case_dir/closed" \
+      FM_BACKEND_HERDR_IDLE_SHELL_PROOF_POLLS=1 \
+      run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+    assert_present "$case_dir/wt/late.txt" "late-$late: fixture bug, the late write never ran: $(cat "$case_dir/stderr")"
+    expect_code 1 "$rc" "late-$late: teardown should refuse work written while it ran"
+    assert_grep "REFUSED: worktree" "$case_dir/stderr" "late-$late: refusal did not cite the worktree's work"
+    assert_absent "$case_dir/returned" "late-$late: the worktree was returned"
+    assert_present "$case_dir/state/task-x1.meta" "late-$late: the task record was removed"
+    [ "$(git -C "$case_dir/wt" symbolic-ref --short HEAD)" = fm/task-x1 ] \
+      || fail "late-$late: the task branch was dropped"
+  done
+  pass "an edit or commit written while cleanup runs is refused before anything is deleted"
+}
+
 test_local_only_fork_remote_allows
 test_teardown_prompts_tasks_axi_done_when_compatible
 test_teardown_manual_backend_prompts_hand_edit_even_when_tasks_axi_present
@@ -3024,6 +3170,7 @@ test_local_only_truly_unpushed_refuses
 test_local_only_merged_to_local_main_allows
 test_no_mistakes_origin_remote_allows
 test_no_mistakes_truly_unpushed_refuses
+test_no_mistakes_mirror_only_branch_refuses
 test_local_only_force_overrides_unpushed
 test_teardown_missing_busy_sidecar_completes
 test_herdr_teardown_clears_escalation_marker
@@ -3044,12 +3191,14 @@ test_squash_merged_branch_deleted_allows
 test_squash_merged_pr_allows_when_head_ancestor_of_pr_head
 test_no_pr_recorded_discovers_merged_pr_by_branch_allows
 test_squash_merged_pr_allows_replayed_unpushed_patch
+test_merged_pr_differing_only_in_indentation_refuses
 test_merged_pr_with_later_local_commit_refuses
 test_pr_check_does_not_refresh_stale_pr_head
 test_pr_check_records_remote_head_when_local_lags
 test_content_in_default_fallback_allows
 test_content_fallback_refreshes_stale_origin_ref
 test_dirty_worktree_refuses
+test_untracked_file_hidden_by_git_config_refuses
 test_gh_error_and_content_absent_refuses
 test_stale_index_lock_cleared_and_teardown_succeeds
 test_live_index_lock_is_never_removed_and_teardown_refuses
@@ -3080,8 +3229,11 @@ test_persistent_scan_refuses_after_bounded_retries
 test_process_exit_during_identity_lookup_does_not_refuse
 test_run_abort_precedes_process_reap_precedes_worktree_removal
 test_pipeline_rebased_pr_merged_into_default_allows
-test_pr_merged_into_non_default_base_refuses
+test_pipeline_rebased_pr_merged_into_other_branch_allows
+test_pipeline_rebase_over_context_whitespace_allows
+test_pr_merged_into_branch_missing_on_origin_refuses
 test_merge_commit_absent_from_default_branch_refuses
 test_merged_pr_without_merge_commit_refuses
 test_local_commit_stacked_on_merged_pr_head_refuses
 test_dirty_worktree_refuses_even_when_pr_merged_into_default
+test_work_written_during_cleanup_refuses
