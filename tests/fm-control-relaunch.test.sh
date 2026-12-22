@@ -326,8 +326,7 @@ SH
 # --- 1. same-harness relaunch -----------------------------------------------
 
 # A relaunch replaces the agent of a task that was already briefed, so the spawn's
-# intake notice for a direct-PR brief without the Lookout review step stays quiet:
-# a promoted scout's file is its scout brief, which cannot be re-scaffolded.
+# intake notice for a direct-PR brief without the Lookout review step stays quiet.
 test_relaunch_does_not_repeat_the_lookout_review_notice() {
   local dir out rc
   dir=$(new_case lookout-notice rl40)
@@ -337,7 +336,7 @@ test_relaunch_does_not_repeat_the_lookout_review_notice() {
   fi
   sed -i.bak 's/^mode=no-mistakes$/mode=direct-PR/' "$dir/home/state/rl40.meta" && rm -f "$dir/home/state/rl40.meta.bak"
   printf '%s\n' '- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)' > "$dir/home/data/projects.md"
-  out=$(run_control "$dir" rl40 relaunch --note "promoted scout, still mid-fix"); rc=$?
+  out=$(run_control "$dir" rl40 relaunch --note "still mid-fix"); rc=$?
   expect_code 0 "$rc" "a direct-PR relaunch on a +lookout-review project should succeed"$'\n'"$out"
   [ "$(meta_field "$dir" rl40 mode)" = direct-PR ] || fail "the fixture did not record a direct-PR task"
   assert_not_contains "$out" "registered +lookout-review" \

@@ -12,6 +12,7 @@
 # Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab] [--ci-absent <local-evidence>]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --lookout-review [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
+#        fm-brief.sh <task-id> <repo-name> --mode <mode> [--lookout-review] [--ci-absent <local-evidence>] --promote
 #        fm-brief.sh <task-id> <repo-name> --scout [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #        fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
@@ -20,10 +21,11 @@
 #   For no-mistakes, confirm the repository and target branch's CI at intake.
 #   Use --ci-absent only for a confirmed absence of checks with an authorized
 #   per-run skip. Supply the approved local verification as its argument.
-#   --validation-step prints the same handoff for a promoted scout.
-#   --pr-decisions prints the "Decisions in your PR" section a ship brief of that
-#   mode carries and writes nothing; it is how a promoted scout, which has no ship
-#   brief, gets the same instruction (bin/fm-promote.sh points at it).
+#   --promote rewrites an existing scout brief as the ship brief of that mode. It
+#   keeps the # Task section and a Herdr lab contract, and leaves the scout brief
+#   beside it as brief.scout.md. bin/fm-promote.sh calls it.
+#   --validation-step, --pr-decisions and --lookout-review-step each print one section
+#   of a ship brief and write nothing, for a scout promoted before --promote existed.
 #   --scout writes the scout contract instead: the deliverable is a report at
 #   data/<task-id>/report.md (no branch, no push, no PR) and the worktree is scratch.
 #   --secondmate writes a persistent secondmate charter. The project list
@@ -75,8 +77,7 @@
 # section is this script's to define; Lookout's own `inline-review --help` owns the
 # command and its result. Its contract line reads
 # "Delivery contract: mode=direct-PR review=lookout", which bin/fm-spawn.sh reads for
-# its advisory notice. --lookout-review-step prints the section alone and writes
-# nothing, for a promoted scout (bin/fm-promote.sh --lookout-review points at it).
+# its advisory notice.
 # The generated ship brief records the chosen mode as a fixed machine-readable
 # "Delivery contract: mode=<mode>" line. bin/fm-spawn.sh reads that line and refuses
 # to launch a ship task whose explicit --mode disagrees, so an adjusted brief and the
@@ -126,7 +127,7 @@
 # run fm-ensure-agents-md.sh as its last step before its final commit; that
 # helper owns the full contract, its self-governance section, and the byte
 # budget it enforces, and the crewmate cuts rather than works around a refusal.
-# Refuses to overwrite an existing brief.
+# Refuses to overwrite an existing brief, except with --promote.
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -181,6 +182,7 @@ KIND=ship
 HERDR_LAB=0
 NO_PROJECTS=0
 STACK=0
+PROMOTE=0
 PR_DECISIONS=0
 VALIDATION_STEP=0
 unset LOCAL_EVIDENCE
@@ -212,6 +214,7 @@ for a in "$@"; do
     --secondmate) KIND=secondmate ;;
     --herdr-lab) HERDR_LAB=1 ;;
     --stack) STACK=1 ;;
+    --promote) PROMOTE=1 ;;
     --pr-decisions) PR_DECISIONS=1 ;;
     --validation-step) VALIDATION_STEP=1 ;;
     --ci-absent) want_value=ci-absent ;;
@@ -234,7 +237,9 @@ done
 # input error can leave that saved brief launchable.
 ID=${POS[0]:-}
 BRIEF="$DATA/$ID/brief.md"
-if [ -n "$ID" ] && fm_task_id_creation_valid "$ID" && { [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; }; then
+if [ "$PROMOTE" -eq 1 ]; then
+  [ "$KIND" = ship ] && [ -n "$ID" ] && [ -f "$BRIEF" ] || PARSE_ERROR=${PARSE_ERROR:-"error: --promote needs the scout brief it rewrites as a ship brief; there is none at $BRIEF"}
+elif [ -n "$ID" ] && fm_task_id_creation_valid "$ID" && { [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; }; then
   [ "$KIND" = secondmate ] || fm_brief_record "$BRIEF" closed
   echo "error: $BRIEF already exists; choose a fresh task id for new work" >&2
   exit 1
@@ -625,6 +630,12 @@ REPO=${POS[1]}
 write_crew_brief() {
   local rendered
   rendered=$(cat)
+  if [ "$PROMOTE" -eq 1 ]; then
+    [ -e "$DATA/$ID/brief.scout.md" ] || cp -p "$BRIEF" "$DATA/$ID/brief.scout.md"
+    printf '%s\n' "$rendered" > "$BRIEF.promote"
+    mv -f "$BRIEF.promote" "$BRIEF"
+    return
+  fi
   if [[ "$rendered" != *'{TASK}'* || "$rendered" = *'{TASK}'*'{TASK}'* ]]; then
     echo "error: the scaffold must contain exactly one {TASK} slot; check the worker standards and other inputs" >&2
     exit 1
@@ -642,6 +653,11 @@ $FM_NOTES_HEADING
 This section gives firstmate's reading of the request. You may challenge it with a reason.
 EOF
 TASK_SECTION=${TASK_SECTION%$'\n'}
+if [ "$PROMOTE" -eq 1 ]; then
+  TASK_SECTION=$(awk '/^# (Herdr |Setup$|Rules$|Definition of done$)/ {exit} /^# Task$/ {task=1} task' "$BRIEF")
+  [ -n "$TASK_SECTION" ] || { echo "error: $BRIEF has no # Task section to keep" >&2; exit 1; }
+  ! grep -q '^# Herdr isolation' "$BRIEF" || HERDR_LAB=1
+fi
 
 if [ "$HERDR_LAB" -eq 1 ]; then
 HERDR_LAB_HELPER=$(shell_quote "$FM_ROOT/bin/fm-herdr-lab.sh")
@@ -721,7 +737,7 @@ Write your findings to \`$DATA/$ID/report.md\`.
 The report must stand alone: what you did, what you found, the evidence (commands run, output, file:line references), and what you recommend.
 Before reporting done, read and follow \`$FM_ROOT/.agents/skills/decision-hold-lifecycle/SKILL.md\` and pass its shared completion gate for the report and any visual review.
 When the report is complete, append \`done: {one-line conclusion}\` to the status file and stop.
-If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.$STANDARDS_BLOCK
+If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, which rewrites this file with the ship rules and tells you to read it again.$STANDARDS_BLOCK
 EOF
 echo "scaffolded: $BRIEF (scout; replace {TASK})"
 exit 0
@@ -853,6 +869,15 @@ PEER_SECTION=${PEER_SECTION%$'\n'}
 # briefs stay byte-identical to the historical Bash 5 output.
 DOD=${DOD%$'\n'}
 
+WORKTREE_STATE="You are in a disposable git worktree of $REPO, at a detached HEAD on a clean default branch."
+BRANCH_STEP="First action: create your branch: \`git checkout -b fm/$ID\`"
+if [ "$PROMOTE" -eq 1 ]; then
+  WORKTREE_STATE="You investigated this task as a scout in this disposable git worktree of $REPO, and now you ship the change.
+Your findings are in \`$DATA/$ID/report.md\`, and the rules below replace the scout ones."
+  BRANCH_STEP="First action: look through your scratch state with \`git status\` and \`git log\`, go back to a clean, current default branch, and create your branch: \`git checkout -b fm/$ID\`.
+   Carry over only the changes the fix needs, leave scratch commits and debug edits behind, and turn a bug you reproduced into the regression test."
+fi
+
 # local-only opens no PR, so it has no Decisions section and its brief keeps its
 # historical bytes; every other variant gets the section just above its DOD.
 DECISIONS_BLOCK=
@@ -870,13 +895,13 @@ $TASK_SECTION
 $HERDR_SECTION
 
 # Setup
-You are in a disposable git worktree of $REPO, at a detached HEAD on a clean default branch.
+$WORKTREE_STATE
 
 **Verify isolation before anything else.** Run \`pwd -P\` and \`git rev-parse --show-toplevel\`; both must resolve to the disposable task worktree you were launched in, such as a treehouse pool path or an Orca-managed worktree, not the primary checkout firstmate operates from.
 The path check is authoritative: \`git rev-parse --git-dir\` and \`git rev-parse --git-common-dir\` can help inspect the repo, but they do not prove you are outside the primary checkout.
 If the top-level path is the primary checkout or not the worktree you were launched in, STOP - do not branch or commit here - append \`blocked: launched in primary checkout, not an isolated worktree\` to the status file and stop.
 
-1. First action: create your branch: \`git checkout -b fm/$ID\`$SETUP2
+1. $BRANCH_STEP$SETUP2
 
 # Rules
 $RULE1
