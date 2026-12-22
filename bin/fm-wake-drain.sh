@@ -55,7 +55,7 @@ esac
 # Persistent-watcher models still require the live identity-matched watcher.
 # Never let a guard hiccup change the drain's exit status.
 assert_watcher_liveness() {
-  "$SCRIPT_DIR/fm-guard.sh" || true
+  FM_GUARD_CALLER=wake-drain "$SCRIPT_DIR/fm-guard.sh" || true
 }
 
 # Mark presentation-stage inactive terminal outcomes only after the handling
@@ -335,7 +335,8 @@ esac
 fm_lock_release "$FM_WAKE_QUEUE_LOCK"
 DRAIN_LOCK_HELD=false
 printf 'WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
-  "$ACK_THROUGH" "${RECOVERY_MARKER_TOKEN##*:}" >&2
+  "$ACK_THROUGH" "${RECOVERY_MARKER_TOKEN##*:}" >&2 \
+  && fm_wake_record_presented "$ACK_THROUGH"
 
 (print_status_presentation "$RAW_ROWS") || true
 assert_watcher_liveness

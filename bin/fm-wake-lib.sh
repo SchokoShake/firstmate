@@ -1053,6 +1053,23 @@ fm_wake_restore_queue() {
   fi
 }
 
+# Rows stay queued until they are acknowledged, so a queued row alone does not say
+# whether the session has seen it. state/.wake-presented does: the highest sequence
+# fm-wake-drain.sh showed together with its WAKE_ACK_REQUIRED line, and the session
+# lock at that moment, so another session's record proves nothing.
+fm_wake_record_presented() {  # <sequence>
+  printf '%s %s\n' "$1" "$(cat "$STATE/.lock" 2>/dev/null)" > "$STATE/.wake-presented" || true
+}
+
+# True when this session was shown every row still queued.
+fm_wake_queue_presented() {
+  local through session
+  read -r through session 2>/dev/null < "$STATE/.wake-presented" || return 1
+  case "$through" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$session" = "$(cat "$STATE/.lock" 2>/dev/null)" ] || return 1
+  awk -F '\t' -v through="$through" '$2 !~ /^[0-9]+$/ || $2 + 0 > through + 0 { unseen = 1 } END { exit unseen }' "$FM_WAKE_QUEUE"
+}
+
 fm_wake_print_deduped() {
   local file=$1
   awk -F '\t' '

@@ -260,6 +260,38 @@ test_drain_asserts_watcher_liveness() {
   pass "drain asserts watcher liveness: warns on a lapse, stays silent for a live watcher with a fresh beacon"
 }
 
+# A presented row stays queued until it is acknowledged. Telling the session to
+# drain it again under its own acknowledgement line cost a second drain each time.
+test_presented_rows_are_not_called_pending() {
+  local dir state out ack
+  dir=$(make_case presented-rows)
+  state="$dir/state"
+  printf 'project=x\n' > "$state/task.meta"
+  printf '111\n' > "$state/.lock"
+  guard() { CLAUDECODE=1 FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$ROOT/bin/fm-guard.sh" 2>&1; }
+  append_wake "$state" check one 'check: one' || fail "append failed"
+  assert_contains "$(guard)" "queued wakes pending" "a row nobody was shown must be called pending"
+
+  out=$(CLAUDECODE=1 FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" 2>&1)
+  assert_contains "$out" "WAKE_ACK_REQUIRED" "the drain should ask for the acknowledgement"
+  assert_not_contains "$out" "queued wakes" "the drain contradicted its own acknowledgement line"
+  out=$(guard)
+  assert_not_contains "$out" "queued wakes pending" "rows already shown were called pending"
+  assert_contains "$out" "not acknowledged yet" "rows already shown still need their acknowledgement"
+
+  append_wake "$state" check two 'check: two' || fail "append failed"
+  assert_contains "$(guard)" "queued wakes pending" "a row that arrived after the presentation was hidden"
+  out=$(FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" 2>&1)
+  printf '222\n' > "$state/.lock"
+  assert_contains "$(guard)" "queued wakes pending" "a new session was told it had seen the rows"
+
+  ack=$(printf '%s\n' "$out" | sed -n 's/^WAKE_ACK_REQUIRED:.*fm-wake-drain.sh //p')
+  # shellcheck disable=SC2086 # The printed arguments are run as printed.
+  FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" $ack >/dev/null 2>&1 || fail "acknowledgement failed"
+  assert_not_contains "$(guard)" "queued wakes" "an empty queue was mentioned"
+  pass "rows a session was shown await their acknowledgement and are not called pending"
+}
+
 test_structural_signal_enrichment_preserves_raw_rows() {
   local dir state out expected actual annotation_count outside perl_bin
   dir=$(make_case enrichment)
@@ -803,6 +835,7 @@ test_check_output_is_queued
 test_atomic_double_drain
 test_drain_dedupes_obvious_duplicates
 test_drain_asserts_watcher_liveness
+test_presented_rows_are_not_called_pending
 test_structural_signal_enrichment_preserves_raw_rows
 test_enrichment_preserves_all_unread_lines_and_status_file_failures
 test_slow_annotation_does_not_block_append_and_deleted_file_fails_open
