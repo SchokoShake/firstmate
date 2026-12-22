@@ -32,6 +32,10 @@
 # primary checkout - the main home or a genuinely marked secondmate home - and
 # stay a silent, fast no-op inside child task worktrees.
 #
+# Away mode (state/.afk): the away daemon owns supervision and restarts a one-shot
+# watcher after every wake, so a live daemon with a fresh beacon also allows
+# (fm_afk_daemon_owns_supervision in bin/fm-wake-lib.sh).
+#
 # Loop-guard, codex/Grok (default) mode: never block twice in the same turn.
 # Codex uses stop_hook_active and Grok uses stopHookActive; typed camel-case
 # takes precedence when both spellings are present. A true value means the
@@ -50,14 +54,17 @@
 # guard ignores stop_hook_active and instead cooperates with the Stop-owned
 # auto-arm (bin/fm-claude-stop-autoarm.sh), which fires on the same Stop event:
 #   1. a live identity-matched watcher with a fresh beacon allows immediately;
-#   2. otherwise wait briefly (FM_CLAUDE_AUTOARM_SYNC_WAIT_MS, default 800ms)
+#   2. a session that does not hold the home's session lock while another live one
+#      does is let go with a notice: it may not arm anything, so blocking it only
+#      loops. The session that holds the lock is still guarded;
+#   3. otherwise wait briefly (FM_CLAUDE_AUTOARM_SYNC_WAIT_MS, default 800ms)
 #      for the auto-arm to claim this home (state/.claude-autoarm.lock owner
 #      alive) or to record a fresh actionable exit-2 outcome
 #      (state/.claude-autoarm-epoch) for this event epoch - either proof allows
 #      without consuming a continuation, so one event epoch yields exactly one recovery turn;
 #      the first fresh exhausted-failure epoch preserves the bounded progression,
 #      while later fresh failed epochs consume it instead of resetting it;
-#   3. only when neither materializes is the auto-arm genuinely absent: re-block
+#   4. only when neither materializes is the auto-arm genuinely absent: re-block
 #      with the repair banner, bounded to FM_CLAUDE_TURNEND_BLOCK_BUDGET
 #      (default 3) consecutive blocks per session - safely below Claude Code's
 #      hard 8-consecutive-block override - then allow one loud attended
@@ -163,7 +170,8 @@ if [ "$FM_SUP_NEEDED" = false ]; then
   [ -e "$FAILURE_NOTICE" ] || budget_reset
   exit 0
 fi
-if fm_watcher_healthy "$STATE" "$WATCH" "$GRACE" "$FM_HOME"; then
+if fm_watcher_healthy "$STATE" "$WATCH" "$GRACE" "$FM_HOME" \
+  || { [ "$FM_SUP_WATCHER_FRESH" = true ] && fm_afk_daemon_owns_supervision "$STATE"; }; then
   [ "$CLAUDE_MODE" -eq 1 ] || exit 0
   fm_failure_episode_reset "$STATE" && exit 0
   exit 2
@@ -201,6 +209,13 @@ block_stop() {
 
 if [ "$CLAUDE_MODE" -eq 0 ]; then
   block_stop
+fi
+
+# shellcheck source=bin/fm-session-lock-lib.sh
+. "$SCRIPT_DIR/fm-session-lock-lib.sh"
+if fm_session_lock_held_by_other "$STATE"; then
+  printf '{"systemMessage":"Another live session (pid %s) runs this firstmate home and no watcher is up right now. This session is read-only and cannot start one, so its turn ends; check that other session."}\n' "$(cat "$STATE/.lock")"
+  exit 0
 fi
 
 # --- --claude cooperative path -----------------------------------------------

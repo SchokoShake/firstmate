@@ -240,6 +240,15 @@ fm_pi_extension_owns_supervision() {
   fm_pid_alive "$session_pid"
 }
 
+# fm_afk_daemon_owns_supervision <state>
+# True in away mode while this home's away daemon is alive. It restarts a one-shot
+# watcher after every wake, so between two cycles no watcher holds the lock.
+# Callers test the beacon themselves: a daemon that stops restarting still alarms.
+fm_afk_daemon_owns_supervision() {
+  local lock="$1/.supervise-daemon.lock"
+  [ -e "$1/.afk" ] && fm_lock_holder_alive "$lock" "$(cat "$lock/pid" 2>/dev/null)"
+}
+
 # fm_watcher_supervision_verdict <state> <watch-path> [grace] [home] [root]
 # Model-aware "is supervision healthy right now" verdict for the pull warning
 # guard (bin/fm-guard.sh), NOT the arm layer or the turn-end guard. Sets:
