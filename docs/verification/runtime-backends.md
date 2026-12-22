@@ -566,7 +566,7 @@ The CLI matrix was checked directly:
 | Literal send | `herdr pane send-text <pane> <text> --session <name>` | Left text unsubmitted until Enter. |
 | Keys | `herdr pane send-keys <pane> enter|escape|ctrl+c --session <name>` | Enter and Escape worked; Ctrl-C interrupted foreground work. |
 | Capture | `herdr pane read <pane> --source recent --lines N` | Small N could return empty below viewport height; a 200-line request plus local trim was stable. |
-| Native state | `herdr agent get <pane>` | Working, blocked, and done transitions were visible; native `busy` remains positive activity evidence, and native `idle` closes only a Claude turn its busy record left open ([Claude worker state](#claude-worker-state)). |
+| Native state | `herdr agent get <pane>` | Working, blocked, and done transitions were visible; native `busy` remains positive activity evidence, and native `idle` is trusted only to close a Claude turn its busy record left open ([Claude worker state](#claude-worker-state)) and for Codex ([Codex worker state](#codex-worker-state)). |
 | Restart | guarded named-session stop then start | Workspace, tab, pane, and labels persisted; the agent process and registration did not. |
 | Close | `herdr pane close <pane> --session <name>` | The exact one-pane task tab closed; closing a final tab could remove the workspace. |
 
@@ -960,6 +960,30 @@ ok - a long foreground tool call reads working throughout, natively and in crew 
 ok - an interrupted worker stops reading working although its busy record remains
 ok - an open question reads blocked, not working
 ok - an exited worker reads exited
+```
+
+On 2026-12-22 its open-question case failed with Claude Code 2.1.355 on Herdr 0.9.5: the same detection rules read that version's question as `idle`, so such a worker reads `unknown` rather than `blocked`.
+
+### Codex worker state
+
+Measured on 2026-12-22 with Herdr 0.9.5 on Linux x86_64, Herdr's Codex detection rules 2026.10.11.1, and codex-cli 0.179.0, against real workers spawned by `bin/fm-spawn.sh` in isolated lab sessions and sampled about three times a second:
+
+| Case | Herdr native |
+| --- | --- |
+| 90-second silent foreground command | `working` on every sample until the turn ended, then `idle` |
+| 900-word answer without a tool call | `working` on every sample until the turn ended, then `idle` |
+| Waiting for a helper agent that runs a 25-second command | `working` on every sample until the turn ended, then `idle` |
+| Turn ended with its command still running in the background | `idle` |
+| Interrupted turn | `idle` within a second, with no turn-end mark |
+| Folder trust prompt | `blocked` |
+
+Those rules read the spinner Codex keeps in the terminal title for the whole turn, with its on-screen timer as the fallback.
+The same guard as for [Claude](#claude-worker-state) refreshes the silent command and the interrupt; its Codex half passed on 2026-12-22:
+
+```text
+# harness codex codex-cli 0.179.0 on herdr 0.9.5
+ok - a Codex worker reads busy throughout a silent 45-second command and idle once its turn ends
+ok - an interrupted Codex worker reads idle
 ```
 
 ### Agent lifecycle control

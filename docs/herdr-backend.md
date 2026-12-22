@@ -277,7 +277,10 @@ The capture owner requests at least 200 lines from Herdr and trims locally to th
 This generous floor is required for small composer and peek reads.
 
 For Claude, Herdr's native agent state follows the whole turn, long foreground tool calls included, and reads `blocked` while a question or prompt waits on an answer.
-Claude fires no hook when a turn is interrupted, so a Claude busy record older than the moment Herdr needs to see a new turn yields to a native `idle` or `done`; for every other harness a native `busy` is evidence of activity and a native `idle` never proves a worker stopped (`bin/fm-busy-lib.sh`).
+Claude fires no hook when a turn is interrupted, so a Claude busy record older than the moment Herdr needs to see a new turn yields to a native `idle` or `done`.
+Codex has no busy record at all, and its native state follows the whole turn too, long silent commands and helper agents included, so a native `working` reads busy and a native `idle` or `done` reads idle.
+A command Codex left running in the background after its turn ended does not keep it busy.
+For every other harness a native `busy` is evidence of activity and a native `idle` never proves a worker stopped (`bin/fm-busy-lib.sh`).
 [Runtime backend verification](verification/runtime-backends.md#claude-worker-state) records the verified versions, and `tests/fm-crew-state-herdr-live-e2e.test.sh` refreshes them.
 A human-blocked permission dialog has no busy banner and still surfaces.
 

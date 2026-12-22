@@ -45,6 +45,10 @@
 #                          count, and demand-deep-inspection marker, for human
 #                          inspection only - never an automatic interrupt,
 #                          signal, or restart of the worker or its tool process.
+#                          Two cases are never a wedge: a busy worker past that
+#                          bound whose last line declares a wait takes the pause
+#                          cadence, and a worker whose agent has provably exited
+#                          is reported once per launch (gone_agent_facts).
 #   check: <script>: <out> authenticated check output, always actionable
 #   check: process-event result captured: <keys>
 #                          a durably captured process-to-event result is queued
@@ -338,7 +342,7 @@ wedge_progress_proven() {  # <window> <escalation-count-file>
 # worktree and drops the progress baseline, so the first check after away mode
 # starts a fresh comparison and escalates.
 wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-file>
-  local win=$1 since_file=$2 label=$3 escalation_file=$4 since age n reason
+  local win=$1 since_file=$2 label=$3 escalation_file=$4 since age n reason key gone
   since=$(cat "$since_file" 2>/dev/null || true)
   case "$since" in
     ''|*[!0-9]*)
@@ -348,8 +352,20 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
     *)
       age=$(( $(date +%s) - since ))
       if [ "$age" -ge "$STALE_ESCALATE_SECS" ]; then
+        key=$(printf '%s' "$win" | tr ':/.' '___')
         if afk_present; then
           rm -f "$(wedge_progress_baseline_path "$win")"
+        elif gone=$(gone_agent_facts "$win" "$(window_to_task "$win" "$STATE")") && [ -n "$gone" ]; then
+          if ! gone_agent_reported "$key" "$gone"; then
+            reason="stale: $win (idle ${age}s, no agent running in it - its program ended, so this is not a wedge; reported once)"
+            fm_wake_append stale "$win" "$reason" || exit 1
+            record_gone_agent "$key" "$gone"
+            rm -f "$since_file" "$escalation_file"
+            wake "$reason"
+          fi
+          date +%s > "$since_file"
+          triage_log "absorbed $label wedge check (agent gone, already reported): $win"
+          return 0
         elif wedge_progress_proven "$win" "$escalation_file"; then
           date +%s > "$since_file"
           triage_log "absorbed $label wedge check (progress proven since the last check: $FM_WEDGE_PROGRESS_MOVED): $win"
@@ -362,11 +378,35 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
           reason="stale: $win (idle ${age}s, possible wedge, escalation $n, demand-deep-inspection: same pane has wedge-escalated $n times in a row - do not re-absorb on the run-step/pane state alone)"
         fi
         fm_wake_append stale "$win" "$reason" || exit 1
-        rm -f "$since_file"
+        rm -f "$since_file" "$STATE/.gone-reported-$key"
         wake "$reason"
       fi
       ;;
   esac
+}
+
+# One line identifying the exit of <task>'s agent, or nothing unless it is
+# provably gone. The screen is left out: a dead pane redraws on a resize.
+gone_agent_facts() {  # <window> <task>
+  local win=$1 task=$2 agent
+  agent=$(fm_task_agent_state "$STATE/$task.meta" "$(window_backend "$win")" "$win" 2>/dev/null)
+  case "$agent" in dead|missing) ;; *) return 0 ;; esac
+  printf '%s launch=%s status=%s turn=%s' "$agent" "$(fm_meta_get "$STATE/$task.meta" spawn_gen)" \
+    "$(status_worker_digest "$STATE/$task.status")" "$(task_turn_mark "$STATE" "$task")"
+}
+
+gone_agent_reported() {  # <window-key> <gone-agent-facts>
+  [ -n "$2" ] && [ "$2" = "$(cat "$STATE/.gone-reported-$1" 2>/dev/null)" ]
+}
+
+# Record the exit a just-enqueued wake reported, or drop the last one when the
+# agent is not provably gone, so its next exit is reported again.
+record_gone_agent() {  # <window-key> <gone-agent-facts>
+  if [ -n "$2" ]; then
+    printf '%s' "$2" > "$STATE/.gone-reported-$1"
+  else
+    rm -f "$STATE/.gone-reported-$1"
+  fi
 }
 
 # busy_turn_over_age: 0 iff <task>'s latest completed-turn marker is at least
@@ -400,8 +440,10 @@ busy_turn_over_age() {  # <task>
 # pause reaches firstmate, a later one does when its status, turn end, current
 # state, or PR activity moved, and an unchanged one does again once the recheck
 # firstmate was last shown is a day old, becoming the new presented record.
-handle_paused_stale() {  # <window> <task> <hash>
-  local win=$1 task=$2 h=$3 key statusf mtime age rf rf_age reason facts shown_at
+# [busy] marks a pane still inside the turn that declared the wait, so a recheck
+# shown for it never matches the same wait once that turn has stopped.
+handle_paused_stale() {  # <window> <task> <hash> [busy]
+  local win=$1 task=$2 h=$3 pane=${4-} key statusf mtime age rf rf_age reason facts
   key=$(printf '%s' "$win" | tr ':/.' '___')
   printf '%s' "$h" > "$STATE/.stale-$key"
   : > "$STATE/.paused-$key"
@@ -415,11 +457,8 @@ handle_paused_stale() {  # <window> <task> <hash>
   if [ "$age" -ge "$PAUSE_RESURFACE_SECS" ] && [ "$rf_age" -ge "$PAUSE_RESURFACE_SECS" ]; then
     facts=
     if ! afk_present; then
-      facts=$(paused_recheck_facts "$task")
-      shown_at=$(sed -n 's/^at=//p' "$STATE/.paused-presented-$key" 2>/dev/null | head -n 1)
-      case "$shown_at" in ''|*[!0-9]*) shown_at=0 ;; esac
-      if [ -n "$facts" ] && [ $(( $(date +%s) - shown_at )) -lt "$PAUSE_RECHECK_HOLD_SECS" ] \
-        && [ "$facts" = "$(grep -v '^at=' "$STATE/.paused-presented-$key" 2>/dev/null)" ]; then
+      facts=$(paused_recheck_facts "$task" "$pane")
+      if paused_recheck_repeats "$key" "$facts"; then
         date +%s > "$rf"
         triage_log "absorbed paused recheck (nothing changed since the recheck it last presented, age ${age}s): $win"
         return 0
@@ -428,11 +467,7 @@ handle_paused_stale() {  # <window> <task> <hash>
     reason="stale: $win (paused ${age}s, awaiting external - declared pause, rechecked on a long cadence not a wedge; confirm the wait still holds)"
     fm_wake_append stale "$win" "$reason" || exit 1
     date +%s > "$rf"
-    if [ -n "$facts" ]; then
-      printf 'at=%s\n%s\n' "$(date +%s)" "$facts" > "$STATE/.paused-presented-$key"
-    else
-      rm -f "$STATE/.paused-presented-$key"
-    fi
+    record_paused_presented "$key" "$facts"
     wake "$reason"
   fi
   triage_log "absorbed stale (paused, awaiting external, age ${age}s): $win"
@@ -442,8 +477,8 @@ handle_paused_stale() {  # <window> <task> <hash>
 # paused_recheck_facts_render), or nothing when they cannot all be read - no
 # current-state verdict, or a recorded PR whose activity is unreadable - so an
 # unreadable fact never lets a recheck be absorbed as unchanged.
-paused_recheck_facts() {  # <task>
-  local task=$1 verdict pr activity=
+paused_recheck_facts() {  # <task> [busy]
+  local task=$1 pane=${2-} verdict pr activity=
   verdict=$(crew_state_line "$task")
   [ -n "$verdict" ] || return 0
   pr=$(grep '^pr=' "$STATE/$task.meta" 2>/dev/null | tail -1 | cut -d= -f2-)
@@ -451,6 +486,25 @@ paused_recheck_facts() {  # <task>
     activity=$(fm_pr_activity_fingerprint "$pr") || return 0
   fi
   paused_recheck_facts_render "$STATE" "$task" "$verdict" "$pr" "$activity"
+  [ -z "$pane" ] || printf 'pane=%s\n' "$pane"
+}
+
+# 0 when <facts> are what the wait's last shown wake carried, and that wake is
+# under PAUSE_RECHECK_HOLD_SECS old.
+paused_recheck_repeats() {  # <window-key> <facts>
+  local shown="$STATE/.paused-presented-$1" shown_at
+  shown_at=$(sed -n 's/^at=//p' "$shown" 2>/dev/null | head -n 1)
+  case "$shown_at" in ''|*[!0-9]*) shown_at=0 ;; esac
+  [ -n "$2" ] && [ $(( $(date +%s) - shown_at )) -lt "$PAUSE_RECHECK_HOLD_SECS" ] \
+    && [ "$2" = "$(grep -v '^at=' "$shown" 2>/dev/null)" ]
+}
+
+record_paused_presented() {  # <window-key> <facts>
+  if [ -n "$2" ]; then
+    printf 'at=%s\n%s\n' "$(date +%s)" "$2" > "$STATE/.paused-presented-$1"
+  else
+    rm -f "$STATE/.paused-presented-$1"
+  fi
 }
 
 # Record the facts a just-enqueued signal wake carries for the task its status or
@@ -548,20 +602,39 @@ pause_state_class() {  # <window> <task>
   printf '%s' "$class"
 }
 
+# Surface a stale pane no absorb class covers, once for what it shows: a redrawn
+# screen of a declared wait whose facts firstmate was already shown, or of a
+# worker whose exit was already reported, is absorbed.
 surface_nonterminal_stale() {  # <window> <hash>
-  local win=$1 h=$2 key task last
+  local win=$1 h=$2 key task declared=0 facts='' gone='' repeats=''
   key=$(printf '%s' "$win" | tr ':/.' '___')
-  fm_wake_append stale "$win" "stale: $win" || exit 1
+  task=$(window_to_task "$win" "$STATE")
+  if status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")"; then
+    declared=1
+    facts=$(paused_recheck_facts "$task")
+    ! paused_recheck_repeats "$key" "$facts" || repeats="declared wait, unchanged since firstmate was last shown it"
+  else
+    gone=$(gone_agent_facts "$win" "$task")
+    ! gone_agent_reported "$key" "$gone" || repeats="agent gone, already reported"
+  fi
+  [ -n "$repeats" ] || fm_wake_append stale "$win" "stale: $win" || exit 1
   printf '%s' "$h" > "$STATE/.stale-$key"
   rm -f "$STATE/.stale-since-$key"
-  task=$(window_to_task "$win" "$STATE")
-  last=$(last_status_line "$STATE/$task.status")
-  if status_is_paused_or_captain_held "$last"; then
+  if [ "$declared" -eq 1 ]; then
     : > "$STATE/.paused-$key"
     date +%s > "$STATE/.paused-rechecked-$key"
-    date +%s > "$STATE/.paused-resurfaced-$key"
   else
-    rm -f "$STATE/.paused-$key" "$STATE/.paused-rechecked-$key" "$STATE/.paused-resurfaced-$key"
+    clear_pause_state "$win"
+  fi
+  if [ -n "$repeats" ]; then
+    triage_log "absorbed non-terminal stale ($repeats): $win"
+    return 0
+  fi
+  if [ "$declared" -eq 1 ]; then
+    date +%s > "$STATE/.paused-resurfaced-$key"
+    record_paused_presented "$key" "$facts"
+  else
+    record_gone_agent "$key" "$gone"
   fi
   wake "stale: $win"
 }
@@ -1219,6 +1292,19 @@ EOF
     # reused below so a busy verdict is consistent within one cycle.
     if window_is_busy "$w" "$tail40"; then
       busy_now=0
+      if ! afk_present && status_is_paused_or_captain_held "$last" && busy_turn_over_age "$task"; then
+        # Blocked inside a wait it declared, so not a wedge. A recheck shown
+        # during this turn survives its busy polls; an older one is dropped.
+        if grep -qx 'pane=busy' "$STATE/.paused-presented-$key" 2>/dev/null; then
+          task_reengaged "$STATE" "$task" ""
+        else
+          task_reengaged "$STATE" "$task" "$w"
+        fi
+        printf '%s' "$h" > "$hf"
+        echo 0 > "$cf"
+        handle_paused_stale "$w" "$task" "$h" busy
+        continue
+      fi
       task_reengaged "$STATE" "$task" "$w"
     else
       busy_now=1
@@ -1269,10 +1355,15 @@ EOF
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
               triage_log "absorbed stale ($(crew_state_field "$crew_line" state), unchanged since its last surfaced wake): $w"
+            elif gone=$(gone_agent_facts "$w" "$task") && gone_agent_reported "$key" "$gone"; then
+              printf '%s' "$h" > "$sf"
+              rm -f "$ssf"
+              triage_log "absorbed stale (agent gone, already reported): $w"
             else
               fm_wake_append stale "$w" "stale: $w" || exit 1
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
+              record_gone_agent "$key" "$gone"
               mark_surfaced "$STATE/$task.status"
               surfaced_facts_record "$STATE" "$task" stale "$crew_line"
               wake "stale: $w"
@@ -1357,9 +1448,11 @@ EOF
       fi
       task=$(window_to_task "$w" "$STATE")
       if ! afk_present && status_is_paused_or_captain_held "$(last_status_line "$STATE/$task.status")" && [ "$busy_now" -ne 0 ]; then
+        # none keeps the pause record: the wait still stands, and a moving screen
+        # must not make surface_nonterminal_stale show the same facts again.
         case "$(pause_state_class "$w" "$task")" in
-          paused) handle_paused_stale "$w" "$task" "$h" ;;
-          *)      clear_pause_tracking "$w" ;;
+          paused)  handle_paused_stale "$w" "$task" "$h" ;;
+          working) clear_pause_tracking "$w" ;;
         esac
       else
         [ -e "$pf" ] && clear_pause_tracking "$w"

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Live guard: a real Claude worker on a real Herdr reads as bin/fm-crew-state.sh
 # and bin/fm-busy-lib.sh say through a long foreground tool call, an interrupt,
-# an open question, and an exit. Herdr classifies a Claude pane from what Claude
-# Code renders, through detection rules that update on their own, so only a real
-# worker shows a drift; failures name both versions. Every Herdr call goes through
+# an open question, and an exit, and a real Codex worker through a long silent
+# command and an interrupt. Herdr classifies a pane from what its agent renders,
+# through detection rules that update on their own, so only a real worker shows a
+# drift; failures name both versions. Every Herdr call goes through
 # bin/fm-herdr-lab.sh against an isolated lab session.
 # docs/verification/runtime-backends.md records the last result.
 set -u
@@ -14,17 +15,17 @@ set -u
 . "$ROOT/tests/herdr-test-safety.sh"
 
 if [ "${FM_CREW_STATE_HERDR_LIVE:-0}" != 1 ]; then
-  echo "skip: set FM_CREW_STATE_HERDR_LIVE=1 to run the real Claude/Herdr current-state guard"
+  echo "skip: set FM_CREW_STATE_HERDR_LIVE=1 to run the real Claude and Codex/Herdr current-state guard"
   exit 0
 fi
 
 for tool in claude herdr jq git; do
   command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed, so nothing was checked"
 done
-CLAUDE_VERSION=$(claude --version 2>/dev/null | head -1)
+WORKER="claude $(claude --version 2>/dev/null | head -1)"
 HERDR_VERSION=$(herdr --version 2>/dev/null | head -1)
-echo "# harness claude ${CLAUDE_VERSION:-unknown} on ${HERDR_VERSION:-herdr unknown}"
-die() { fail "claude ${CLAUDE_VERSION:-unknown} on ${HERDR_VERSION:-herdr unknown}: $1"; }
+echo "# harness $WORKER on ${HERDR_VERSION:-herdr unknown}"
+die() { fail "$WORKER on ${HERDR_VERSION:-herdr unknown}: $1"; }
 
 LAB_HELPER=${HERDR_LAB_HELPER:-$ROOT/bin/fm-herdr-lab.sh}
 ORIGINAL_PATH=$PATH
@@ -51,7 +52,18 @@ cleanup_live() {
       rm -rf -- "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$p" | sed 's/[^A-Za-z0-9]/-/g')" ;;
     esac
   done
-  rm -rf -- "/tmp/fm-$ID"
+  # Codex keeps the trust answer for this run's scratch project.
+  p=${CODEX_HOME:-$HOME/.codex}/config.toml
+  if grep -qF "[projects.\"$PROJ_DIR\"]" "$p" 2>/dev/null; then
+    awk -v own="[projects.\"$PROJ_DIR\"]" '
+      $0 == own { skip = 1; blank = ""; next }
+      /^\[/ { skip = 0 }
+      skip { next }
+      /^$/ { blank = blank "\n"; next }
+      { printf "%s%s\n", blank, $0; blank = "" }' "$p" > "$LAB/codex-config" \
+      && cat "$LAB/codex-config" > "$p"
+  fi
+  rm -rf -- "/tmp/fm-cslive$$" "/tmp/fm-cxlive$$"
   fm_test_cleanup
   exit "$rc"
 }
@@ -95,7 +107,8 @@ export PATH="$LAB/bin:$PATH" HERDR_SESSION="$SESSION"
 fm_git_worktree "$PROJ_DIR" "$WT" "task-$ID" || die "could not create the scratch repository"
 printf 'claude\n' > "$HOME_DIR/config/crew-harness"
 printf 'off\n' > "$HOME_DIR/config/herdr-presentation-spaces"
-cat > "$HOME_DIR/data/$ID/brief.md" <<'EOF'
+mkdir -p "$HOME_DIR/data/cxlive$$"
+tee "$HOME_DIR/data/cxlive$$/brief.md" > "$HOME_DIR/data/$ID/brief.md" <<'EOF'
 # Live guard worker
 
 This is an automated check of how firstmate reads a worker's state.
@@ -135,14 +148,70 @@ record() { fm_busy_record_read "$STATE_DIR" "$ID" | cut -d' ' -f1,2; }
 native_is() { [ "$(native)" = "$1" ]; }
 native_idle() { case "$(native)" in idle|done) return 0 ;; esac; return 1; }
 turn_ended() { [ "$(busy_verdict)" = "idle claude-hook" ] && native_idle; }
-trust_prompt_shown() { screen | grep -F "Yes, I trust this folder" >/dev/null; }
-trust_yes_selected() { screen | grep -E '(❯|>) *(2\. *)?Yes, I trust this folder' >/dev/null; }
+trust_prompt_shown() { screen | grep -F "Yes, I trust this " >/dev/null; }
+trust_yes_selected() { screen | grep -E '(❯|>) *(2\. *)?Yes, I trust this ' >/dev/null; }
 first_turn_or_trust() { turn_ended || trust_prompt_shown; }
+codex_idle() { [ "$(busy_verdict)" = "idle herdr-native" ] && [ -e "$STATE_DIR/$ID.turn-ended" ]; }
+codex_idle_or_prompt() { codex_idle || native_is blocked; }
 explain() {  # <what>
   die "$1"$'\n'"native=$(native) busy=$(busy_verdict) record=$(record)"$'\n'"crew-state: $(crew_state)"$'\n'"Herdr's reading:"$'\n'"$(lab run "$SESSION" agent explain "$PANE" 2>&1 | head -6)"$'\n'"Screen:"$'\n'"$(screen)"
 }
 
 lab provision "$SESSION" >/dev/null || die "could not provision the isolated Herdr lab session"
+
+# A Codex worker writes no busy record, so Herdr's reading is its only state and
+# its idle must never appear before the turn ends. It runs
+# in a subshell, so neither worker's drift hides the other's result.
+codex_worker() {
+  WORKER="codex $(codex --version 2>/dev/null | head -1)"
+  echo "# harness $WORKER on ${HERDR_VERSION:-herdr unknown}"
+  ID="cxlive$$"
+  WT="$LAB/pool/2/wt"
+  META="$STATE_DIR/$ID.meta"
+  git -C "$PROJ_DIR" worktree add -q -b "task-$ID" "$WT" || die "could not create the Codex worktree"
+  out=$(fm_env "$ROOT/bin/fm-spawn.sh" "$ID" "$PROJ_DIR" --mode no-mistakes --yolo off --harness codex --effort low --backend herdr 2>&1) \
+    || die "spawn failed:"$'\n'"$out"
+  TARGET=$(fm_backend_target_of_meta "$META")
+  PANE=${TARGET#*:}
+  wait_for 120 codex_idle_or_prompt || explain "the worker's first turn never ended"
+  if native_is blocked; then
+    screen | grep -F "Trust" >/dev/null || explain "the worker is blocked on something other than its folder trust prompt"
+    [ "$(busy_verdict)" = "unknown codex-unverified" ] || explain "a worker at a prompt read busy or idle"
+    lab run "$SESSION" pane send-keys "$PANE" enter >/dev/null
+    wait_for 120 codex_idle || explain "the worker's first turn never ended once its folder was trusted"
+  fi
+  printf '#!/bin/sh\ntouch held\nsleep 45\ntouch released\n' > "$WT/hold.sh"
+  chmod +x "$WT/hold.sh"
+  hold() {
+    rm -f "$WT/held" "$WT/released"
+    fm_env "$ROOT/bin/fm-send.sh" "$ID" "Run exactly this shell command in the foreground and wait until it returns, however long that takes: ./hold.sh ; then reply with the single word reached." >/dev/null \
+      || explain "the long-command steer was not delivered"
+    wait_for 60 test -e "$WT/held" || explain "the worker never ran the long command"
+  }
+  hold
+  samples=0
+  until [ -e "$WT/released" ]; do
+    [ "$(busy_verdict)" = "busy herdr-native" ] || [ -e "$WT/released" ] \
+      || explain "a worker inside a silent command stopped reading busy after $samples samples"
+    samples=$((samples + 1))
+    sleep 0.3
+  done
+  [ "$samples" -ge 30 ] || explain "the silent command was sampled only $samples times"
+  wait_for 60 codex_idle || explain "a worker whose turn ended never read idle"
+  pass "a Codex worker reads busy throughout a silent 45-second command and idle once its turn ends"
+  hold
+  fm_env "$ROOT/bin/fm-control.sh" "$ID" interrupt >/dev/null || explain "the interrupt was not delivered"
+  wait_for 15 codex_idle || explain "an interrupted worker never read idle"
+  [ ! -e "$WT/released" ] || explain "the command ended before the interrupt, so the interrupt case checked nothing"
+  pass "an interrupted Codex worker reads idle"
+}
+codex_rc=0
+if command -v codex >/dev/null 2>&1; then
+  (codex_worker) || codex_rc=1
+else
+  echo "skip: codex is not installed, so its worker state was not checked"
+fi
+
 out=$(fm_env "$ROOT/bin/fm-spawn.sh" "$ID" "$PROJ_DIR" --mode no-mistakes --yolo off --model haiku --backend herdr 2>&1) \
   || die "spawn failed:"$'\n'"$out"
 TARGET=$(fm_backend_target_of_meta "$META")
@@ -197,3 +266,4 @@ wait_for 60 turn_ended || explain "the worker did not finish its turn after the 
 fm_env "$ROOT/bin/fm-control.sh" "$ID" exit >/dev/null || explain "the exit was not delivered"
 case "$(crew_state)" in "state: exited"*) : ;; *) explain "an exited worker did not read exited" ;; esac
 pass "an exited worker reads exited"
+[ "$codex_rc" -eq 0 ]

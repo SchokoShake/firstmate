@@ -51,6 +51,9 @@
 #      except that on herdr a busy claude-hook record older than
 #      FM_BUSY_HERDR_IDLE_SETTLE_SECS yields to Herdr's native idle or done
 #      -> idle herdr-native (Claude fires no hook for an interrupted turn)
+#   3a. Codex on herdr, which has no record -> Herdr's native working is busy
+#      and its idle or done is idle, both herdr-native; blocked or unreadable,
+#      and Codex on any other backend, stay unknown codex-unverified
 #   4. no record at all: herdr's native busy verdict is trusted as busy
 #      (native idle alone is not), then the
 #      muse session-log and cursor transcript pull sources, then the Grok-only
@@ -83,8 +86,9 @@
 # fm_busy_codex_hooks_verified): the approved contract prefers Codex's
 # app-server turn lifecycle with capability negotiation, and sanctions its
 # stable lifecycle hooks as the intermediate. Neither is usable on the
-# installed binary, so Codex classifies unknown codex-unverified rather than
-# falling back to idle, and fm-spawn installs no Codex busy wiring.
+# installed binary, so fm-spawn installs no Codex busy wiring and Codex
+# classifies unknown codex-unverified rather than falling back to idle, except
+# on herdr, whose native state was live-verified to follow a whole Codex turn.
 # docs/verification/supervision.md owns the evidence for both probes.
 #
 # Sourcing: set -u and set -e safe; no subshell-unfriendly globals.
@@ -856,6 +860,12 @@ fm_busy_classify() {  # <backend> <target> <harness> <id> <state-dir> [tail40]
       ;;
     codex*)
       if ! fm_busy_codex_semantic_source; then
+        if [ "$backend" = herdr ]; then
+          case "$(fm_backend_agent_status herdr "$target" 2>/dev/null)" in
+            working) printf 'busy herdr-native'; return 0 ;;
+            idle|done) printf 'idle herdr-native'; return 0 ;;
+          esac
+        fi
         printf 'unknown codex-unverified'
         return 0
       fi
