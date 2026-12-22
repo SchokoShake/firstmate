@@ -903,6 +903,15 @@ After Ctrl+U cleared the draft, the next steer submitted normally, two back-to-b
 Without the guard, a steer is appended to the draft and both submit as one merged message.
 The portable regressions are the typed-draft cases in `tests/fm-backend-herdr.test.sh`, `tests/fm-send-strict.test.sh`, and `tests/fm-control.test.sh`.
 
+The account-question guard reads Claude's screen text, which comes from a real worker that showed Claude's account question on 2026-12-12, version not recorded.
+`fm_claude_account_chooser_screen` in `tests/lib.sh` holds that screen with the addresses replaced.
+On 2026-12-22 the installed Claude Code 2.1.356 still contained both texts that `fm_account_chooser_lines_match` reads, the title "This session belongs to another account" and the row "Exit Claude Code".
+The portable regressions are in `tests/fm-backend-herdr.test.sh` and `tests/fm-send-exited-agent.test.sh`.
+The guard was never run against the live question.
+This check is an explicit waiver of the rule that a harness-dependent check also has a live guard: Claude shows the question only after the login of a running session is switched to another account, so a guard would need a second real login and would change the account for the whole machine.
+After a Claude upgrade, refresh this record by checking that the installed binary still contains both texts, for example `grep -acF 'This session belongs to another account' "$(readlink -f "$(command -v claude)")"` and the same for 'Exit Claude Code'; each must print a number above 0.
+When the question next appears for real, compare that screen with the fixture and record the version here.
+
 ### Native blocked event
 
 The protocol-16 event path was measured on 2026-07-11 with Herdr 0.7.3 and Python 3.13:

@@ -415,7 +415,7 @@ This project has you run Lookout's full review on your own PR before handing it 
 Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them.
 1. Check that this machine has the command: `lookout inline-review --help` must exit 0.
    If `lookout` is not on PATH or that check fails, do not install or update anything: go to step 5 with `not run ({why})`.
-2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, in your scratch folder, so the run's logs are never committed.
+2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
    A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
    Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
    Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
@@ -542,7 +542,7 @@ IDENTITY_RULE=${IDENTITY_RULE%$'\n'}
 # A worker in a copy of this repo loads AGENTS.md, which addresses the first mate.
 IFS= read -r -d '' ROLE_RULE <<'EOF' || true
 If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
-Never address anyone as "captain", and outside firstmate's own repository never mention the captain or firstmate in a commit message, PR text, or project file.
+Never address anyone as "captain".
 EOF
 ROLE_RULE=${ROLE_RULE%$'\n'}
 
