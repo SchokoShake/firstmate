@@ -508,6 +508,29 @@ owned" ] || fail "a lock released mid-acquisition was not taken with one bounded
   pass "a lock released while an acquirer was losing to it is taken with one bounded retry"
 }
 
+# After a reboot the pid in a leftover lock can belong to any live program. A lock
+# from before pid-start was recorded carries only the watcher's pid-identity.
+test_watch_replaces_lock_of_reused_pid() {
+  local dir state other record
+  sleep 300 &
+  other=$!
+  for record in pid-start pid-identity; do
+    dir=$(make_case "reused-$record")
+    state="$dir/state"
+    mkdir "$state/.watch.lock"
+    printf '%s\n' "$other" > "$state/.watch.lock/pid"
+    printf 'linux-starttime=1 cmdline-hex=00\n' > "$state/.watch.lock/$record"
+    PATH="$dir/fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
+      timeout 20 "$WATCH" > "$dir/watch.out" 2>&1
+    assert_contains "$(cat "$dir/watch.out")" 'check: rearm-resurface' \
+      "watcher did not take over the lock of a reused pid ($record)"
+  done
+  is_live_non_zombie "$other" || fail "taking over the lock killed the unrelated program"
+  kill "$other" 2>/dev/null || true
+  wait "$other" 2>/dev/null || true
+  pass "a leftover watch lock whose pid now belongs to another program is taken over"
+}
+
 test_watch_restart_rejects_reused_pid() {
   local dir state fakebin out live pid i
   dir=$(make_case restart-reused-pid)
@@ -1338,6 +1361,7 @@ test_lock_late_claim_loses_after_recreate
 test_lock_paused_mid_acquire_claim_fails_during_steal
 test_lock_in_removed_directory_is_refused_without_stealing
 test_lock_released_during_acquisition_is_taken
+test_watch_replaces_lock_of_reused_pid
 test_watch_restart_rejects_reused_pid
 test_watch_restart_attaches_to_healthy_peer
 test_watcher_self_evicts_on_lock_takeover
