@@ -1398,7 +1398,8 @@ surfaced_facts_record() {  # <state> <task> <via> [<verdict-line>]
 # the watcher sees its pane busy, a steer or key to it is confirmed delivered, or
 # its agent is relaunched or revived: the task's surfaced-facts record and the
 # declared-pause recheck record of its <window> (.paused-presented-<key>, keyed
-# as bin/fm-wake-lib.sh fm_watch_window_marker_paths keys every window marker).
+# as bin/fm-wake-lib.sh fm_watch_window_marker_paths keys every window marker),
+# which a busy sighting passes no <window> for when that recheck was shown busy.
 # A worker that resumes and then stops mid-turn writes no status line and ends no
 # turn, so both records would otherwise still match. Without them every repeat
 # proof reads as new facts, so the next wake reaches firstmate.

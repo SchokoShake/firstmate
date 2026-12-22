@@ -276,6 +276,26 @@ test_codex_unverified_gate() {
   pass "codex classifies unknown until a semantic source passes its verification gate"
 }
 
+# Herdr's idle is trusted for Codex because a live worker's stayed working through
+# a whole turn; a prompt (blocked) or an unreadable agent proves neither state.
+test_codex_on_herdr_reads_native_state() {
+  local state out case_line
+  state=$(new_state_dir codex-herdr)
+  # shellcheck disable=SC2329 # invoked indirectly through fm_busy_classify
+  fm_backend_agent_status() { printf '%s' "$FAKE_STATUS"; }
+  for case_line in 'working=busy herdr-native' 'idle=idle herdr-native' 'done=idle herdr-native' \
+    'blocked=unknown codex-unverified' '=unknown codex-unverified'; do
+    FAKE_STATUS=${case_line%%=*}
+    out=$(fm_busy_classify herdr s:p codex t1 "$state")
+    [ "$out" = "${case_line#*=}" ] || fail "codex on herdr reading '$FAKE_STATUS' must be '${case_line#*=}', got '$out'"
+  done
+  FAKE_STATUS=idle
+  out=$(fm_busy_classify tmux w1 codex t1 "$state")
+  [ "$out" = "unknown codex-unverified" ] || fail "codex on tmux must stay unknown, got '$out'"
+  unset -f fm_backend_agent_status
+  pass "codex on herdr reads busy and idle from herdr's native state, and stays unknown at a prompt or on tmux"
+}
+
 test_kimi_unverified_gate() {
   local state gen out
   state=$(new_state_dir kimi-gate)
@@ -440,6 +460,7 @@ test_source_mismatch_cross_adapter
 test_converted_adapters_ignore_footer_text
 test_grok_regex_isolated
 test_codex_unverified_gate
+test_codex_on_herdr_reads_native_state
 test_kimi_unverified_gate
 test_cursor_ignores_rendered_and_native_signals
 test_dead_endpoint_overrides

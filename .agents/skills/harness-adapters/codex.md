@@ -4,7 +4,7 @@ Part of the `harness-adapters` skill: [`SKILL.md`](SKILL.md) holds the shared co
 
 | Fact | Value |
 |---|---|
-| Busy state | Unknown until a semantic source is live-verified: the app-server turn lifecycle is unreachable for a pane worker, and project lifecycle hooks did not fire for a firstmate-launched worker. |
+| Busy state | On Herdr, its native agent state: `working` is busy, `idle` or `done` is idle, and a prompt (`blocked`) stays unknown. On any other backend, unknown until a semantic source is live-verified: the app-server turn lifecycle is unreachable for a pane worker, and project lifecycle hooks did not fire for a firstmate-launched worker. |
 | Presence beat | `waiting` only, riding the `-c notify=[...]` turn-end program on the launch command. Codex exposes no turn-start and no session-end event, so it never beats `working` or `end`. |
 | Exit command | `/quit` (slash popup needs about 1 second between text and Enter; the shared submit path used by `fm-control` handles it) |
 | Interrupt | single Escape |

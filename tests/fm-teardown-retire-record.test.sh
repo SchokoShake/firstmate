@@ -90,7 +90,7 @@ populate_task_state() {
   printf 'done: PR merged\n' > "$state/$id.status"
   : > "$state/$id.turn-ended"
   printf 'version=4\noffset=0\nident=1:1\n' > "$state/.$id.open-decisions-cursor"
-  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented wedge-progress; do
+  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented gone-reported wedge-progress; do
     printf 'x\n' > "$state/.$marker-firstmate_fm-$id"
   done
   printf 'x\n' > "$state/.seen-${id}_status"
@@ -113,7 +113,7 @@ task_paths() {
     "$state/.seen-${id}_turn-ended" "$state/.hb-surfaced-$id" "$state/.surfaced-facts-$id" \
     "$state/.subsuper-paused-$id" "$state/.pr-check-quarantine/$id.diagnostic.ambiguous" \
     "$state/$id.busy-gen" "$state/$id.busy-state"
-  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented wedge-progress; do
+  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented gone-reported wedge-progress; do
     printf '%s\n' "$state/.$marker-firstmate_fm-$id"
   done
 }
@@ -595,7 +595,7 @@ test_ordinary_teardown_lets_the_current_holder_through() {
   assert_present "$dir/home/state/old-r1.meta" "tearing down the current holder touched the older record"
   # Ordinary teardown drops the same per-task state set --retire-record does,
   # the watcher's own markers included.
-  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented wedge-progress; do
+  for marker in hash count stale paused paused-rechecked paused-resurfaced paused-presented gone-reported wedge-progress; do
     assert_absent "$dir/home/state/.$marker-firstmate_fm-new-r1" "teardown left the watcher's .$marker marker"
   done
   assert_absent "$dir/home/state/.seen-new-r1_status" "teardown left the signal seen-marker"

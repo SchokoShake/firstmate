@@ -1095,7 +1095,7 @@ fm_wake_signal_seen_path() {  # <state> <file>
 # one owner of that family's names: bin/fm-teardown.sh retires exactly this
 # list, and an endpoint that moves to a new window (bin/fm-herdr-waiting.sh)
 # carries it over, so the same screen is not surfaced again as fresh.
-FM_WATCH_WINDOW_MARKERS='hash count stale stale-since wedge-escalations wedge-progress paused paused-rechecked paused-resurfaced paused-presented'
+FM_WATCH_WINDOW_MARKERS='hash count stale stale-since wedge-escalations wedge-progress paused paused-rechecked paused-resurfaced paused-presented gone-reported'
 
 fm_watch_window_marker_paths() {  # <state> <window>
   local state=$1 key marker

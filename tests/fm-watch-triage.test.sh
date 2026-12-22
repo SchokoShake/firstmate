@@ -3324,6 +3324,132 @@ test_busy_wedge_check_progress_absorbed_except_in_away_mode() {
   pass "a long busy turn with proven worktree progress is absorbed, while away mode escalates it and the first check after it compares afresh"
 }
 
+# repeat_round <dir> <window> <wake|quiet|redrawn> <what> <pane-text> [env...]: one watcher
+# cycle that sees <pane-text> as a settled screen, then acknowledges it.
+# redrawn is quiet, but the first poll sees <pane-text> replace the previous screen.
+repeat_round() {
+  local dir=$1 window=$2 want=$3 what=$4 text=$5 seen=$5 polls=30 pid
+  shift 5
+  if [ "$want" = redrawn ]; then
+    seen=$(cat "$dir/pane.txt"); want=quiet; polls=60
+  fi
+  printf '%s' "$text" > "$dir/pane.txt"
+  prime_stale_hash "$dir/state" "$window" "$seen"
+  : > "$dir/watch.out"
+  run_watch_case "$dir/state" "$dir/fakebin" "$dir/watch.out" "$window" "$dir/pane.txt" "$@"
+  pid=$!
+  if [ "$want" = wake ]; then
+    wait_for_exit "$pid" 40 || fail "$what did not wake firstmate"
+  elif ! wait_live "$pid" "$polls"; then
+    reap "$pid"; fail "$what woke firstmate: $(cat "$dir/watch.out")"
+  else
+    reap "$pid"
+  fi
+  ack_stopped_cycle "$dir/state" >/dev/null || fail "could not acknowledge the cycle for: $what"
+}
+
+test_busy_declared_wait_reported_once_never_as_wedge() {
+  local dir state key window="test:fm-holding"
+  local -a waiting=(FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240 FM_PAUSE_RESURFACE_SECS=999999
+    'FM_FAKE_CREW_STATE=state: working · source: pane · harness busy (pi-ext)')
+  dir=$(make_case busy-declared-wait); state="$dir/state"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf 'window=%s\nkind=ship\nharness=pi\n' "$window" > "$state/holding.meta"
+  touch -t 200001010000 "$state/holding.meta"
+  record_pi_busy "$state" holding
+  printf 'paused: watching the release build in the foreground\n' > "$state/holding.status"
+  age_file 600 "$state/holding.status"
+  prime_status_seen "$state" "$state/holding.status"
+
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" wake "a busy declared wait at the stuck limit" 'waiting 1s' "${waiting[@]}"
+  if ! grep -F "awaiting external" "$dir/watch.out" >/dev/null || grep -F "possible wedge" "$dir/watch.out" >/dev/null; then
+    fail "a busy declared wait at the stuck limit was not reported as its declared wait: $(cat "$dir/watch.out")"
+  fi
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" redrawn "an unchanged busy declared wait on a redrawn screen" 'waiting 2s' "${waiting[@]}"
+  grep -F "wedge check (declared wait, unchanged" "$state/.watch-triage.log" >/dev/null \
+    || fail "the unchanged busy declared wait never reached its stuck limit: $(cat "$state/.watch-triage.log" 2>/dev/null)"
+
+  task_reengaged "$state" holding "$window"
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" wake "a busy declared wait after a steer" 'steered 1s' "${waiting[@]}"
+  grep -F "awaiting external" "$dir/watch.out" >/dev/null \
+    || fail "a busy declared wait after a steer was not reported again as its declared wait: $(cat "$dir/watch.out")"
+
+  printf 'captain-held [key=release]: tracked by holding-decision-release\n' >> "$state/holding.status"
+  prime_status_seen "$state" "$state/holding.status"
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" wake "a busy turn under firstmate's captain-held line" 'steered 2s' "${waiting[@]}"
+  grep -F "possible wedge" "$dir/watch.out" >/dev/null \
+    || fail "a busy turn under firstmate's captain-held line was not escalated as a wedge: $(cat "$dir/watch.out")"
+
+  printf 'working: the release build passed\n' >> "$state/holding.status"
+  prime_status_seen "$state" "$state/holding.status"
+  repeat_round "$dir" "$window" wake "a hung busy pane whose declared wait ended" 'waiting 3s' \
+    "${waiting[@]}" FM_STALE_ESCALATE_SECS=1
+  grep -F "possible wedge" "$dir/watch.out" >/dev/null || fail "the wedge bound did not return once the wait ended"
+  pass "a busy worker under a wait it declared is reported once at the stuck limit as that wait, again after a steer, and as a wedge once firstmate holds it or the wait ends"
+}
+
+test_unabsorbed_declared_wait_reported_once_per_state() {
+  local dir state key window="test:fm-gatewait"
+  local gate='FM_FAKE_CREW_STATE=state: parked · source: run-step · parked at review'
+  dir=$(make_case declared-wait-gate); state="$dir/state"
+  key=$(printf '%s' "$window" | tr ':/.' '___')
+  printf 'window=%s\nkind=ship\nharness=grok\n' "$window" > "$state/gatewait.meta"
+  printf 'paused: waiting for the review answer\n' > "$state/gatewait.status"
+  prime_status_seen "$state" "$state/gatewait.status"
+  repeat_round "$dir" "$window" wake "a gate under a declared wait" 'gate 12:00' "$gate" FM_FAKE_TMUX_CURRENT_COMMAND=grok
+  age_file 600 "$state/.paused-rechecked-$key"
+  repeat_round "$dir" "$window" redrawn "the same gate on a redrawn screen" 'gate 12:20' "$gate" FM_FAKE_TMUX_CURRENT_COMMAND=grok
+  grep -F "absorbed non-terminal stale (declared wait, unchanged" "$state/.watch-triage.log" >/dev/null \
+    || fail "the redrawn gate never settled into a stale poll: $(cat "$state/.watch-triage.log" 2>/dev/null)"
+  age_file 600 "$state/.paused-rechecked-$key"
+  repeat_round "$dir" "$window" wake "a run that failed under the same declared wait" 'gate 12:40' \
+    'FM_FAKE_CREW_STATE=state: failed · source: run-step · run failed' FM_FAKE_TMUX_CURRENT_COMMAND=grok
+  pass "a declared wait whose current state needs firstmate wakes once per state, not once per redrawn screen"
+}
+
+test_exited_agent_reported_once() {
+  local dir state key window case_name status screen first="test:fm-exited"
+  local parked='FM_FAKE_CREW_STATE=state: parked · source: run-step · parked at review'
+  for case_name in working failed busy; do
+    dir=$(make_case "exited-$case_name"); state="$dir/state"; window=$first
+    key=$(printf '%s' "$window" | tr ':/.' '___')
+    local -a gone=(FM_STALE_ESCALATE_SECS=240 FM_BUSY_TURN_MAX_SECS=1 FM_FAKE_TMUX_CURRENT_COMMAND=zsh
+      'FM_FAKE_CREW_STATE=state: exited · source: pane · no agent in its Herdr pane')
+    status='working: building'
+    screen='shell 120 columns'
+    [ "$case_name" != failed ] || { status='failed: the build cannot run here'; screen='shell 110 columns'; }
+    printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s1\n' "$window" > "$state/exited.meta"
+    printf '%s\n' "$status" > "$state/exited.status"
+    prime_status_seen "$state" "$state/exited.status"
+    if [ "$case_name" = busy ]; then
+      # Killed mid-turn, so its busy record outlives it and only the turn bound sees it.
+      touch -t 200001010000 "$state/exited.meta"
+      record_pi_busy "$state" exited
+      echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    fi
+    repeat_round "$dir" "$window" wake "the first sight of an exited worker ($case_name)" 'shell 80 columns' "${gone[@]}"
+    grep -F "possible wedge" "$dir/watch.out" >/dev/null && fail "an exited worker ($case_name) was reported as a wedge"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) past the wedge threshold" 'shell 80 columns' "${gone[@]}"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) on a redrawn screen" 'shell 120 columns' "${gone[@]}"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" wake "an exited worker ($case_name) whose run parked at a gate" "$screen" "${gone[@]}" "$parked"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" quiet "the same parked exit ($case_name) on a redrawn screen" 'shell 90 columns' "${gone[@]}" "$parked"
+    # A relaunched worker that exits too is a new event.
+    printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s2\n' "$window" > "$state/exited.meta"
+    touch -t 200001010000 "$state/exited.meta"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" wake "a relaunched worker's own exit ($case_name)" 'shell 100 columns' "${gone[@]}" "$parked"
+  done
+  pass "a worker whose agent exited is reported once per current state, across redrawn screens and the wedge threshold, until it is relaunched"
+}
+
 test_signal_reason_is_actionable_classifier
 test_stale_is_terminal_classifier
 test_scan_captain_relevant_statuses_classifier
@@ -3400,3 +3526,6 @@ test_wedge_check_absorbed_on_proven_progress
 test_wedge_check_without_worktree_proof_escalates
 test_wedge_check_ignores_firstmate_status_lines
 test_busy_wedge_check_progress_absorbed_except_in_away_mode
+test_busy_declared_wait_reported_once_never_as_wedge
+test_unabsorbed_declared_wait_reported_once_per_state
+test_exited_agent_reported_once
