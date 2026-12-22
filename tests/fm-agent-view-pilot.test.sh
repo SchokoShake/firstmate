@@ -624,7 +624,7 @@ test_spawn_launches_a_pilot() {
   done
   assert_grep "--name fm-$ID" "$FAKE_CLAUDE_DIR/calls.log" "the launch must name the session after the task"
   assert_grep "--dangerously-skip-permissions" "$FAKE_CLAUDE_DIR/calls.log" "the launch must keep the permission posture"
-  assert_contains "$(cat "$FAKE_CLAUDE_DIR/$SID.prompt")" "brief for $ID" "the session must start from the brief"
+  assert_contains "$(cat "$FAKE_CLAUDE_DIR/$SID.prompt")" "Read the brief at $HOME_DIR/data/$ID/brief.md" "the session must start from the brief"
   hooks_answer_only_the_worker
   [ "$(fm_agent_view_viewer_state "$t" "$ID" "$SID")" = session ] || fail "the window must be left showing the session"
   write_pool_lease "$(sed -n 's/^lease_holder=//p' "$meta")"
@@ -841,8 +841,9 @@ test_control_starts_fresh() {
   expect_code 0 "$rc" "fresh relaunch"$'\n'"$out"
   assert_contains "$out" "agent_view=$fresh via=fresh" "a removed session must be replaced by a fresh one"
   assert_grep "agent_view_id=$fresh" "$HOME_DIR/state/$ID.meta" "the record must name the fresh session"
-  assert_contains "$(cat "$FAKE_CLAUDE_DIR/$fresh.prompt")" "the previous session is gone" \
-    "the fresh session must start from the instructions and the note"
+  assert_contains "$(cat "$FAKE_CLAUDE_DIR/$fresh.prompt")" "Read the brief at $HOME_DIR/data/$ID/brief.md" \
+    "the fresh session must start from the instructions"
+  assert_grep "the previous session is gone" "$HOME_DIR/data/$ID/brief.md" "the instructions must carry the note"
   [ "$(jq -r .env.FM_AGENT_VIEW_TASK "$FAKE_CLAUDE_DIR/$fresh.settings")" = "$ID" ] \
     || fail "the fresh session must carry the hook marker"
   [ "$(fm_agent_view_viewer_state "$t" "$ID" "$fresh")" = session ] || fail "the window must show the fresh session"

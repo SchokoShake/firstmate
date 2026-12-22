@@ -211,6 +211,10 @@
 #   multi-task shell loop (the tool shell is zsh, which does not word-split unquoted
 #   $vars and silently breaks ad-hoc `for ... in $pairs` loops).
 #   Launch templates live in launch_template() below; placeholders replaced before launch:
+#     __BRIEFARG__ the first message for claude and codex, which names the brief's path:
+#                  its text on the command line would let a pkill -f by any word in it
+#                  hit the worker. An adapter moves here once it is proven to read a
+#                  file outside its workspace; the others still get the text inline.
 #     __BRIEF__    absolute path to data/<task-id>/brief.md
 #     __PIBIN__    quoted concrete Pi-family executable path resolved from PATH
 #     __PITUIMODE__ optional --tui-mode regular when that executable advertises it
@@ -1414,14 +1418,14 @@ launch_template() {
     # --name fm-<task-id> traces the agent to its task, and
     # CLAUDE_CODE_DISABLE_AGENT_VIEW=1 keeps `←` and /bg from silently moving it
     # into a background session; both are per-agent (see the harness-adapters skill).
-    claude) printf '%s' 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions __MODELFLAG____EFFORTFLAG__--name __AGENTNAME__ "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
+    claude) printf '%s' 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions __MODELFLAG____EFFORTFLAG__--name __AGENTNAME__ __BRIEFARG__' ;;
     # --disable hooks keeps a worker off codex's "Hooks need review" prompt; a
     # secondmate needs the project hooks its own supervision runs on.
     codex)
       if [ "$kind" = secondmate ]; then
-        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
+        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox __BRIEFARG__'
       else
-        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox --disable hooks -c "notify=[\"bash\",\"-c\",\"touch __TURNEND__; __PRESENCEWAITING__\"]" "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
+        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox --disable hooks -c "notify=[\"bash\",\"-c\",\"touch __TURNEND__; __PRESENCEWAITING__\"]" __BRIEFARG__'
       fi
       ;;
     opencode) printf '%s' 'OPENCODE_CONFIG_CONTENT='\''{"permission":{"*":"allow"}}'\'' opencode __MODELFLAG__--prompt "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
@@ -1899,8 +1903,7 @@ if [ "$RESUME_SESSION_SET" -eq 1 ]; then
   # swapped for the session to resume and the message it receives next, so
   # every other part of the launch - environment, name, profile flags - stays
   # exactly what a fresh launch would run. claude: `--resume <session-id>`.
-  # shellcheck disable=SC2016  # single quotes are deliberate: $(...) expands in the crewmate pane
-  RESUME_BRIEF_ARG='"$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
+  RESUME_BRIEF_ARG=__BRIEFARG__
   case "$LAUNCH" in
     *"$RESUME_BRIEF_ARG"*) ;;
     *)
@@ -3340,11 +3343,13 @@ sq_piext=$(shell_quote "$STATE/$ID.pi-ext.ts")
 sq_piturnend=$(shell_quote "$PROJ_ABS/.pi/extensions/fm-primary-turnend-guard.ts")
 sq_piwatch=$(shell_quote "$PROJ_ABS/.pi/extensions/fm-primary-pi-watch.ts")
 sq_opinput=$(shell_quote "$FM_ROOT/bin/fm-operational-input.sh")
+BRIEF_ARG="\"\$(printf %s $(shell_quote "Read the brief at $BRIEF and follow it exactly.") | $sq_opinput encode launch-brief)\""
 sq_worktree=$(shell_quote "$WT")
 MODELFLAG=$(model_flag_for_harness "$HARNESS" "$MODEL")
 EFFORTFLAG=$(effort_flag_for_harness "$HARNESS" "$EFFORT")
 LAUNCH=${LAUNCH//__MODELFLAG__/$MODELFLAG}
 LAUNCH=${LAUNCH//__EFFORTFLAG__/$EFFORTFLAG}
+LAUNCH=${LAUNCH//__BRIEFARG__/"$BRIEF_ARG"}
 LAUNCH=${LAUNCH//__BRIEF__/$sq_brief}
 LAUNCH=${LAUNCH//__TURNEND__/$sq_turnend}
 # codex is the one adapter whose turn boundary rides the launch command, so its
@@ -3530,7 +3535,7 @@ agent_view_start_session() {
     agent_view_fail "the agent-view launch settings for $ID could not be built"
     return 1
   }
-  line="$(fm_agent_view_client_line "--bg --name $(shell_quote "$W") --settings $(shell_quote "$settings") --dangerously-skip-permissions $MODELFLAG$EFFORTFLAG\"\$($sq_opinput encode launch-brief < $sq_brief)\"") > $(shell_quote "$out") 2>&1 < /dev/null; echo \$? > $(shell_quote "$rc_file")"
+  line="$(fm_agent_view_client_line "--bg --name $(shell_quote "$W") --settings $(shell_quote "$settings") --dangerously-skip-permissions $MODELFLAG$EFFORTFLAG$BRIEF_ARG") > $(shell_quote "$out") 2>&1 < /dev/null; echo \$? > $(shell_quote "$rc_file")"
   spawn_send_literal "$T" "$line"
   sleep 0.3
   spawn_send_key "$T" Enter

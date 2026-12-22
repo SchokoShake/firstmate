@@ -161,6 +161,11 @@ $1
 EOF
 }
 
+brief_arg() {  # <brief-path> -> the launch line's first-message argument
+  # shellcheck disable=SC2016 # It is the text of a command.
+  printf '"$(printf %%s '\''Read the brief at %s and follow it exactly.'\'' | '\''%s'\'' encode launch-brief)"' "$1" "$ROOT/bin/fm-operational-input.sh"
+}
+
 assert_meta_profile() {
   local meta=$1 harness=$2 model=$3 effort=$4
   assert_grep "harness=$harness" "$meta" "meta missing harness=$harness"
@@ -169,7 +174,7 @@ assert_meta_profile() {
 }
 
 test_no_profile_keeps_claude_profile_defaults() {
-  local rec id out status expected launch
+  local rec id out status expected launch argv
   id=profile-off-z1
   rec=$(make_spawn_case profile-off claude "$id")
   read_case_record "$rec"
@@ -181,8 +186,15 @@ test_no_profile_keeps_claude_profile_defaults() {
   assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
 
   launch=$(cat "$LAUNCH_LOG")
-  expected="env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' \"\$('${ROOT}/bin/fm-operational-input.sh' encode launch-brief < '$HOME_DIR/data/$id/brief.md')\""
+  expected="env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' $(brief_arg "$HOME_DIR/data/$id/brief.md")"
   [ "$launch" = "$expected" ] || fail "no-profile claude launch did not use the canonical launch kind"$'\n'"expected: $expected"$'\n'"actual:   $launch"
+  # Run the line: what a search by pattern sees is the arguments it expands to.
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$CASE_DIR/claude"
+  chmod +x "$CASE_DIR/claude"
+  printf 'never run pkill -f chrome-devtools\n' >> "$HOME_DIR/data/$id/brief.md"
+  argv=$(PATH="$CASE_DIR:$PATH" bash -c "$launch")
+  assert_contains "$argv" "launch-brief: Read the brief at $HOME_DIR/data/$id/brief.md and follow it exactly." "the first message should name the brief"
+  assert_not_contains "$argv" "chrome-devtools" "the brief's text reached the worker's command line"
   pass "no --model/--effort records defaults and types the claude launch instructions"
 }
 
@@ -964,7 +976,7 @@ test_claude_account_launches_under_its_folder() {
   launch=$(cat "$LAUNCH_LOG")
   # Claude Code prefers these inherited login variables over the folder's stored
   # login, so a named subscription's launch must clear them.
-  expected="CLAUDE_CONFIG_DIR='$dir' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' \"\$('${ROOT}/bin/fm-operational-input.sh' encode launch-brief < '$HOME_DIR/data/$id/brief.md')\""
+  expected="CLAUDE_CONFIG_DIR='$dir' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-$id' $(brief_arg "$HOME_DIR/data/$id/brief.md")"
   [ "$launch" = "$expected" ] || fail "named-subscription launch mismatch"$'\n'"expected: $expected"$'\n'"actual:   $launch"
   assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
   assert_grep "account=work" "$HOME_DIR/state/$id.meta" "meta missing account=work"
