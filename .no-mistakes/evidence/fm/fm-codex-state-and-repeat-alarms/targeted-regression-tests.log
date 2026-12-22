@@ -1,0 +1,11 @@
+ok - a busy worker under a wait it declared is reported once at the stuck limit as that wait, again after a steer, and as a wedge once firstmate holds it or the wait ends
+ok - a declared wait whose current state needs firstmate wakes once per state, not once per redrawn screen
+ok - a worker whose agent exited is reported once per current state, across redrawn screens and the wedge threshold, until it is relaunched
+exit=0
+
+ok - codex classifies unknown until a semantic source passes its verification gate
+ok - codex on herdr reads busy and idle from herdr's native state, and stays unknown at a prompt or on tmux
+exit=0
+
+# all fm-teardown-retire-record tests passed
+exit=0

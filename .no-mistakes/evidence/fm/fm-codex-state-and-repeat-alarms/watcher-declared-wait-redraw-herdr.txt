@@ -1,0 +1,21 @@
+## Idle declared wait (paused:), Codex at a prompt on a real Herdr lab pane (native 'blocked' -> state unknown) - CHANGE (c9a2595)
+crew-state: state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+[PASS] 1. first sight of a declared wait whose state absorbs nothing          expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+[PASS] 2. same declared wait, same facts, redrawn screen                      expected=quiet got=quiet
+[PASS] 3. same declared wait, redrawn again                                   expected=quiet got=quiet
+triage log:
+      [2026-12-22T19:16:42+0100] absorbed stale (paused, awaiting external, age 24s): fm-lab-nmtest-3092317-18479:w1:p1
+      [2026-12-22T19:16:43+0100] absorbed stale (paused, awaiting external, age 25s): fm-lab-nmtest-3092317-18479:w1:p1
+      [2026-12-22T19:16:44+0100] absorbed stale (paused, awaiting external, age 26s): fm-lab-nmtest-3092317-18479:w1:p1
+
+## Same rounds - BASE (028924a)
+crew-state: state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+[PASS] 1. first sight of a declared wait whose state absorbs nothing          expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+[FAIL] 2. same declared wait, same facts, redrawn screen                      expected=quiet got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+[FAIL] 3. same declared wait, redrawn again                                   expected=quiet got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+triage log:
+triage-log evidence (change): [2026-12-22T19:16:28+0100] absorbed non-terminal stale (declared wait, unchanged since firstmate was last shown it): fm-lab-nmtest-3092317-18479:w1:p1

@@ -1,0 +1,24 @@
+## Busy declared wait, Codex worker on a real Herdr lab pane (native state 'working') - CHANGE (c9a2595)
+crew-state: state: working · source: pane · harness busy (herdr-native)
+[PASS] 1. busy Codex worker under paused:, past the busy-turn bound           expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1 (busy past its turn bound, awaiting external - declared pause, not a wedge; confirm the wait still holds)
+      -> not reported as a wedge
+[PASS] 2. same busy declared wait, unchanged facts (12s, ~4 wedge checks)     expected=quiet got=quiet
+[PASS] 3. wait ended (working: line), pane still busy -> wedge bound returns  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1 (idle 4s, possible wedge, escalation 1)
+      -> reported as a possible wedge
+triage log:
+      [2026-12-22T19:15:25+0100] absorbed busy (no completed turn) wedge check (declared wait, unchanged since firstmate was last shown it): fm-lab-nmtest-3092317-18479:w1:p1
+      [2026-12-22T19:15:28+0100] absorbed busy (no completed turn) wedge check (declared wait, unchanged since firstmate was last shown it): fm-lab-nmtest-3092317-18479:w1:p1
+      [2026-12-22T19:15:31+0100] absorbed busy (no completed turn) wedge check (declared wait, unchanged since firstmate was last shown it): fm-lab-nmtest-3092317-18479:w1:p1
+
+## Same rounds - BASE (028924a)
+crew-state: state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+[PASS] 1. busy Codex worker under paused:, past the busy-turn bound           expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+      -> not reported as a wedge
+[PASS] 2. same busy declared wait, unchanged facts (12s, ~4 wedge checks)     expected=quiet got=quiet
+[PASS] 3. wait ended (working: line), pane still busy -> wedge bound returns  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w1:p1
+      -> not reported as a wedge
+triage log:

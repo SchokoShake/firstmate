@@ -1,0 +1,26 @@
+# Codex worker on a real Herdr herdr 0.9.5 lab session (fm-lab-nmtest-3092317-18479), pane w1:p1; state injected with 'herdr pane report-agent --agent codex'
+reported=working  herdr-native=working 
+  change (c9a2595): state: working · source: pane · harness busy (herdr-native)
+  base   (028924a): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+reported=idle     herdr-native=idle    
+  change (c9a2595): state: working · source: status-log · implementing
+  base   (028924a): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+reported=blocked  herdr-native=blocked 
+  change (c9a2595): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+  base   (028924a): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+reported=unknown  herdr-native=unknown 
+  change (c9a2595): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+  base   (028924a): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+reported=working  herdr-native=working 
+  change (c9a2595): state: working · source: pane · harness busy (herdr-native)
+  base   (028924a): state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+# Same Herdr codex worker, last status 'done: PR opened, waiting for review'
+reported=idle     change: state: done · source: status-log · PR opened, waiting for review
+                  base:   state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+reported=working  change: state: working · source: pane · harness busy (herdr-native)
+                  base:   state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+# Codex worker on tmux (isolated server, pane running a plain process named codex)
+fm-exited bash
+fm-cxt codex
+change: state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+base:   state: unknown · source: pane · harness state unavailable (unknown codex-unverified)

@@ -1,0 +1,25 @@
+## Exited worker on a real Herdr lab pane - CHANGE (c9a2595)
+crew-state: state: exited · source: pane · no agent in its Herdr pane
+[PASS] 1. first sight of the exited worker (working: line, no agent in pane)  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+[PASS] 2. same exit, pane redrawn                                             expected=quiet got=quiet
+[PASS] 3. same exit, pane redrawn again                                       expected=quiet got=quiet
+[PASS] 4. relaunched worker (spawn_gen s2) that exited again                  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+triage log:
+      [2026-12-22T19:14:22+0100] absorbed non-terminal stale (agent gone, already reported): fm-lab-nmtest-3092317-18479:w2:p1
+      [2026-12-22T19:14:23+0100] absorbed non-terminal stale timer reset: fm-lab-nmtest-3092317-18479:w2:p1
+      [2026-12-22T19:14:32+0100] absorbed non-terminal stale (agent gone, already reported): fm-lab-nmtest-3092317-18479:w2:p1
+      [2026-12-22T19:14:33+0100] absorbed non-terminal stale timer reset: fm-lab-nmtest-3092317-18479:w2:p1
+
+## Same rounds - BASE (028924a)
+crew-state: state: exited · source: pane · no agent in its Herdr pane
+[PASS] 1. first sight of the exited worker (working: line, no agent in pane)  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+[FAIL] 2. same exit, pane redrawn                                             expected=quiet got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+[FAIL] 3. same exit, pane redrawn again                                       expected=quiet got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+[PASS] 4. relaunched worker (spawn_gen s2) that exited again                  expected=wake  got=wake 
+      watcher: stale: fm-lab-nmtest-3092317-18479:w2:p1
+triage log:
