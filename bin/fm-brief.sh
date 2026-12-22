@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Scaffold a crewmate brief or persistent secondmate charter at
 # data/<task-id>/brief.md under the active firstmate home.
-# For ordinary tasks, the standard Setup/Rules/Definition-of-done contract is
-# filled in. Firstmate then replaces the {TASK} placeholder with the task
-# description, acceptance criteria, and context, and may adjust other sections
-# when the task genuinely deviates (e.g. working an existing external PR instead
-# of shipping a new one).
-# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab]
+# For ships and scouts replace the standalone {TASK} line with the captain's
+# own words and the behaviour they accepted. For routine work without a direct
+# request say so and name its source and authorized outcome. Put only your
+# added context, constraints and hypotheses under Firstmate's interpretation.
+# Leave that heading in place even when you have nothing to add.
+# Stop on any preparation error. Trying to overwrite a brief closes fresh
+# dispatch for that id. Use a new id for new work, fm-control for a relaunch.
+# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab] [--ci-absent <local-evidence>]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --lookout-review [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --scout [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #        fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
+#        fm-brief.sh --validation-step [--ci-absent <local-evidence>]
 #        fm-brief.sh --lookout-review-step
+#   For no-mistakes, confirm the repository and target branch's CI at intake.
+#   Use --ci-absent only for a confirmed absence of checks with an authorized
+#   per-run skip. Supply the approved local verification as its argument.
+#   --validation-step prints the same handoff for a promoted scout.
 #   --pr-decisions prints the "Decisions in your PR" section a ship brief of that
 #   mode carries and writes nothing; it is how a promoted scout, which has no ship
 #   brief, gets the same instruction (bin/fm-promote.sh points at it).
@@ -82,7 +89,7 @@
 # "Decisions in your PR" section: a pointer to Lookout's record-decisions skill,
 # which owns the PR body's `## Decisions` rules, plus how that body gets the
 # section in this mode. In no-mistakes mode the pipeline writes the body, so the
-# worker inserts the section into the live PR after CI is green and restores it
+# worker inserts the section into the live PR before reporting it and restores it
 # after any later run that regenerates the body; it stays out of --intent, which
 # is review criteria, not the worker's own choices.
 # Both crewmate scaffolds carry two standing commit-hygiene rules that survive the per-repo
@@ -137,6 +144,10 @@ esac
 
 # shellcheck source=bin/fm-marker-lib.sh
 . "$SCRIPT_DIR/fm-marker-lib.sh"
+# shellcheck source=bin/fm-brief-lib.sh
+. "$SCRIPT_DIR/fm-brief-lib.sh"
+# shellcheck source=bin/fm-pr-lib.sh
+. "$SCRIPT_DIR/fm-pr-lib.sh"
 # shellcheck source=bin/fm-classify-lib.sh
 . "$SCRIPT_DIR/fm-classify-lib.sh"
 PAUSED_VERB=${FM_CLASSIFY_PAUSED_VERB:-$FM_CLASSIFY_PAUSED_VERB_DEFAULT}
@@ -170,6 +181,8 @@ HERDR_LAB=0
 NO_PROJECTS=0
 STACK=0
 PR_DECISIONS=0
+VALIDATION_STEP=0
+unset LOCAL_EVIDENCE
 LOOKOUT_REVIEW=0
 LOOKOUT_REVIEW_STEP=0
 MODE=
@@ -183,6 +196,7 @@ for a in "$@"; do
     esac
     case "$want_value" in
       mode) MODE=$a; MODE_SET=1 ;;
+      ci-absent) LOCAL_EVIDENCE=$a ;;
       *) echo "error: internal parser state for --$want_value" >&2; exit 1 ;;
     esac
     want_value=
@@ -194,6 +208,9 @@ for a in "$@"; do
     --herdr-lab) HERDR_LAB=1 ;;
     --stack) STACK=1 ;;
     --pr-decisions) PR_DECISIONS=1 ;;
+    --validation-step) VALIDATION_STEP=1 ;;
+    --ci-absent) want_value=ci-absent ;;
+    --ci-absent=*) LOCAL_EVIDENCE=${a#--ci-absent=} ;;
     --lookout-review) LOOKOUT_REVIEW=1 ;;
     --lookout-review-step) LOOKOUT_REVIEW_STEP=1 ;;
     --no-projects) NO_PROJECTS=1 ;;
@@ -207,6 +224,21 @@ for a in "$@"; do
   esac
 done
 [ -z "$want_value" ] || { echo "error: --$want_value requires a value" >&2; exit 1; }
+
+if [ "$VALIDATION_STEP" -eq 1 ]; then
+  if [ "$KIND" != ship ] || [ "${#POS[@]}" -gt 0 ] || (( MODE_SET || HERDR_LAB || NO_PROJECTS || STACK || PR_DECISIONS || LOOKOUT_REVIEW || LOOKOUT_REVIEW_STEP )); then
+    echo "error: --validation-step accepts only --ci-absent <local-evidence>" >&2
+    exit 1
+  fi
+  MODE=no-mistakes
+  MODE_SET=1
+fi
+if [ "${LOCAL_EVIDENCE+x}" ]; then
+  if [ "$MODE" != no-mistakes ] || [ "$PR_DECISIONS" -eq 1 ] || [[ "$LOCAL_EVIDENCE" != *[![:space:]]* ]]; then
+    echo "error: --ci-absent requires approved local evidence for no-mistakes" >&2
+    exit 1
+  fi
+fi
 
 # --lookout-review-step prints the one section and needs no mode: the step is the
 # same for every PR it can apply to, which is a single direct-PR one.
@@ -306,7 +338,7 @@ EOF
     ;;
   *) IFS= read -r -d '' DECISIONS_WHERE <<'EOF' || true
 The pipeline writes the PR body, and `--intent` is review criteria rather than your own choices, so keep the section out of `--intent` and add it to the PR yourself.
-When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+Before reporting the PR ready, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
 Change nothing else in the body: checks and later runs read the no-mistakes signature and the hidden attestation comment in it.
 A later pipeline run rewrites the body, so check the section after every later run and restore it if it is gone.
 EOF
@@ -317,6 +349,38 @@ fi
 if [ "$PR_DECISIONS" -eq 1 ]; then
   printf '%s\n' "$DECISIONS_SECTION"
   exit 0
+fi
+
+if [ "$MODE" = no-mistakes ]; then
+  IFS= read -r -d '' HANDOFF <<'EOF' || true
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.
+EOF
+  if [ -n "${LOCAL_EVIDENCE:-}" ]; then
+    IFS= read -r -d '' FINISH <<EOF || true
+Firstmate confirmed no CI for this repository and target branch.
+Use \`--skip=ci\` for this run only and verify the final PR head locally as approved below.
+$LOCAL_EVIDENCE
+If the target or checks differ, stop and report \`needs-decision:\` before proceeding.
+Required checks always block delivery until they pass.
+Once the remaining pipeline passes, the PR is open and local verification passes, append \`done: PR {url} CI absent, skipped - local verification passed: {evidence}\` and stop.
+EOF
+  else
+    IFS= read -r -d '' FINISH <<'EOF' || true
+Before starting validation, confirm checks apply to this repository and target branch.
+If CI is absent, uncertain, entirely skipped or unexpectedly fails to register, stop and report `needs-decision:` for firstmate to confirm the gate and local evidence.
+Never infer a skip from an empty check list or wait indefinitely.
+Pending, missing or failed required checks block delivery.
+When /no-mistakes confirms the current PR head passed its checks, report the PR and stop without waiting for merge.
+Use `done: PR {url} checks green` only if all checks ran and passed.
+If only optional checks were skipped, use `done: PR {url} passed {names}, skipped {names}` and never call skipped checks green.
+EOF
+  fi
+  if [ "$VALIDATION_STEP" -eq 1 ]; then
+    printf '%s%s' "$HANDOFF" "$FINISH"
+    exit 0
+  fi
 fi
 
 # The Lookout review section, defined once for the --lookout-review ship brief and
@@ -352,7 +416,14 @@ if [ "$KIND" = lookout-review-step ]; then
   printf '%s\n' "$LOOKOUT_REVIEW_SECTION"
   exit 0
 fi
-ID=${POS[0]}
+ID=${POS[0]:-}
+fm_task_id_creation_valid "$ID" || { echo "error: invalid task id" >&2; exit 2; }
+BRIEF="$DATA/$ID/brief.md"
+if [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; then
+  [ "$KIND" = secondmate ] || fm_brief_record "$BRIEF" closed
+  echo "error: $BRIEF already exists; choose a fresh task id for new work" >&2
+  exit 1
+fi
 
 if [ "$KIND" = secondmate ] && [ "$HERDR_LAB" -eq 1 ]; then
   echo "error: --herdr-lab applies only to crewmate ship or scout briefs" >&2
@@ -400,8 +471,6 @@ EOF
 STANDARDS_BLOCK=$'\n\n'"$STANDARDS_BLOCK"$'\n'"$STANDARDS"
 fi
 
-BRIEF="$DATA/$ID/brief.md"
-[ -e "$BRIEF" ] && { echo "error: $BRIEF already exists" >&2; exit 1; }
 mkdir -p "$DATA/$ID"
 
 shell_quote() {
@@ -544,6 +613,27 @@ fi
 
 REPO=${POS[1]}
 
+write_crew_brief() {
+  local rendered
+  rendered=$(cat)
+  if [[ "$rendered" != *'{TASK}'* || "$rendered" = *'{TASK}'*'{TASK}'* ]]; then
+    echo "error: the scaffold must contain exactly one {TASK} slot; check the worker standards and other inputs" >&2
+    exit 1
+  fi
+  (set -o noclobber; printf '%s\n' "$rendered" > "$BRIEF")
+  fm_brief_record "$BRIEF" "$KIND $ID"
+}
+
+IFS= read -r -d '' TASK_SECTION <<EOF || true
+# Task
+$FM_REQUEST_HEADING
+{TASK}
+
+$FM_NOTES_HEADING
+This section gives firstmate's reading of the request. You may challenge it with a reason.
+EOF
+TASK_SECTION=${TASK_SECTION%$'\n'}
+
 if [ "$HERDR_LAB" -eq 1 ]; then
 HERDR_LAB_HELPER=$(shell_quote "$FM_ROOT/bin/fm-herdr-lab.sh")
 # shellcheck disable=SC2016  # single quotes are deliberate: these lines are literal brief text whose backtick-wrapped $(...) and "$HERDR_LAB_SESSION" snippets must reach the reading agent verbatim, not expand at scaffold time; only the '"$VAR"' break-outs interpolate.
@@ -570,7 +660,7 @@ HERDR_SECTION=$(printf '%s\n' \
 else
 IFS= read -r -d '' HERDR_SECTION <<'EOF' || true
 # Herdr lifecycle declaration - NOT ENABLED
-**HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `{TASK}` later.
+**HARD SAFETY GATE:** this scaffold cannot inspect the task text added later.
 If the task will start, stop, delete, restart, profile, or otherwise drive Herdr lifecycle behavior, stop and regenerate the brief with `--herdr-lab` before dispatch.
 Do not add Herdr lifecycle commands to this unguarded brief by hand.
 EOF
@@ -578,11 +668,10 @@ HERDR_SECTION=${HERDR_SECTION%$'\n'}
 fi
 
 if [ "$KIND" = scout ]; then
-cat > "$BRIEF" <<EOF
+write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
 
-# Task
-{TASK}
+$TASK_SECTION
 
 $HERDR_SECTION
 
@@ -711,13 +800,11 @@ EOF
     IFS= read -r -d '' DOD <<EOF || true
 # Definition of done
 Delivery contract: mode=no-mistakes
-The task is complete only when committed on your branch.
-When you believe it is complete, append \`done: {summary}\` to the status file and stop.
-Firstmate will then instruct you to run /no-mistakes to validate and ship a PR.
-
+$HANDOFF$FINISH
 You drive no-mistakes by responding to its gates, not by implementing fixes.
 Follow the guidance no-mistakes itself provides for the mechanics: it loads when you invoke /no-mistakes, and \`no-mistakes axi run --help\` plus the \`help\` lines in each \`axi\` response are authoritative and version-matched to the installed binary.
 When starting no-mistakes, make \`--intent\` preserve all relevant content from this brief's \`# Task\` section plus every later accepted Firstmate requirement, clarification, constraint, exclusion, and supersession, carrying only each requirement's current accepted form; retain direct requirements instead of substituting a diff summary, and exclude generic operational, status, delivery, and other scaffold boilerplate unless it is task-specific.
+Keep hypotheses distinct from accepted requirements.
 Do not hand-edit, commit, or fix findings yourself while a run is active - the pipeline applies every fix.
 
 Two firstmate-specific rules layer on top of that guidance:
@@ -734,8 +821,6 @@ Superseded run: only when firstmate relays a captain instruction that completely
 4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
 
 $SCREENSHOTS
-
-After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), append \`done: PR {url} checks green\` and stop. You are finished.
 EOF
     ;;
 esac
@@ -768,11 +853,10 @@ DECISIONS_BLOCK=
 LOOKOUT_REVIEW_BLOCK=
 [ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="$LOOKOUT_REVIEW_SECTION"$'\n\n'
 
-cat > "$BRIEF" <<EOF
+write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
 
-# Task
-{TASK}
+$TASK_SECTION
 
 $HERDR_SECTION
 

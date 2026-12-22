@@ -186,6 +186,10 @@
 #   default-branch commit when safe; skipped syncs warn and launch unchanged.
 #   Ship/scout spawns refuse to launch unless the resolved task path is a real
 #   git worktree root distinct from the primary project checkout.
+#   A fresh ship or scout also needs a filled brief for that task. Empty requests,
+#   standalone {TASK} slots, a failed overwrite and a previous dispatch refuse
+#   launch. Saved older briefs can still launch without the new section headings.
+#   Use fm-control for an intentional relaunch, including a promoted scout.
 #   Before a fresh ship or scout worker starts, its clean task worktree fetches
 #   origin, resolves the current remote default branch, and resets to its tip.
 #   An unreachable origin, unresolved default branch, or non-clean worktree
@@ -2075,6 +2079,11 @@ else
   BRIEF="$DATA/$ID/brief.md"
 fi
 [ -f "$BRIEF" ] || { echo "error: no brief at $BRIEF" >&2; exit 1; }
+if [ "$KIND" != secondmate ] && [ "$RESUME_SESSION_SET" -eq 0 ]; then
+  # shellcheck source=bin/fm-brief-lib.sh
+  . "$SCRIPT_DIR/fm-brief-lib.sh"
+  fm_brief_check "$BRIEF" "$KIND" "$ID" "$RELAUNCH"
+fi
 
 delivery_rigor_rank() {  # <mode> -> 3 (most rigor) .. 1 (least); 0 = not a task mode
   case "$1" in
@@ -3285,6 +3294,9 @@ preserve_relaunch_meta() {
 } > "$SPAWN_META_PATH"
 # The published record owns the lease from here on; teardown returns it.
 [ "$RELAUNCH" -eq 1 ] || SPAWN_LEASE_RETURN_ON_ABORT=0
+if [ "$RELAUNCH" -eq 0 ] && [ "$KIND" != secondmate ]; then
+  fm_brief_record "$BRIEF" closed
+fi
 if [ "$RELAUNCH" -eq 1 ]; then
   SPAWN_META_PUBLISH_STARTED=1
   mv -f "$SPAWN_META_TMP" "$STATE/$ID.meta"

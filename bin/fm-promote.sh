@@ -7,8 +7,9 @@
 # intended fix changes, create branch fm/<task-id>, run the colleague check a
 # bin/fm-brief.sh ship brief carries, implement, repeat that check just before
 # delivering, give a PR-based delivery the PR Decisions section that
-# `bin/fm-brief.sh --pr-decisions` prints, then report done according to this
-# task's delivery mode).
+# `bin/fm-brief.sh --pr-decisions` prints, then report according to this mode).
+# For no-mistakes include the handoff from fm-brief.sh --validation-step,
+# supplying --ci-absent with the approved evidence when applicable.
 # A scout records no delivery posture, so promotion is where this task's delivery
 # contract is decided: --mode and --yolo are REQUIRED and written into the meta
 # alongside the kind= flip. Firstmate resolves both at promotion time, having just
@@ -138,7 +139,11 @@ HOME_Q=$(printf '%q' "$FM_HOME")
 # owner is bin/fm-brief.sh, so the worker prints it rather than receiving a copy.
 DECISIONS_STEP=
 [ "$MODE" = local-only ] || DECISIONS_STEP=" give the PR body the Decisions section that $FM_ROOT/bin/fm-brief.sh --pr-decisions --mode $MODE prints;"
-REVIEW_STEP=
-[ "$LOOKOUT_REVIEW" -eq 0 ] || REVIEW_STEP=" once the PR is open, run the Lookout review that $FM_ROOT/bin/fm-brief.sh --lookout-review-step prints, whose last step is your done line;"
+FINISH="report done"
+if [ "$MODE" = no-mistakes ]; then
+  FINISH="follow the handoff printed by $FM_ROOT/bin/fm-brief.sh --validation-step"
+elif [ "$LOOKOUT_REVIEW" -eq 1 ]; then
+  FINISH="once the PR is open, run the Lookout review that $FM_ROOT/bin/fm-brief.sh --lookout-review-step prints, whose last step is your done line; report done"
+fi
 echo "promoted $ID to ship mode=$MODE yolo=$YOLO (teardown protection restored)"
-echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP$REVIEW_STEP report done>'"
+echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP $FINISH>'"

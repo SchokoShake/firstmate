@@ -332,6 +332,9 @@ test_relaunch_does_not_repeat_the_lookout_review_notice() {
   local dir out rc
   dir=$(new_case lookout-notice rl40)
   add_ship_task "$dir" rl40 claude
+  if FM_HOME="$dir/home" "$ROOT/bin/fm-brief.sh" rl40 proj --mode direct-PR >/dev/null 2>&1; then
+    fail "a fresh scaffold replaced a running task's instructions"
+  fi
   sed -i.bak 's/^mode=no-mistakes$/mode=direct-PR/' "$dir/home/state/rl40.meta" && rm -f "$dir/home/state/rl40.meta.bak"
   printf '%s\n' '- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)' > "$dir/home/data/projects.md"
   out=$(run_control "$dir" rl40 relaunch --note "promoted scout, still mid-fix"); rc=$?

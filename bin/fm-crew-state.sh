@@ -45,8 +45,8 @@
 #      the PR open and unmonitored) -> blocked. EXCEPT: while
 #      the active step is ci, `axi status` alone cannot tell "still waiting on
 #      checks" from "checks green, waiting on merge" (see nm_ci_checks_state) -
-#      a ci-step log-tail check overrides working -> done once checks read
-#      green, so a green PR is never silently read as still-validating.
+#      a ci-step log-tail check distinguishes passed checks from a terminal
+#      no-checks report. Both are done, only a pass is green.
 #   3. Reconcile the status log: if its last line says needs-decision/blocked but
 #      the run-step shows the run moved on, the log is deterministically stale and
 #      is flagged superseded. A genuinely parked run plus a needs-decision log
@@ -304,7 +304,8 @@ nm_ci_checks_state() {
     | grep -E 'CI checks passed|no CI checks reported - still monitoring|no CI checks reported yet|checks failed|issues detected|CI checks running|base branch advanced.*re-arming CI monitor timeout' \
     | tail -1)
   case "$marker" in
-    *"checks passed"*|*"no CI checks reported - still monitoring"*) printf 'green' ;;
+    *"checks passed"*) printf 'green' ;;
+    *"no CI checks reported - still monitoring"*) printf 'absent' ;;
     *"no CI checks reported yet"*|*"checks failed"*|*"issues detected"*|*"CI checks running"*|*"base branch advanced"*"re-arming CI monitor timeout"*) printf 'not-ready' ;;
     *) printf 'unknown' ;;
   esac
@@ -393,6 +394,9 @@ if [ "$HAVE_RUN" = 1 ]; then
           if [ "$CI_LOG_STATE" = green ]; then
             RUN_STATE="done"
             RUN_DETAIL="checks green: PR ready for review (still monitoring for merge/close)"
+          elif [ "$CI_LOG_STATE" = absent ]; then
+            RUN_STATE="done"
+            RUN_DETAIL="no CI checks reported (still monitoring for merge/close)"
           fi
           ;;
         fixing)
