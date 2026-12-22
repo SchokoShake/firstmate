@@ -169,7 +169,7 @@ Runtime auto-detection is innermost-first: `$TMUX` wins over `HERDR_ENV=1`, whic
 Unknown backend names fail loudly.
 For compatibility, default tmux tasks do not write `backend=tmux`; every reader treats a missing `backend=` field as `tmux`.
 `fm-watch.sh` decides each window's busy state through the semantic contract above rather than by polling the backend for rendered text.
-Herdr's native `agent.get` verdict also participates: a native `busy` is accepted when the task has no record of its own, and a native `idle` ends only a Claude busy record left behind by an interrupted turn ([`herdr-backend.md`](herdr-backend.md#current-transport-behavior)).
+Herdr's native `agent.get` verdict also participates: a native `busy` is accepted when the task has no record of its own, and a native `idle` ends only a Claude busy record left behind by an interrupted turn, except that a native `idle` or `done` is also Codex's idle reading ([`herdr-backend.md`](herdr-backend.md#current-transport-behavior)).
 tmux, zellij, orca, and cmux expose no native busy primitive at all, so a task on those backends is classified purely from its adapter's own lifecycle record.
 That poll loop is still the default event source for backends with no native push events, so this stays an extraction of the abstraction rather than a watcher rewrite.
 For capable Herdr sessions, the same watcher replaces its terminal sleep with a bounded native event wait that immediately surfaces `blocked`; [Push events and polling fallback](herdr-backend.md#push-events-and-polling-fallback) owns the current mechanism and capability gates, while [runtime backend verification](verification/runtime-backends.md#native-blocked-event) owns the active evidence.
