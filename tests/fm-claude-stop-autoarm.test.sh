@@ -522,6 +522,44 @@ test_arms_for_logbook_board_need_without_inflight() {
   pass "auto-arm: an enabled logbook board arms the cycle even with no tasks in flight"
 }
 
+# Runs the hook as .claude/settings.json registers it for a turn that ended in an
+# API error, with a stub sleep that records the wait and can stand in for a
+# normal Stop arming meanwhile.
+test_failed_turn_waits_then_rearms() {
+  local dir command out status
+  command=$(jq -r '.hooks.StopFailure[]?.hooks[].command' "$ROOT/.claude/settings.json")
+  [ -n "$command" ] || fail "no hook is registered for a turn that ends in an API error"
+  dir=$(make_primary_dir "$TMP_ROOT/failed-turn")
+  : > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  mkdir "$dir/stub"
+  cat > "$dir/stub/sleep" <<'SH'
+#!/usr/bin/env bash
+[ -e "$FM_HOME/state/arm-ran" ] || printf '%s\n' "$1" > "$FM_HOME/state/waited"
+[ -z "${STOP_MEANWHILE:-}" ] || printf 'epoch=7 owner_pid=1 outcome=rewake updated_at=1\n' > "$FM_HOME/state/.claude-autoarm-epoch"
+SH
+  chmod +x "$dir/stub/sleep"
+  run_failed_turn() {
+    printf '%s\n' '{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"unknown"}' \
+      | env -u GROK_AGENT -u GROK_HOOK_EVENT -u FM_CLAUDE_TURN_FAILED_DELAY PATH="$dir/stub:$PATH" \
+        CLAUDE_PROJECT_DIR="$dir" FM_HOME="$dir" HOOK="$command" "$FAKE_CLAUDE" -c '
+          printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+          bash -c "$HOOK"
+        ' 2>&1
+  }
+
+  out=$(STOP_MEANWHILE=1 run_failed_turn); status=$?
+  expect_code 0 "$status" "a failed turn must stand down when a later turn end already armed"
+  [ ! -e "$dir/state/arm-ran" ] || fail "a failed turn armed beside the later turn end"
+  rm -f "$dir/state/waited"
+
+  out=$(run_failed_turn); status=$?
+  expect_code 2 "$status" "a failed turn must arm the watcher and rewake"
+  assert_contains "$out" "stale: fixture-win actionable" "the failed turn's rewake must carry the arm's reason line"
+  [ "$(cat "$dir/state/waited" 2>/dev/null)" = 300 ] || fail "a failed turn must space out retries before arming"
+  pass "auto-arm: a turn that ends in an API error waits, then arms and rewakes unless a later turn did"
+}
+
 test_single_flight_admits_exactly_one_owner() {
   local dir rc1 rc2 count
   dir=$(make_primary_dir "$TMP_ROOT/single-flight")
@@ -606,6 +644,7 @@ test_benign_cycle_end_with_live_watcher_is_silent
 test_positive_recovery_budget_contention_preserves_episode
 test_arms_for_x_mode_poll_need_without_inflight
 test_arms_for_logbook_board_need_without_inflight
+test_failed_turn_waits_then_rearms
 test_single_flight_admits_exactly_one_owner
 test_need_vanished_mid_cycle_closes_quietly
 test_afk_mid_cycle_suppresses_rewake

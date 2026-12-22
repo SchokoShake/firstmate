@@ -4,8 +4,10 @@
 # Registered in tracked .claude/settings.json as a Stop command hook with
 # "asyncRewake": true and an explicit multi-hour timeout. Claude Code fires it
 # in the background on EVERY Stop of a Claude primary session, with no
-# deduplication across firings. It owns routine tokenless watcher continuity
-# for Claude primaries (main home and marked secondmate homes):
+# deduplication across firings. A turn that ends in an API or network error
+# fires StopFailure instead of Stop, so the hook is also registered there, with
+# --turn-failed. It owns routine tokenless watcher continuity for Claude
+# primaries (main home and marked secondmate homes):
 #
 #   - Scope: only a genuine primary checkout (plain checkout or validly marked
 #     secondmate home) with AGENTS.md, bin/, and the effective state dir - the
@@ -26,6 +28,11 @@
 #     lock (state/.claude-autoarm.lock) admits exactly one owner; every other
 #     concurrent firing exits 0 without translating, which keeps one event
 #     epoch on exactly one recovery turn.
+#   - Failed turns: while the API is down, every rewake ends in the next
+#     StopFailure within a second. --turn-failed therefore waits
+#     FM_CLAUDE_TURN_FAILED_DELAY seconds (default 300) before the identity,
+#     AFK, and need gates, holding no lock, so a normal Stop meanwhile arms at
+#     once and the waiting firing then exits.
 #   - Foreground arm: the owner runs bin/fm-watch-arm.sh in the FOREGROUND of
 #     this hook-owned process tree (never shell &); Claude owns the process
 #     group, so its timeout/session teardown kills arm and watcher together.
@@ -97,6 +104,13 @@ fm_hook_payload_is_foreign_host "$PAYLOAD" && exit 0
 
 # --- scope: genuine primary checkout only -----------------------------------
 fm_primary_scope_matches "$FM_ROOT" "$STATE" || exit 0
+
+# --- failed turn: space out retries (header "Failed turns") ------------------
+if [ "${1:-}" = --turn-failed ]; then
+  EPOCH_BEFORE=$(cat "$EPOCH" 2>/dev/null || true)
+  sleep "${FM_CLAUDE_TURN_FAILED_DELAY:-300}"
+  [ "$(cat "$EPOCH" 2>/dev/null || true)" = "$EPOCH_BEFORE" ] || exit 0
+fi
 
 # --- identity: only the lock-owning session's hooks may arm ------------------
 # A prior session may have died after leaving its numeric harness pid in .lock.

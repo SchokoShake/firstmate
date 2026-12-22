@@ -261,7 +261,7 @@ autoarm_owns_recovery() {
   fm_watcher_healthy "$STATE" "$WATCH" "$GRACE" "$FM_HOME" && return 0
   pid=$(cat "$OWNER_LOCK/pid" 2>/dev/null || true)
   role=$(fm_lock_role "$OWNER_LOCK" 2>/dev/null || true)
-  if fm_pid_alive "$pid" && [ "$role" = autoarm ]; then
+  if fm_lock_holder_alive "$OWNER_LOCK" "$pid" && [ "$role" = autoarm ]; then
     [ ! -e "$FAILURE_NOTICE" ] || budget_account_current_epoch || true
     return 0
   fi
@@ -300,7 +300,7 @@ terminal_fail_open() {
   if ! fm_lock_try_acquire "$OWNER_LOCK"; then
     pid=$(cat "$OWNER_LOCK/pid" 2>/dev/null || true)
     role=$(fm_lock_role "$OWNER_LOCK" 2>/dev/null || true)
-    if fm_pid_alive "$pid" && [ "$role" = autoarm ]; then
+    if fm_lock_holder_alive "$OWNER_LOCK" "$pid" && [ "$role" = autoarm ]; then
       return 2
     fi
     return 1

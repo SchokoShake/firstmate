@@ -891,7 +891,7 @@ test_tracked_claude_entries_inert_under_grok() {
       || fail "tracked entry for $target ran under a legacy GROK_AGENT environment"
   done < <(jq -r '.hooks[][].hooks[].command' "$ROOT/.claude/settings.json")
 
-  [ "$guarded" -eq 6 ] || fail "expected 6 grok-guarded tracked entries, saw $guarded"
+  [ "$guarded" -eq 7 ] || fail "expected 7 grok-guarded tracked entries, saw $guarded"
   [ "$unguarded" -eq 1 ] || fail "expected 1 documented unguarded tracked entry, saw $unguarded"
   pass "tracked .claude/settings.json entries: $guarded inert under grok, the documented subagent exception still armed, all live under Claude"
 }
@@ -1334,6 +1334,21 @@ test_hook_claude_mode_allows_when_autoarm_owner_alive() {
   assert_present "$dir/state/.claude-autoarm-failure-notified" "live auto-arm owner cleared the failure episode"
   assert_absent "$dir/state/.claude-autoarm-failure-alarmed" "live automatic continuation emitted the attended fail-open alarm"
   pass "fm-turnend-guard --claude: a live arming epoch advances once and repeated observation is idempotent"
+}
+
+test_hook_claude_mode_blocks_on_autoarm_lock_of_reused_pid() {
+  local dir pid status
+  dir=$(make_primary_dir "$TMP_ROOT/hook-claude-reused-owner")
+  : > "$dir/state/task1.meta"
+  sleep 60 &
+  pid=$!
+  record_autoarm_owner "$dir" "$pid"
+  printf 'linux-starttime=1\n' > "$dir/state/.claude-autoarm.lock/pid-start"
+  run_hook_claude "$dir" false >/dev/null; status=$?
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  expect_code 2 "$status" "--claude mode must not take a program that reused the owner's pid for the auto-arm"
+  pass "fm-turnend-guard --claude: a leftover auto-arm lock whose pid was reused proves no recovery"
 }
 
 test_hook_claude_mode_repeated_failed_to_arming_interleavings_reach_fail_open() {
@@ -1806,6 +1821,7 @@ test_hook_claude_mode_reblocks_stop_hook_active_when_unhealthy
 test_hook_claude_mode_reblocks_x_mode_without_tasks
 test_hook_claude_mode_reblocks_logbook_without_tasks
 test_hook_claude_mode_allows_when_autoarm_owner_alive
+test_hook_claude_mode_blocks_on_autoarm_lock_of_reused_pid
 test_hook_claude_mode_repeated_failed_to_arming_interleavings_reach_fail_open
 test_hook_claude_mode_terminal_boundary_excludes_starting_owner
 test_hook_claude_mode_allows_on_fresh_rewake_epoch

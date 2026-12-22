@@ -6,7 +6,10 @@
 # session lock can run fm-session-start.sh first; session start reclaims the
 # dead owner; at least two tokenless auto-arm and rewake cycles then complete
 # with zero model-issued arm commands; and the cooperative guard consumes no
-# forced continuation while the hook's launch is healthy.
+# forced continuation while the hook's launch is healthy. An interactive session
+# whose every turn ends in a connection error then proves the StopFailure entry
+# still arms and rewakes, because Claude Code's hook documentation says that
+# event's output is ignored. That phase reaches no model.
 # The project and FM_HOME are isolated; Claude keeps using its existing managed
 # authentication. No live fleet home, worktree, or session is touched.
 # shellcheck disable=SC2016 # the model, not this test shell, reads the prompt text
@@ -25,15 +28,19 @@ fail() {
 }
 
 command -v claude >/dev/null 2>&1 || fail "claude not found"
+command -v tmux >/dev/null 2>&1 || fail "tmux not found"
 
 LAB="$ROOT/.claude-autoarm-live-e2e.$$"
 PROJECT="$LAB/project"
 HOME_DIR="$LAB/fmhome"
 LIVE_OWNER_HOME="$LAB/live-owner-home"
+FAILED_HOME="$LAB/failed-turn-home"
+SOCKET="fm-autoarm-live-$$"
 TRANSCRIPT="$LAB/claude.jsonl"
 CLAUDE_VERSION=$(claude --version)
 
 cleanup() {
+  tmux -L "$SOCKET" kill-server >/dev/null 2>&1 || true
   rm -rf "$LAB"
 }
 trap cleanup EXIT
@@ -93,14 +100,14 @@ printf 'watcher: started pid=%s (beacon fresh)\n' "$$"
 printf 'stale: fixture-rapid-%s\n' "$N"
 exit 0
 SH
-# Drain fixture: session start invokes it once, then the model invokes it once
-# per rewake. The third total drain ends the in-flight need after two complete
-# Stop-owned cycles.
+# Drain fixture: session start invokes it twice, from the SessionStart hook and
+# from the model, then the model invokes it once per rewake. The fourth total
+# drain ends the in-flight need after two complete Stop-owned cycles.
 cat > "$PROJECT/bin/fm-wake-drain.sh" <<'SH'
 #!/usr/bin/env bash
 N=$(cat "$FM_HOME/state/drain-count" 2>/dev/null || echo 0); N=$((N+1)); echo "$N" > "$FM_HOME/state/drain-count"
 echo "drain-run=$N" >> "$FM_HOME/state/drain-ran"
-if [ "$N" -ge 3 ]; then
+if [ "$N" -ge 4 ]; then
   rm -f "$FM_HOME/state/task.meta"
 fi
 printf 'stale: fixture-rapid drained\n'
@@ -118,7 +125,7 @@ PROMPT='Run exactly `bin/fm-session-start.sh` with Bash as your first tool call.
 ARM_RUNS=$(wc -l < "$HOME_DIR/state/arm-ran" 2>/dev/null | tr -d ' ')
 [ "$ARM_RUNS" = 2 ] || fail "expected exactly 2 hook-owned arm cycles, got $ARM_RUNS: $(cat "$HOME_DIR/state/arm-ran" 2>/dev/null)"
 DRAIN_RUNS=$(wc -l < "$HOME_DIR/state/drain-ran" 2>/dev/null | tr -d ' ')
-[ "$DRAIN_RUNS" = 3 ] || fail "expected one session-start drain plus two model wake drains, got $DRAIN_RUNS drains"
+[ "$DRAIN_RUNS" = 4 ] || fail "expected two session-start drains plus two model wake drains, got $DRAIN_RUNS drains"
 REWAKES=$(grep -c 'Stop hook feedback' "$TRANSCRIPT" 2>/dev/null || true)
 [ "$REWAKES" -ge 2 ] || fail "expected at least 2 exit-2 rewake deliveries, got $REWAKES"
 grep -q 'stale: fixture-rapid-1' "$TRANSCRIPT" || fail "first rapid rewake reason missing from the transcript"
@@ -161,4 +168,39 @@ printf '%s\n' '{"session_id":"live-owner-control"}' \
 [ ! -s "$LAB/live-owner.out" ] && [ ! -s "$LAB/live-owner.err" ] || fail "competing Stop hook produced a rewake while another live session owned the home"
 wait "$LIVE_OWNER_PID"
 
-printf 'ok - Claude %s live E2E reclaimed a stale session lock through session start, completed two tokenless Stop-owned rewake cycles, and preserved the competing-live-owner boundary\n' "$CLAUDE_VERSION"
+# Failed turns: nothing listens on the API address, so every turn ends in
+# StopFailure. A second arm run needs the first one's rewake to have started a turn.
+printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/fm-lock.sh" >/dev/null\n' > "$PROJECT/bin/fm-sessionstart-run.sh"
+mkdir -p "$FAILED_HOME/state" "$FAILED_HOME/config" "$LAB/claude-config"
+printf 'project=fixture\n' > "$FAILED_HOME/state/task.meta"
+API_KEY=sk-ant-dummy-000000000000000000000000
+jq -n --arg key "${API_KEY: -20}" '{
+  hasCompletedOnboarding: true, theme: "dark",
+  customApiKeyResponses: {approved: [$key], rejected: []}
+}' > "$LAB/claude-config/.claude.json"
+env -i HOME="$LAB" PATH="$PATH" TERM=xterm-256color LANG=C.UTF-8 \
+  tmux -L "$SOCKET" -f /dev/null new-session -d -s failed -x 160 -y 50 -c "$PROJECT" \
+  env CLAUDE_CONFIG_DIR="$LAB/claude-config" FM_HOME="$FAILED_HOME" FM_CLAUDE_TURN_FAILED_DELAY=1 \
+  ANTHROPIC_API_KEY="$API_KEY" ANTHROPIC_BASE_URL=http://127.0.0.1:9 CLAUDE_CODE_MAX_RETRIES=0 DISABLE_AUTOUPDATER=1 claude \
+  || fail "could not start an interactive Claude session"
+for _ in $(seq 1 60); do
+  [ ! -s "$FAILED_HOME/state/.lock" ] || break
+  # The folder-trust prompt preselects "No, exit".
+  case "$(tmux -L "$SOCKET" capture-pane -p -t failed 2>/dev/null)" in
+    *'❯ Yes, I trust'*) tmux -L "$SOCKET" send-keys -t failed Enter ;;
+    *'Yes, I trust'*) tmux -L "$SOCKET" send-keys -t failed Down ;;
+  esac
+  sleep 0.5
+done
+sleep 3
+tmux -L "$SOCKET" send-keys -t failed -l 'say ahoy'
+sleep 1
+tmux -L "$SOCKET" send-keys -t failed Enter
+for _ in $(seq 1 60); do
+  [ "$(cat "$FAILED_HOME/state/arm-count" 2>/dev/null || echo 0)" -lt 2 ] || break
+  sleep 0.5
+done
+[ "$(cat "$FAILED_HOME/state/arm-count" 2>/dev/null || echo 0)" -ge 2 ] \
+  || fail "Claude $CLAUDE_VERSION did not arm and rewake after a turn that ended in an API error: $(tmux -L "$SOCKET" capture-pane -p -t failed)"
+
+printf 'ok - Claude %s live E2E reclaimed a stale session lock through session start, completed two tokenless Stop-owned rewake cycles, preserved the competing-live-owner boundary, and re-armed after API-error turns\n' "$CLAUDE_VERSION"
