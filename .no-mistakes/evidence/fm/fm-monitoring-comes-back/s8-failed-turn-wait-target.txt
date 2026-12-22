@@ -1,0 +1,14 @@
+StopFailure entry: [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-claude-stop-autoarm.sh --turn-failed
+Stop auto-arm entry: [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-claude-stop-autoarm.sh
+== W1: a normal Stop arms while a failed turn's firing is still waiting
+failed-turn firing exit 0 at t=4s
+at t=7s: arm processes running: 1  epoch: epoch=1 owner_pid=42 outcome=arming updated_at=1797948446
+  failed-turn firing output: []
+normal Stop firing exit 2 at t=8s
+  normal Stop firing rewake banner: check: rearm-resurface
+  watcher cycles recorded: 1
+== W2: default wait with no FM_CLAUDE_TURN_FAILED_DELAY set
+  3s after the failed turn: process tree under the hook:
+       1970    1968 bash bin/fm-claude-stop-autoarm.sh --turn-failed
+       1992    1970 sleep 300
+  arm processes: 0  epoch file: none  auto-arm lock: none

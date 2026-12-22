@@ -1,0 +1,18 @@
+== boot 1 (base-src code): a Claude Stop hook arms the watcher
+auto-arm hook pid: 6 (bash bin/fm-claude-stop-autoarm.sh )
+watcher pid: 99
+power cut: SIGKILL every process in boot 1
+leftover locks:
+  .claude-autoarm.lock/pid: 6
+  .claude-autoarm.lock/role: autoarm
+  .watch.lock/pid: 99
+== boot 2
+unrelated programs now hold pid 6 (sleep 600 ) and pid 99 (sleep 600 )
+-- turn end, synchronous guard: bin/fm-turnend-guard.sh --claude
+   exit 0; first lines:
+-- turn end, Stop auto-arm hook: bin/fm-claude-stop-autoarm.sh
+   exit 0; output:
+   watcher cycles recorded in state/.watch-cycle-exits.log after boot 2:  started over the leftover lock of pid 99
+   state/.claude-autoarm-epoch: epoch=1 owner_pid=6 outcome=arming updated_at=1797948203
+   unrelated programs still alive: yes
+RESULT: monitoring did NOT come back (guard exit 0, hook exit 0)

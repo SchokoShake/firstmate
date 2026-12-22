@@ -1,0 +1,27 @@
+== boot 1 (lab code: target-src)
+watcher: started pid=27 (beacon fresh)
+watcher pid in boot 1: 27  cmdline: bash cases/s3-target/home/bin/fm-watch.sh 
+power cut: SIGKILL every process in boot 1
+leftover state/.watch.lock after the power cut:
+  fm-home: {run-worktree}/.nm-l
+  pid: 27
+  pid-identity: linux-starttime=17463671 cmdline-hex=62617368002f686f6d652f6d65746f6f2f2e6e6f2d6
+  pid-start: linux-starttime=17463671
+  watcher-path: {run-worktree}/.nm-l
+PR-check migration markers removed: the migration runs before the watcher claims its lock
+== boot 2
+unrelated program now holds pid 27: sleep 600 
+fm-pr-check-migrate.sh --checks-safe exit=0
+first bin/fm-watch-arm.sh after the reboot said:
+  watcher: started pid=304 (beacon fresh)
+  check: rearm-resurface
+  arm exited 0
+watcher cycle ledger (state/.watch-cycle-exits.log), key fields:
+  watcher_pid=304 origin=started exit_code=0 reason=actionable-check lock_before=pid:304
+operator drained the wake () and ran: bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 115.1797947973.MUA3PS
+re-arm after handling that wake said:
+  watcher: started pid=977 (beacon fresh)
+  (arm still running: watching)
+state/.watch.lock/pid now: 977 (bash bin/fm-watch.sh )
+unrelated program pid 27 still alive: yes
+RESULT: monitoring came back

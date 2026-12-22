@@ -1,0 +1,46 @@
+registered hook events in this checkout's .claude/settings.json: ["PreToolUse","SessionStart","Stop","StopFailure"]
+session lock claimed by SessionStart: yes
+-- prompt sent at t=0; waiting for a watcher to come up
+watcher up after the failed turn: yes, pid 297 at t=5s
+process chain that armed it:
+       14      13 claude
+      171      14 bash bin/fm-claude-stop-autoarm.sh --turn-failed
+      275     171 bash bin/fm-watch-arm.sh
+      297     275 bash bin/fm-watch.sh
+      614     297 bash bin/fm-watch.sh
+-- screen after the failed turn:
+  |  ▝▝   ▝▝   cases/s7-target/project
+  | ▎ Auto mode is now Claude Code's default permission mode.
+  | ▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing, runs the
+  | ▎ ones it assesses as lower-risk, and blocks the rest.
+  | ▎ https://code.claude.com/docs/en/permission-modes
+  | ❯ say ahoy
+  | ∷ API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)
+  |                                                                                                                                             ◐ medium · /effort
+  | ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  | ❯ Send a message to try again
+  | ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  |   ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+-- a supervision event arrives while the API is still down
+   event queued at t=5s
+watcher cycles (state/.watch-cycle-exits.log): started_at relative to t=0, reason
+  cycle 1: started t=4s reason=actionable-check
+  cycle 2: started t=23s reason=actionable-check
+  cycle 3: started t=28s reason=actionable-check
+auto-arm epoch: epoch=6 owner_pid=1930 outcome=rewake updated_at=1797948361
+-- screen after the rewakes:
+  | ▎ ones it assesses as lower-risk, and blocks the rest.
+  | ▎ https://code.claude.com/docs/en/permission-modes
+  | ❯ say ahoy
+  | ∷ API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)
+  | ● Stop hook feedback
+  | ∷ API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)
+  | ● Stop hook feedback
+  | ∷ API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)
+  | ● Stop hook feedback
+  | ∷ API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)
+  | ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  | ❯ 
+  | ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  |   ⏵⏵ auto mode on (shift+tab to cycle)
+RESULT: monitoring came back after API-error turns (3 watcher cycles armed by StopFailure firings)

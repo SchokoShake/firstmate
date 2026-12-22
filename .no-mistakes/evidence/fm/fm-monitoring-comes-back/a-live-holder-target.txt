@@ -1,0 +1,15 @@
+== A1: a running watcher, then a second arm and a second watcher start
+  first arm: watcher: started pid=5331 (beacon fresh); lock pid-start: linux-starttime=17469561
+  second arm: watcher: attached pid=5331 (beacon 1s)
+  direct second bin/fm-watch.sh (exit 0): watcher: already running pid 5331
+  RESULT: lock still held by live pid 5331 (not taken)
+== A2: lock from before this change (pid-identity only) whose live holder has since exec'd another command
+  holder 6869 now runs: sleep 600 ; recorded identity: linux-starttime=17469739 cmdline-hex=62617368002d63002e20626...; pid-start file: absent
+  bin/fm-watch.sh exit 0: watcher: already running pid 6869
+  RESULT: lock still held by live pid 6869 (not taken)
+== A3: live pid with no start-time evidence at all (pid only)
+  bin/fm-watch.sh exit 0: watcher: already running pid 7325
+  RESULT: lock still held by live pid 7325 (not taken)
+== A4: live pid whose pid-start file is unreadable
+  bin/fm-watch.sh exit 0: watcher: already running pid 7325
+  RESULT: lock still held by live pid 7325 (not taken)

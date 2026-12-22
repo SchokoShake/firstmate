@@ -1,0 +1,26 @@
+== boot 1 (target-src code): a Claude Stop hook arms the watcher
+auto-arm hook pid: 5 (bash bin/fm-claude-stop-autoarm.sh )
+watcher pid: 99
+power cut: SIGKILL every process in boot 1
+leftover locks:
+  .claude-autoarm.lock/pid: 5
+  .claude-autoarm.lock/pid-start: linux-starttime=17485878
+  .claude-autoarm.lock/role: autoarm
+  .watch.lock/pid: 99
+  .watch.lock/pid-start: linux-starttime=17485888
+== boot 2
+unrelated programs now hold pid 5 (sleep 600 ) and pid 99 (sleep 600 )
+-- turn end, synchronous guard: bin/fm-turnend-guard.sh --claude
+   exit 2; first lines:
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━�
+     ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+     ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 1s ago).
+-- turn end, Stop auto-arm hook: bin/fm-claude-stop-autoarm.sh
+   exit 2; output:
+     firstmate watcher wake - one supervision event needs a handling turn now.
+     check: rearm-resurface
+     Run bin/fm-wake-handle.sh first, handle the wake, run its printed WAKE_ACK_REQUIRED command unless it printed SETTLED, and leave re-arming to this Stop hook - do NOT run bin/fm-watch-arm.sh.
+   watcher cycles recorded in state/.watch-cycle-exits.log after boot 2: 1 started over the leftover lock of pid 99
+   state/.claude-autoarm-epoch: epoch=3 owner_pid=408 outcome=rewake updated_at=1797948198
+   unrelated programs still alive: yes
+RESULT: monitoring came back (guard refused a blind turn end; auto-arm re-armed and rewoke)
