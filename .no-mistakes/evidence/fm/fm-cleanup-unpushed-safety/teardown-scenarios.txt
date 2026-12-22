@@ -1,0 +1,85 @@
+--- S1 commit pushed only to the local no-mistakes mirror
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S1 commit pushed only to the local no-mistakes mirror-change/wt has work not on any remote and not landed.
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S2 commit pushed to a fork remote (still published)
+  [change] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S3a indentation-only amend of squash-merged PR, no-mistakes mode
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S3a indentation-only amend of squash-merged PR, no-mistakes mode-change/wt has work not on any remote and not landed.
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S3b indentation-only amend of squash-merged PR, direct-PR mode
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S3b indentation-only amend of squash-merged PR, direct-PR mode-change/wt has work not on any remote and not landed.
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S4 pipeline rebase changed only context whitespace, PR merged
+  [change] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit e5f237b); treating the worktree's pre-rebase branch as landed
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S5 untracked file hidden by status.showUntrackedFiles=no
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S5 untracked file hidden by status.showUntrackedFiles=no-change/wt has uncommitted changes.
+      stderr: uncommitted changes present
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S6 PR squash-merged into integration branch origin holds
+  [change] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into integration (merge commit 4caaa93); treating the worktree's pre-rebase branch as landed
+  [base] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S6 PR squash-merged into integration branch origin holds-base/wt has work not on any remote and not landed.
+--- S7a PR reported merged into integration, origin has no integration
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7a PR reported merged into integration, origin has no integration-change/wt has work not on any remote and not landed.
+  [base] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7a PR reported merged into integration, origin has no integration-base/wt has work not on any remote and not landed.
+--- S7b PR reported merged into integration, merge commit not on origin/integration
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7b PR reported merged into integration, merge commit not on origin/integration-change/wt has work not on any remote and not landed.
+  [base] exit=1; worktree kept; task record kept; branch kept
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7b PR reported merged into integration, merge commit not on origin/integration-base/wt has work not on any remote and not landed.
+--- S8 normal post-merge flow, merged into main, gh offline after first proof
+  [change] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 9f8a035); treating the worktree's pre-rebase branch as landed
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 9f8a035); treating the worktree's pre-rebase branch as landed
+      gh call log (change run):
+        gh pr view https://github.com/example/repo/pull/7 --json state,headRefOid -q .state + "\t" + .headRefOid
+        gh pr view https://github.com/example/repo/pull/7 --json state,baseRefName,mergeCommit,headRefOid -q .state, .baseRefName, (.mergeCommit.oid // ""), .headRefOid
+        --- process scan: gh goes offline ---
+--- S10 mirror-only commit with --force (escape hatch unchanged)
+  [change] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+--- S9-edit work written while cleanup runs (edit)
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 51b8c7e); treating the worktree's pre-rebase branch as landed
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-edit-change/wt has uncommitted changes.
+      stderr: uncommitted changes present
+      late.txt present after refusal: yes
+      dealt with: committed late.txt and pushed it to origin/keep-late
+  [change rerun] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 21e0eae); treating the worktree's pre-rebase branch as landed
+      late.txt LOST
+--- S9-commit work written while cleanup runs (commit)
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 21e0eae); treating the worktree's pre-rebase branch as landed
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-commit-change/wt gained commits while cleanup ran.
+      stderr: Push them before rerunning, because a rerun may count them as part of the merged PR.
+      late.txt present after refusal: yes
+      dealt with: pushed the late commit to origin/keep-late
+  [change rerun] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit c3c85dd); treating the worktree's pre-rebase branch as landed
+      late.txt LOST
+--- S9-pane work written while cleanup runs (pane)
+  [change] exit=1; worktree kept; task record kept; branch kept
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 39bce10); treating the worktree's pre-rebase branch as landed
+      stderr: REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-pane-change/wt has uncommitted changes.
+      stderr: uncommitted changes present
+      late.txt present after refusal: yes
+      dealt with: committed late.txt and pushed it to origin/keep-late
+  [change rerun] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+  [base] exit=0; worktree RETURNED (hard-reset); task record removed; branch deleted
+      stderr: teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 8b7148b); treating the worktree's pre-rebase branch as landed
+      late.txt LOST
+done

@@ -1,0 +1,26 @@
+teardown exit=1; worktree kept; task record kept; branch kept; pane closed marker: present; late.txt: kept
+herdr calls in order:
+  pane process-info --pane wG:pQ --session default
+  pane get wG:pQ --session default
+  session list --json --session default
+  session list --json --session default
+  workspace list --session default
+  tab list --workspace wH --session default
+  pane get wG:pQ --session default
+  tab list --workspace wG --session default
+  pane list --workspace wG --session default
+  workspace list --session default
+  pane process-info --pane wG:pQ --session default
+  --- late.txt written here (during pane close) ---
+  pane close wG:pQ --session default
+  pane get wG:pQ --session default
+  workspace list --session default
+  tab list --workspace wH --session default
+  pane get wG:pQ --session default
+stderr:
+  teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+    38c5dc35ab5e1465c65cd704e3a748b023825ce3
+  teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit daac48a); treating the worktree's pre-rebase branch as landed
+  REFUSED: worktree /tmp/fm-teardown-tests.gPTFjF/S9-pane-order/wt has uncommitted changes.
+  uncommitted changes present
+  Commit them (or get the captain's explicit OK to discard, then --force).

@@ -1,0 +1,136 @@
+=== S1 commit pushed only to the local no-mistakes mirror [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S1 commit pushed only to the local no-mistakes mirror-change/wt has work not on any remote and not landed.
+unpushed commits:
+cd54d3a mirror-only work
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S1 commit pushed only to the local no-mistakes mirror [base] exit=0
+
+=== S2 commit pushed to a fork remote (still published) [change] exit=0
+
+=== S2 commit pushed to a fork remote (still published) [base] exit=0
+
+=== S3a indentation-only amend of squash-merged PR, no-mistakes mode [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S3a indentation-only amend of squash-merged PR, no-mistakes mode-change/wt has work not on any remote and not landed.
+unpushed commits:
+8b7194a add config
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S3a indentation-only amend of squash-merged PR, no-mistakes mode [base] exit=0
+
+=== S3b indentation-only amend of squash-merged PR, direct-PR mode [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S3b indentation-only amend of squash-merged PR, direct-PR mode-change/wt has work not on any remote and not landed.
+unpushed commits:
+181127a add config
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S3b indentation-only amend of squash-merged PR, direct-PR mode [base] exit=0
+
+=== S4 pipeline rebase changed only context whitespace, PR merged [change] exit=0
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit e5f237b); treating the worktree's pre-rebase branch as landed
+
+=== S4 pipeline rebase changed only context whitespace, PR merged [base] exit=0
+
+=== S5 untracked file hidden by status.showUntrackedFiles=no [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S5 untracked file hidden by status.showUntrackedFiles=no-change/wt has uncommitted changes.
+uncommitted changes present
+Commit them (or get the captain's explicit OK to discard, then --force).
+
+=== S5 untracked file hidden by status.showUntrackedFiles=no [base] exit=0
+
+=== S6 PR squash-merged into integration branch origin holds [change] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  c3d893b1aa42500178c32a6cd904efd0dd52f543
+teardown: PR https://github.com/example/repo/pull/7 merged into integration (merge commit 4caaa93); treating the worktree's pre-rebase branch as landed
+
+=== S6 PR squash-merged into integration branch origin holds [base] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S6 PR squash-merged into integration branch origin holds-base/wt has work not on any remote and not landed.
+unpushed commits:
+ef4a70a add feature
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S7a PR reported merged into integration, origin has no integration [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7a PR reported merged into integration, origin has no integration-change/wt has work not on any remote and not landed.
+unpushed commits:
+1c675bb add feature
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S7a PR reported merged into integration, origin has no integration [base] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7a PR reported merged into integration, origin has no integration-base/wt has work not on any remote and not landed.
+unpushed commits:
+0172087 add feature
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S7b PR reported merged into integration, merge commit not on origin/integration [change] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7b PR reported merged into integration, merge commit not on origin/integration-change/wt has work not on any remote and not landed.
+unpushed commits:
+0172087 add feature
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S7b PR reported merged into integration, merge commit not on origin/integration [base] exit=1
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S7b PR reported merged into integration, merge commit not on origin/integration-base/wt has work not on any remote and not landed.
+unpushed commits:
+0172087 add feature
+Push the branch, land its PR, or get the captain's explicit OK to discard, then --force.
+
+=== S8 normal post-merge flow, merged into main, gh offline after first proof [change] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  7c1cfd883e85eaffdcf3dcec291cac23dca3b6df
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 9f8a035); treating the worktree's pre-rebase branch as landed
+
+=== S8 normal post-merge flow, merged into main, gh offline after first proof [base] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  7c1cfd883e85eaffdcf3dcec291cac23dca3b6df
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 9f8a035); treating the worktree's pre-rebase branch as landed
+
+=== S10 mirror-only commit with --force (escape hatch unchanged) [change] exit=0
+
+=== S10 mirror-only commit with --force (escape hatch unchanged) [base] exit=0
+
+=== S9-edit [change] exit=1
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  a5f6d5643018876cb6bc0fd0d8b48b4e5ed67765
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 51b8c7e); treating the worktree's pre-rebase branch as landed
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-edit-change/wt has uncommitted changes.
+uncommitted changes present
+Commit them (or get the captain's explicit OK to discard, then --force).
+
+=== S9-edit rerun [change rerun] exit=0
+
+=== S9-edit [base] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  aba045d8bea2ae44a202f49a891e48b75247fa8a
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 21e0eae); treating the worktree's pre-rebase branch as landed
+
+=== S9-commit [change] exit=1
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  aba045d8bea2ae44a202f49a891e48b75247fa8a
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 21e0eae); treating the worktree's pre-rebase branch as landed
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-commit-change/wt gained commits while cleanup ran.
+unpushed commits:
+55ce343 late
+aba045d add feature
+Push them before rerunning, because a rerun may count them as part of the merged PR.
+
+=== S9-commit rerun [change rerun] exit=0
+
+=== S9-commit [base] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  750b2de6f4f5a5b9338fb9e8831dc4958cdf5329
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit c3c85dd); treating the worktree's pre-rebase branch as landed
+
+=== S9-pane [change] exit=1
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  a11bc3f74867323b8f6cea600eebb5f6095e9d86
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 39bce10); treating the worktree's pre-rebase branch as landed
+REFUSED: worktree /tmp/fm-teardown-tests.3ToIDE/S9-pane-change/wt has uncommitted changes.
+uncommitted changes present
+Commit them (or get the captain's explicit OK to discard, then --force).
+
+=== S9-pane rerun [change rerun] exit=0
+
+=== S9-pane [base] exit=0
+teardown: these local commits have no patch-equivalent in the merged PR head (a server-side rebase moving patch context is the benign cause):
+  7966dd5ab18720fa8513fe15fc3b4f20fa633677
+teardown: PR https://github.com/example/repo/pull/7 merged into main (merge commit 8b7148b); treating the worktree's pre-rebase branch as landed
+

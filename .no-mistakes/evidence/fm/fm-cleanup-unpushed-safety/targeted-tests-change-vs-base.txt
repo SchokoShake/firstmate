@@ -1,0 +1,29 @@
+== targeted tests from tests/fm-teardown.test.sh against the CHANGE (cfccb07)
+PASS test_no_mistakes_mirror_only_branch_refuses: ok - a branch pushed only to the local no-mistakes mirror is refused as unlanded
+PASS test_merged_pr_differing_only_in_indentation_refuses: ok - a local patch differing from the squash-merged PR only in indentation is refused
+PASS test_untracked_file_hidden_by_git_config_refuses: ok - an untracked file hidden by status.showUntrackedFiles is refused
+PASS test_pipeline_rebased_pr_merged_into_other_branch_allows: ok - a PR squash-merged into a branch other than the default counts as landed when origin holds the merge
+PASS test_pipeline_rebase_over_context_whitespace_allows: ok - a rebase that only changed the whitespace of a context line still counts as landed
+PASS test_pr_merged_into_branch_missing_on_origin_refuses: ok - a merged PR whose base branch origin cannot show never counts as landed
+PASS test_work_written_during_cleanup_refuses: ok - an edit or commit written while cleanup runs is refused before anything is deleted
+PASS test_pipeline_rebased_pr_merged_into_default_allows: ok - post-merge teardown of a server-side-rebased pipeline task succeeds without --force
+PASS test_local_commit_stacked_on_merged_pr_head_refuses: ok - a local commit stacked on the merged PR head still refuses
+PASS test_squash_merged_pr_allows_replayed_unpushed_patch: ok - squash-merged PR accepts replayed unpushed local patches contained in the PR head
+PASS test_local_only_fork_remote_allows: ok - local-only worktree with HEAD on a fork remote is torn down (fix holds)
+PASS test_no_mistakes_truly_unpushed_refuses: ok - no-mistakes worktree with genuinely unlanded work is refused (safety preserved)
+PASS test_dirty_worktree_refuses_even_when_pr_merged_into_default: ok - the new clause never relaxes the uncommitted-changes refusal
+
+== same tests against the BASE (e87de37) bin/fm-teardown.sh
+FAIL test_no_mistakes_mirror_only_branch_refuses: not ok - nm-mirror-only: teardown should refuse work only the local mirror holds: expected exit 1, got 0
+FAIL test_merged_pr_differing_only_in_indentation_refuses: not ok - squash-indentation-no-mistakes: teardown should refuse a patch whose indentation the PR never carried: expected exit 1, got 0
+FAIL test_untracked_file_hidden_by_git_config_refuses: not ok - hidden-untracked: teardown should refuse an untracked file git status hides: expected exit 1, got 0
+FAIL test_pipeline_rebased_pr_merged_into_other_branch_allows: not ok - merged-into-integration: teardown should accept a merge origin's integration branch holds: expected exit 0, got 1
+FAIL test_pipeline_rebase_over_context_whitespace_allows: not ok - rebased-context-whitespace: the merged-into-base proof did not accept it
+PASS test_pr_merged_into_branch_missing_on_origin_refuses: ok - a merged PR whose base branch origin cannot show never counts as landed
+FAIL test_work_written_during_cleanup_refuses: not ok - late-edit: teardown should refuse work written while it ran: expected exit 1, got 0
+PASS test_pipeline_rebased_pr_merged_into_default_allows: ok - post-merge teardown of a server-side-rebased pipeline task succeeds without --force
+PASS test_local_commit_stacked_on_merged_pr_head_refuses: ok - a local commit stacked on the merged PR head still refuses
+PASS test_squash_merged_pr_allows_replayed_unpushed_patch: ok - squash-merged PR accepts replayed unpushed local patches contained in the PR head
+PASS test_local_only_fork_remote_allows: ok - local-only worktree with HEAD on a fork remote is torn down (fix holds)
+PASS test_no_mistakes_truly_unpushed_refuses: ok - no-mistakes worktree with genuinely unlanded work is refused (safety preserved)
+PASS test_dirty_worktree_refuses_even_when_pr_merged_into_default: ok - the new clause never relaxes the uncommitted-changes refusal
