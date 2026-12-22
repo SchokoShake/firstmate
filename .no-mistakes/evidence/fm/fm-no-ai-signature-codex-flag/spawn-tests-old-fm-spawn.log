@@ -1,0 +1,18 @@
+ok - no --model/--effort records defaults and types the claude launch instructions
+ok - claude ship, scout, and secondmate launches are named fm-<task-id> with the agent view off; other harnesses are unchanged
+ok - non-cursor launches clear inherited Cursor identity markers
+ok - relative home overrides ignore CDPATH and become absolute before spawn launch construction
+ok - FM_HOME defaults resolve relative paths and preserve absolute spellings
+ok - absolute override spellings are preserved in spawn launch paths
+ok - unresolvable relative spawn overrides fail with named diagnostics
+ok - active crew-dispatch profile requires an explicit harness for ship spawns
+ok - active crew-dispatch profile requires an explicit harness for scout spawns
+ok - active crew-dispatch profile allows an explicit resolved harness
+ok - active crew-dispatch profile allows the legacy positional harness form
+ok - active crew-dispatch profile allows the raw launch-command escape hatch
+ok - claude receives --model and --effort profile flags
+ok - codex receives --model and model_reasoning_effort profile flags
+not ok - a codex worker would stop at the hook review prompt (missing: ' --disable hooks ')
+--- output ---
+env -u CURSOR_AGENT -u CURSOR_INVOKED_AS codex --dangerously-bypass-approvals-and-sandbox -c "notify=[\"bash\",\"-c\",\"touch '/tmp/fm-spawn-dispatch-profile.7ijETA/codex-hooks-ship/home/state/codex-hooks-ship-z19.turn-ended'; if command -v agent-presence >/dev/null 2>/dev/null; then agent-presence beat --state waiting >/dev/null 2>/dev/null || true; fi\"]" "$('/tmp/nm-test-aauvhQ/old/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-spawn-dispatch-profile.7ijETA/codex-hooks-ship/home/data/codex-hooks-ship-z19/brief.md')"
+exit=1

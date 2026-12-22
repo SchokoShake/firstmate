@@ -1,0 +1,19 @@
+# codex-cli 0.179.0 in a private tmux server, isolated CODEX_HOME with an untrusted user hooks.json, project .codex/hooks.json, local fake Responses API
+# run: secondmate (secondmate launch line from fm-spawn at target e95361b)
+## launch line typed into the pane:
+FM_ROOT_OVERRIDE= FM_STATE_OVERRIDE= FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_CONFIG_OVERRIDE= FM_PUBLIC_FOLLOWUP_PRIMARY_HOME='/tmp/fm-spawn-dispatch-profile.5TuVo4/codex-live-secondmate/home' FM_HOME='/tmp/fm-spawn-dispatch-profile.5TuVo4/codex-live-secondmate/secondmate-home' FM_TRACE_CONTEXT=off FM_SUPERVISION_MODEL=persistent env -u CURSOR_AGENT -u CURSOR_INVOKED_AS codex --dangerously-bypass-approvals-and-sandbox "$('/tmp/nm-test-aauvhQ/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-spawn-dispatch-profile.5TuVo4/codex-live-secondmate/secondmate-home/data/charter.md')"
+## driver result:
+saw 'Hooks need review'=1
+turn-ended file present=no
+hook marker: none (no hook ran)
+## final pane:
+
+  Hooks need review
+  3 hooks are new or changed.
+  Hooks can run outside the sandbox after you trust them.
+
+› 1. Review hooks
+  2. Trust all and continue
+  3. Continue without trusting (hooks won't run)
+
+  enter confirm · esc skip

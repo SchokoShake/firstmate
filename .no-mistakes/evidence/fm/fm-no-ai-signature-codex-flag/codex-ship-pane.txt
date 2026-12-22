@@ -1,0 +1,25 @@
+# codex-cli 0.179.0 in a private tmux server, isolated CODEX_HOME with an untrusted user hooks.json, project .codex/hooks.json, local fake Responses API
+# run: ship (crewmate launch line from fm-spawn at target e95361b)
+## launch line typed into the pane:
+env -u CURSOR_AGENT -u CURSOR_INVOKED_AS codex --dangerously-bypass-approvals-and-sandbox --disable hooks -c "notify=[\"bash\",\"-c\",\"touch '/tmp/fm-spawn-dispatch-profile.4yMVxm/codex-live-ship/home/state/codex-live-ship.turn-ended'; if command -v agent-presence >/dev/null 2>/dev/null; then agent-presence beat --state waiting >/dev/null 2>/dev/null || true; fi\"]" "$('/tmp/nm-test-aauvhQ/bin/fm-operational-input.sh' encode launch-brief < '/tmp/fm-spawn-dispatch-profile.4yMVxm/codex-live-ship/home/data/codex-live-ship/brief.md')"
+## driver result:
+saw 'Hooks need review'=0
+turn-ended file present=yes
+hook marker: none (no hook ran)
+## final pane:
+
+  >_ OpenAI Codex (v0.179.0)
+     ~/wt
+  permissions: YOLO mode
+
+› FIRSTMATE_OP: v1 launch-brief: brief for codex-live-ship
+
+• done
+
+  Worked for <1s • 2:46 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-5 default · ~/wt · FIRSTMATE_OP: v1 launch-brief: brief for codex-live-ship
+  ← for agents · ? for shortcuts                                                                                                      ⚠ 2 warnings · f2 to view

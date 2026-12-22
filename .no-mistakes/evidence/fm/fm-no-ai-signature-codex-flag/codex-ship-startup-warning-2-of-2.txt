@@ -1,0 +1,45 @@
+
+  >_ OpenAI Codex (v0.179.0)
+     ~/wt
+  permissions: YOLO mode
+
+
+› FIRSTMATE_OP: v1 launch-brief: brief for codex-live-ship
+
+
+• done
+
+  Worked for <1s • 2:47 PM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Warnings · 2 of 2 · Startup
+
+  Running without the shared background server: a command-line configuration override (-c, --enable, or --disable) requires embedded mode.
+
+
+
+
+
+
+
+
+  k keep & next · esc dismiss & close · ^o copy · ←/→ warning

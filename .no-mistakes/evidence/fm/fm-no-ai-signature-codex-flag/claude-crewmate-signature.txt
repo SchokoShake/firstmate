@@ -1,0 +1,20 @@
+# Claude crewmate: real fm-spawn writes .claude/settings.local.json; real Claude Code 2.1.355 (-p) runs in that worktree
+# against a local fake Messages API (127.0.0.1), isolated HOME + CLAUDE_CONFIG_DIR, synthetic API key.
+
+== fm-spawn at target e95361b
+settings.local.json attribution: {"commit":"","pr":"","sessionUrl":false}
+claude exit: success / is_error=false
+Attribution reminder in request: ABSENT
+count 'Co-Authored-By': 0 | count 'Generated with [Claude Code]': 0
+
+== fm-spawn at base e87de37
+settings.local.json attribution: "absent"
+claude exit: success / is_error=false
+Attribution reminder in request: PRESENT
+count 'Co-Authored-By': 1 | count 'Generated with [Claude Code]': 1
+--- excerpt (decoded) ---
+Attribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):
+- End git commit messages with:
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+- End pull request descriptions with:
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
