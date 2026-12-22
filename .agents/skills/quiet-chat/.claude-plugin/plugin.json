@@ -1,0 +1,5 @@
+{
+  "name": "quiet-chat",
+  "version": "0.1.0",
+  "description": "Shows only the conversation in the main firstmate window: hides commands, monitoring notices, no-news replies and timer lines."
+}

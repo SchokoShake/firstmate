@@ -35,6 +35,15 @@ The `/calm` command replaces the file atomically before changing live presentati
 The extension reloads this preference on every Pi `session_start`, including startup, new, resume, fork, and reload reasons.
 This preference is local to each Firstmate home and is not part of secondmate inherited configuration.
 
+## Quiet chat on Claude Code (quiet-chat)
+
+In the main firstmate window, Claude Code shows only the conversation: commands and their output, monitoring notices, timer lines, and the no-news reply `Captain, shipshape.` are hidden.
+Ctrl+O still shows everything except that reply, and permission questions always appear.
+Workers and second mates keep the full view, because firstmate reads their windows.
+The mod in `.agents/skills/quiet-chat` does this and loads by itself on Claude Code 2.1.287 or later; `/reload-plugins` loads it into a session that is already open.
+Rows that had already scrolled out of the window when it loads, including a resumed session's older history, stay as they were.
+To turn it off, run `/plugin disable quiet-chat@skills-dir` and close the menu; `/plugin enable quiet-chat@skills-dir` turns it on again.
+
 ## Backlog backend (.tasks.toml / config/backlog-backend)
 
 The tracked `.tasks.toml` pins the default `tasks-axi` markdown backend to `data/backlog.md`, with `done_keep = 10` and an archive at `data/done-archive.md`.
