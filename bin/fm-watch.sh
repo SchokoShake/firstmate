@@ -364,7 +364,7 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
           rm -f "$(wedge_progress_baseline_path "$win")"
         elif gone=$(gone_agent_facts "$win" "$task") && [ -n "$gone" ]; then
           if ! gone_agent_reported "$key" "$gone"; then
-            reason="stale: $win (idle ${age}s, no agent running in it - its program ended, so this is not a wedge; reported once)"
+            reason="stale: $win (no agent running in it - its program ended, so this is not a wedge; reported once)"
             fm_wake_append stale "$win" "$reason" || exit 1
             record_gone_agent "$key" "$gone"
             rm -f "$since_file" "$escalation_file"
@@ -380,7 +380,7 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
             triage_log "absorbed $label wedge check (declared wait, unchanged since firstmate was last shown it): $win"
             return 0
           fi
-          reason="stale: $win (busy ${age}s past its turn bound, awaiting external - declared pause, not a wedge; confirm the wait still holds)"
+          reason="stale: $win (busy past its turn bound, awaiting external - declared pause, not a wedge; confirm the wait still holds)"
           fm_wake_append stale "$win" "$reason" || exit 1
           record_paused_presented "$key" "$facts"
           rm -f "$since_file" "$escalation_file"
