@@ -3363,8 +3363,9 @@ test_busy_declared_wait_reported_once_never_as_wedge() {
 
   echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
   repeat_round "$dir" "$window" wake "a busy declared wait at the stuck limit" 'waiting 1s' "${waiting[@]}"
-  grep -F "awaiting external" "$dir/watch.out" >/dev/null && ! grep -F "possible wedge" "$dir/watch.out" >/dev/null \
-    || fail "a busy declared wait at the stuck limit was not reported as its declared wait: $(cat "$dir/watch.out")"
+  if ! grep -F "awaiting external" "$dir/watch.out" >/dev/null || grep -F "possible wedge" "$dir/watch.out" >/dev/null; then
+    fail "a busy declared wait at the stuck limit was not reported as its declared wait: $(cat "$dir/watch.out")"
+  fi
   echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
   repeat_round "$dir" "$window" redrawn "an unchanged busy declared wait on a redrawn screen" 'waiting 2s' "${waiting[@]}"
   grep -F "wedge check (declared wait, unchanged" "$state/.watch-triage.log" >/dev/null \
