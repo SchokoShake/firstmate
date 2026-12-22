@@ -965,7 +965,7 @@ resolve_relaunch_profile() {
   elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ] && [ "$KIND" != secondmate ]; then
     remedy="pass --account <name> to move it to another login, or --account default for firstmate's own"
     [ "$VERB" != revive ] \
-      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch"
+      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch (through bin/fm-spawn.sh --redispatch for the same task id)"
     [ -d "$prior_dir" ] \
       || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; $remedy"
     TARGET_ACCOUNT=$PRIOR_ACCOUNT

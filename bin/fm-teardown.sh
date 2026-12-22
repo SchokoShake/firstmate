@@ -2683,7 +2683,7 @@ retire_record_only() {
     *)
       if [ "$RETIRE_UNPROVEN_CONFIRMED" = 0 ]; then
         echo "REFUSED: cannot prove $ID's working copy ${FM_SLOT_WORKTREE:-(none recorded)} was re-leased: $FM_SLOT_EVIDENCE." >&2
-        echo "Only a proven re-lease lets the record go alone, and ownership is never inferred. Confirm by hand whose work the copy holds, then tear the task down normally once its work has landed (bin/fm-teardown.sh $ID), spawn a fresh task from its branch, or retire only the record with bin/fm-teardown.sh $ID --retire-record --unproven-confirmed; that flag is for a record whose ownership could not be proven, and it touches nothing but the record." >&2
+        echo "Only a proven re-lease lets the record go alone, and ownership is never inferred. Confirm by hand whose work the copy holds, then tear the task down normally once its work has landed (bin/fm-teardown.sh $ID), spawn a fresh task from its branch (through bin/fm-spawn.sh --redispatch for the same task id), or retire only the record with bin/fm-teardown.sh $ID --retire-record --unproven-confirmed; that flag is for a record whose ownership could not be proven, and it touches nothing but the record." >&2
         return 1
       fi
       verdict="$ID's ownership of its working copy ${FM_SLOT_WORKTREE:-(none recorded)} could not be proven, which --unproven-confirmed acknowledges: $FM_SLOT_EVIDENCE"

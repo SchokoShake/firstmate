@@ -128,7 +128,8 @@
 #   then creates a disposable
 #   workspace containing only the ordinary task pane. A successful clean create
 #   upgrades its attempt journal with exact home, session, workspace, tab, pane,
-#   parent, and label bindings. On a same-identity restart, that complete binding
+#   parent, and label bindings. On a same-identity restart (a --redispatch spawn
+#   once the brief was dispatched), that complete binding
 #   plus authoritative metadata may replace one exact agent-free husk in place.
 #   The journal, visible token, and labels alone are never endpoint or ownership
 #   authority, and every ambiguous recovery stays on the flat fallback after
@@ -1319,9 +1320,9 @@ if [ "$RELAUNCH" -eq 1 ]; then
     }
     if [ "$BACKEND" != orca ] && fm_slot_verdict "$STATE" "$ID" && [ "$FM_SLOT_VERDICT" != own ]; then
       if [ "$FM_SLOT_VERDICT" = released ]; then
-        echo "error: task $ID's recorded worktree $RELAUNCH_WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to launch a replacement inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn a fresh task from its branch" >&2
+        echo "error: task $ID's recorded worktree $RELAUNCH_WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to launch a replacement inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn a fresh task from its branch (through bin/fm-spawn.sh --redispatch for the same task id)" >&2
       else
-        echo "error: cannot prove task $ID still owns its recorded worktree $RELAUNCH_WT: $FM_SLOT_EVIDENCE; refusing to launch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Confirm by hand whose work the copy holds, then tear the task down normally once its work has landed (bin/fm-teardown.sh $ID), spawn a fresh task from its branch, or retire only the record with bin/fm-teardown.sh $ID --retire-record --unproven-confirmed; that flag is for a record whose ownership could not be proven, and it touches nothing but the record" >&2
+        echo "error: cannot prove task $ID still owns its recorded worktree $RELAUNCH_WT: $FM_SLOT_EVIDENCE; refusing to launch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Confirm by hand whose work the copy holds, then tear the task down normally once its work has landed (bin/fm-teardown.sh $ID), spawn a fresh task from its branch (through bin/fm-spawn.sh --redispatch for the same task id), or retire only the record with bin/fm-teardown.sh $ID --retire-record --unproven-confirmed; that flag is for a record whose ownership could not be proven, and it touches nothing but the record" >&2
       fi
       exit 1
     fi
