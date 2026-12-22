@@ -78,33 +78,28 @@ SH
   cat > "$fakebin/gh" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FM_TEST_GH_LOG"
-# The REST reads bin/fm-stack-check.sh (pulls) and bin/fm-pr-poll.sh (issues
-# and a PR's reviews) make: serve a JSON fixture through the caller's own --jq
-# program with the real jq, and fail the read when no fixture exists. Like gh,
-# the read goes to --hostname when given and otherwise to GH_HOST or github.com,
-# and only github.com holds fixtures. A fixture is one whole page, so
-# --paginate changes nothing here, and a query string never names the fixture.
-# A PR's reviews are served from the fixture named after its number.
+# The REST reads bin/fm-stack-check.sh (pulls) and bin/fm-pr-poll.sh (issues)
+# make, and the GraphQL read of a PR's reviews bin/fm-pr-poll.sh makes: serve a
+# JSON fixture through the caller's own --jq program with the real jq, and fail
+# the read when no fixture exists. Like gh, the read goes to --hostname when
+# given and otherwise to GH_HOST or github.com, and only github.com holds
+# fixtures. A PR's reviews are served from the fixture named after its number.
 if [ "${1:-}" = api ]; then
-  path= program= host=${GH_HOST:-github.com}
+  path= program= number= host=${GH_HOST:-github.com}
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -H) shift 2 ;;
       --hostname) host=$2; shift 2 ;;
       --jq) program=$2; shift 2 ;;
-      --paginate) shift ;;
+      -f|-F) case "$2" in number=*) number=${2#number=} ;; esac; shift 2 ;;
       *) path=$1; shift ;;
     esac
   done
+  name=${path##*/}
   case "$path" in
-    */pulls/*/reviews*) fixtures=${FM_TEST_REVIEWS:-} ;;
+    graphql) fixtures=${FM_TEST_REVIEWS:-}; name=$number ;;
     */issues/*) fixtures=${FM_TEST_ISSUES:-} ;;
     *) fixtures=${FM_TEST_PULLS:-} ;;
-  esac
-  name=${path%%\?*}
-  case "$name" in
-    */pulls/*/reviews) name=${name#*/pulls/}; name=${name%%/*} ;;
-    *) name=${name##*/} ;;
   esac
   [ "$host" = github.com ] && [ -f "$fixtures/$name.json" ] || exit 1
   exec "$FM_TEST_JQ" -r "$program" "$fixtures/$name.json"
@@ -1034,11 +1029,15 @@ test_closed_unmerged_poll_line() {
 # marker on its own line. JSON-escaped, for a review fixture.
 FASTLANE_BODY='**Fastlane review: 1 decision disagreed** (of 2).\n<!-- lookout-fastlane: decisions=2 agreed=1 disagreed=1 -->\n\n**Decisions** (2, all stated in the pull request)'
 
-# review_json <id> <login JSON> <body JSON-escaped> [<state>] [<submitted_at JSON>]
-# One entry of GitHub's REST "List reviews for a pull request" response.
+# Inline comments of a review: a new remark opens a thread, a reply joins one.
+NEW_REMARK='{"replyTo":null}'
+THREAD_REPLY='{"replyTo":{"databaseId":7}}'
+
+# review_json <id> <author JSON> <body JSON-escaped> [<state>] [<submittedAt JSON>] [<comments JSON>]
+# One review node of GitHub's GraphQL pull request.
 review_json() {
-  printf '{"id":%s,"user":%s,"body":"%s","state":"%s","submitted_at":%s}' \
-    "$1" "$2" "$3" "${4:-COMMENTED}" "${5:-\"2026-12-09T16:34:49Z\"}"
+  printf '{"databaseId":%s,"author":%s,"body":"%s","state":"%s","submittedAt":%s,"comments":{"nodes":[%s]}}' \
+    "$1" "$2" "$3" "${4:-COMMENTED}" "${5:-\"2026-12-09T16:34:49Z\"}" "${6:-}"
 }
 
 # write_reviews_for <case-dir> <pr-number> <entry>... - a PR's reviews, oldest
@@ -1048,12 +1047,12 @@ write_reviews_for() {
   shift 2
   mkdir -p "$dir/reviews"
   {
-    printf '['
+    printf '{"data":{"repository":{"pullRequest":{"reviews":{"nodes":['
     for entry in "$@"; do
       printf '%s%s' "$sep" "$entry"
       sep=,
     done
-    printf ']\n'
+    printf ']}}}}}\n'
   } > "$dir/reviews/$number.json"
 }
 
@@ -1079,17 +1078,15 @@ test_fastlane_review_poll_line() {
   make_poll_fixture "$dir"
   first=$(review_json 101 '{"login":"captain"}' "$FASTLANE_BODY")
   second=$(review_json 205 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-10T09:04:21Z"')
-  reply=$(review_json 300 '{"login":"worker"}' '' COMMENTED '"2026-12-10T10:00:00Z"')
+  reply=$(review_json 300 '{"login":"captain"}' '' COMMENTED '"2026-12-10T10:00:00Z"' "$THREAD_REPLY")
 
-  # Reviews that are not a published fastlane review stay silent, including a
-  # quote of the marker that does not start its line.
   write_reviews "$dir"
   out=$(run_review_poll "$dir")
   [ -z "$out" ] || fail "fastlane poll emitted for a PR with no reviews: $out"
-  write_reviews "$dir" "$(review_json 90 '{"login":"someone"}' 'LGTM')" "$reply" \
-    "$(review_json 91 '{"login":"someone"}' '> <!-- lookout-fastlane: decisions=1 -->')"
+  # A quote of the marker that does not start its line is no fastlane review.
+  write_reviews "$dir" "$(review_json 91 '{"login":"captain"}' '> <!-- lookout-fastlane: decisions=1 -->')"
   out=$(run_review_poll "$dir")
-  [ -z "$out" ] || fail "fastlane poll emitted for reviews that are not a fastlane review: $out"
+  case "$out" in "review-remarks "*) ;; *) fail "a quoted fastlane marker was not read as an ordinary review: $out" ;; esac
 
   # A published fastlane review emits one line naming it, read from the PR's
   # own host even when gh's default host is another one.
@@ -1098,7 +1095,8 @@ test_fastlane_review_poll_line() {
   out=$(GH_HOST=ghe.example run_review_poll "$dir")
   [ "$out" = "fastlane-review https://github.com/o/r/pull/1#pullrequestreview-101 by captain at 2026-12-09T16:34:49Z" ] \
     || fail "fastlane poll did not emit exactly one line naming the review: $out"
-  grep -q '^api --hostname github.com --paginate repos/o/r/pulls/1/reviews' "$dir/gh.log" \
+  { grep -q '^api graphql --hostname github.com ' "$dir/gh.log" \
+    && grep -q -- ' owner=o -f name=r -F number=1 ' "$dir/gh.log"; } \
     || fail "fastlane poll did not read the validated PR's reviews from its host: $(cat "$dir/gh.log")"
 
   # The newest fastlane review wins, replies after it change nothing, and a
@@ -1174,7 +1172,7 @@ test_fastlane_review_poll_reads_stack_layers() {
 fastlane-review https://github.com/o/r/pull/22#pullrequestreview-401 by captain at 2026-12-09T16:34:49Z" ] \
     || fail "a stack's fastlane reviews were not reported per layer, bottom to top: $out"
   for n in 20 21 22; do
-    grep -q "^api --hostname github.com --paginate repos/o/r/pulls/$n/reviews" "$dir/gh.log" \
+    grep -q -- " owner=o -f name=r -F number=$n " "$dir/gh.log" \
       || fail "the poll did not read layer $n's reviews"
   done
 
@@ -1210,7 +1208,7 @@ test_fastlane_review_wakes_once() {
   write_poll_meta "$state" task-a "$url"
   seed_canonical_poll "$dir" task-a "$url"
   add_stop_custom_check "$dir"
-  write_reviews "$dir" "$(review_json 90 '{"login":"someone"}' 'LGTM')"
+  write_reviews "$dir" "$(review_json 90 '{"login":"captain"}' '' COMMENTED '"2026-12-09T16:34:49Z"' "$THREAD_REPLY")"
   set +e
   FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
     run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch.out" 2> "$dir/watch.err"
@@ -1267,9 +1265,9 @@ test_fastlane_review_wakes_once() {
   pass "a published fastlane review wakes firstmate once, a newer one wakes it again, and none stays silent"
 }
 
-# run_stack_watcher <case-dir> <cycle> - one bounded watcher cycle; prints its
+# run_review_watcher <case-dir> <cycle> - one bounded watcher cycle; prints its
 # output and fails the test on a watcher error.
-run_stack_watcher() {
+run_review_watcher() {
   local dir=$1 cycle=$2 rc
   set +e
   FM_TEST_GH_STATE=OPEN FM_TEST_REVIEWS="$dir/reviews" FM_TEST_JQ="$REAL_JQ" \
@@ -1297,14 +1295,14 @@ test_fastlane_review_wakes_once_per_stack_layer() {
   # A review on the lower layer wakes firstmate naming that layer's PR.
   write_reviews_for "$dir" 21 "$(review_json 301 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-08T08:00:00Z"')"
   write_reviews_for "$dir" 22
-  out=$(run_stack_watcher "$dir" 1)
+  out=$(run_review_watcher "$dir" 1)
   [ "$out" = "check: $state/task-a.check.sh: fastlane-review $lower#pullrequestreview-301 by captain at 2026-12-08T08:00:00Z" ] \
     || fail "a fastlane review on a stack's lower layer did not wake firstmate naming it: $out"
   ack_watcher_cycle "$state" || fail "lower-layer wake acknowledgement failed"
 
   # A review then published on the top wakes once more, for the top only.
   write_reviews_for "$dir" 22 "$(review_json 401 '{"login":"captain"}' "$FASTLANE_BODY")"
-  out=$(run_stack_watcher "$dir" 2)
+  out=$(run_review_watcher "$dir" 2)
   [ "$out" = "check: $state/task-a.check.sh: fastlane-review $top#pullrequestreview-401 by captain at 2026-12-09T16:34:49Z" ] \
     || fail "a fastlane review on the stack's top did not wake firstmate after the lower one: $out"
   ack_watcher_cycle "$state" || fail "top wake acknowledgement failed"
@@ -1312,23 +1310,70 @@ test_fastlane_review_wakes_once_per_stack_layer() {
     || fail "the surfaced record did not keep one review per layer: $(cat "$state/task-a.pr-review-surfaced")"
 
   # Both handled: silent.
-  out=$(run_stack_watcher "$dir" 3)
+  out=$(run_review_watcher "$dir" 3)
   case "$out" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "handled stack reviews woke firstmate again: $out" ;; esac
   ack_watcher_cycle "$state" || fail "silent cycle acknowledgement failed"
 
   # A newer review on the lower layer replaces that layer's record and wakes once.
   write_reviews_for "$dir" 21 "$(review_json 301 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-08T08:00:00Z"')" \
     "$(review_json 302 '{"login":"captain"}' "$FASTLANE_BODY" COMMENTED '"2026-12-10T08:00:00Z"')"
-  out=$(run_stack_watcher "$dir" 4)
+  out=$(run_review_watcher "$dir" 4)
   [ "$out" = "check: $state/task-a.check.sh: fastlane-review $lower#pullrequestreview-302 by captain at 2026-12-10T08:00:00Z" ] \
     || fail "a newer review on a lower layer did not wake firstmate: $out"
   ack_watcher_cycle "$state" || fail "newer lower-layer wake acknowledgement failed"
   assert_no_grep "pullrequestreview-301 " "$state/task-a.pr-review-surfaced" "the older lower-layer review stayed recorded"
   assert_grep "$lower#pullrequestreview-302 " "$state/task-a.pr-review-surfaced" "the newer lower-layer review was not recorded"
   assert_grep "$top#pullrequestreview-401 " "$state/task-a.pr-review-surfaced" "replacing one layer's record lost another's"
-  out=$(run_stack_watcher "$dir" 5)
+  out=$(run_review_watcher "$dir" 5)
   case "$out" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "a handled newer lower-layer review woke again: $out" ;; esac
   pass "a stack's fastlane reviews wake firstmate once each, on any layer"
+}
+
+# The captain and the workers share one login, so a review counts by what it
+# holds: text or a new remark is reported, a reply in an existing thread is not.
+test_review_remarks_wake_once() {
+  local dir state out url=https://github.com/o/r/pull/1 me='{"login":"captain"}' remark text reply fastlane
+  if [ -z "$REAL_JQ" ]; then
+    echo "skip: jq not found (the gh stub serves review fixtures through it)"
+    return 0
+  fi
+  remark=$(review_json 101 "$me" '' COMMENTED '"2026-12-04T13:51:44Z"' "$THREAD_REPLY,$NEW_REMARK")
+  text=$(review_json 102 "$me" 'Please rename this.' COMMENTED '"2026-12-05T08:00:00Z"')
+  reply=$(review_json 103 "$me" '' COMMENTED '"2026-12-06T08:00:00Z"' "$THREAD_REPLY")
+  fastlane=$(review_json 104 "$me" "$FASTLANE_BODY" COMMENTED '"2026-12-04T20:00:00Z"' "$NEW_REMARK")
+
+  dir=$(make_case poll-review-remarks)
+  make_poll_fixture "$dir"
+  write_reviews "$dir" "$reply" "$(review_json 105 "$me" '' APPROVED)"
+  out=$(run_review_poll "$dir")
+  [ -z "$out" ] || fail "a plain reply or a bare approval was reported as review remarks: $out"
+  write_reviews "$dir" "$remark" "$reply"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "review-remarks $url#pullrequestreview-101 by captain at 2026-12-04T13:51:44Z" ] \
+    || fail "a review with a new remark was not reported past a later reply: $out"
+  # A later ordinary review never hides an unreported fastlane one.
+  write_reviews "$dir" "$remark" "$fastlane" "$text" "$reply"
+  out=$(run_review_poll "$dir")
+  [ "$out" = "fastlane-review $url#pullrequestreview-104 by captain at 2026-12-04T20:00:00Z
+review-remarks $url#pullrequestreview-102 by captain at 2026-12-05T08:00:00Z" ] \
+    || fail "the newest review of each kind was not reported: $out"
+
+  dir=$(make_case review-remarks-once)
+  state="$dir/home/state"
+  write_poll_meta "$state" task-a "$url"
+  seed_canonical_poll "$dir" task-a "$url"
+  add_stop_custom_check "$dir"
+  write_reviews "$dir" "$remark" "$fastlane"
+  out=$(run_review_watcher "$dir" 1)
+  case "$out" in "check: $state/task-a.check.sh: fastlane-review $url#pullrequestreview-104 "*) ;; *) fail "the fastlane review did not wake firstmate: $out" ;; esac
+  ack_watcher_cycle "$state" || fail "fastlane wake acknowledgement failed"
+  out=$(run_review_watcher "$dir" 2)
+  case "$out" in "check: $state/task-a.check.sh: review-remarks $url#pullrequestreview-101 "*) ;; *) fail "the review remarks did not wake firstmate: $out" ;; esac
+  ack_watcher_cycle "$state" || fail "review remarks wake acknowledgement failed"
+  write_reviews "$dir" "$remark" "$fastlane" "$reply"
+  out=$(run_review_watcher "$dir" 3)
+  case "$out" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "a worker's reply or a handled review woke firstmate: $out" ;; esac
+  pass "a review with a new remark or text wakes firstmate once, and a plain reply never does"
 }
 
 # The pr_stack= line is part of the PR lines a poll is bound to: a valid one
@@ -3973,6 +4018,7 @@ test_fastlane_review_poll_line
 test_fastlane_review_poll_reads_stack_layers
 test_fastlane_review_wakes_once
 test_fastlane_review_wakes_once_per_stack_layer
+test_review_remarks_wake_once
 test_stack_metadata_binding
 test_atomic_interruption_leaves_no_partial_artifact
 test_concurrent_watcher_sees_only_complete_publication
