@@ -475,7 +475,7 @@ command_hold() {
 }
 
 command_complete() {
-  local origin=${1:-} meta previous='' supplied='' keys='' key status_file open raw_open key_seen=0 has_meta=0
+  local origin=${1:-} meta previous='' supplied='' keys='' key status_file open raw_open key_seen=0 has_meta=0 tmp
   [ "$#" -ge 2 ] || { usage >&2; exit 2; }
   validate_slug origin-id "$origin"
   shift
@@ -525,7 +525,19 @@ EOF
 
   if [ "$has_meta" = 1 ]; then
     if [ "$(meta_value "$meta" decisions_reviewed)" != 1 ] || [ "$previous" != "$keys" ]; then
-      printf 'decisions_reviewed=1\ndecision_keys=%s\n' "$keys" >> "$meta"
+      # Before pr=: fm_pr_metadata_identity_parse refuses a record with other keys
+      # after it, and the merge watch would stop.
+      tmp=$(mktemp "$STATE/.$origin.meta.XXXXXX") || fail "cannot stage the completion record for $origin"
+      if ! awk -v keys="$keys" '
+          function put() { print "decisions_reviewed=1"; print "decision_keys=" keys; done = 1 }
+          /^(decisions_reviewed|decision_keys)=/ { next }
+          /^pr=/ && !done { put() }
+          { print }
+          END { if (!done) put() }
+        ' "$meta" > "$tmp" || ! mv -f "$tmp" "$meta"; then
+        rm -f "$tmp"
+        fail "cannot record completion for $origin"
+      fi
     fi
     fm_lock_release "$DECISION_META_LOCK"
     DECISION_META_LOCK_HELD=0

@@ -429,6 +429,22 @@ EOF
   pass "resolved findings and decision-like prose do not create false holds"
 }
 
+test_completion_keeps_the_merge_watch_of_a_recorded_pr() {
+  local home id meta
+  home=$(make_home completion-with-pr)
+  id=sample-pr-review
+  mkdir -p "$home/data/$id"
+  write_origin_meta "$home" "$id"
+  meta="$home/state/$id.meta"
+  printf 'pr=https://github.com/sample/sample/pull/7\n' >> "$meta"
+  printf '# Sample review\n' > "$home/data/$id/report.md"
+  run_decisions "$home" complete "$id" --none >/dev/null || fail "could not record completion"
+  run_decisions "$home" verify "$id" >/dev/null || fail "the recorded completion was not found again"
+  bash -c '. "$1"; fm_pr_metadata_identity_parse "$2"' _ "$ROOT/bin/fm-pr-lib.sh" "$meta" \
+    || fail "recording completion broke the task's PR record: $(cat "$meta")"
+  pass "recording completion leaves the task's PR record readable for the merge watch"
+}
+
 test_terminal_single_owner_status_decision_does_not_block_empty_inventory() {
   local home id open secondmate
   home=$(make_home stale-terminal-decision)
@@ -1458,6 +1474,7 @@ test_structured_holds_survive_teardown_and_route_resolution
 test_origin_slug_validation_precedes_path_construction
 test_visual_review_uses_shared_completion_owner
 test_none_inventory_and_resolved_prose_do_not_create_holds
+test_completion_keeps_the_merge_watch_of_a_recorded_pr
 test_terminal_single_owner_status_decision_does_not_block_empty_inventory
 test_secondmate_hold_stays_in_authoritative_home
 test_resolve_matches_quoted_blocked_by_edges
