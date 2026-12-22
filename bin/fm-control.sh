@@ -62,6 +62,10 @@
 #              is refused unless the pool's durable lease proves the record
 #              still owns its worktree (bin/fm-slot-lib.sh owns that verdict),
 #              and the refusal names the deliberate path instead.
+#              A ship or scout replacement that starts from its instructions is
+#              likewise refused first when they fail the brief check
+#              bin/fm-spawn.sh applies (bin/fm-brief-lib.sh); a revive or pilot
+#              relaunch that resumes a conversation skips that check.
 #              Records a durable checkpoint and that note, re-arms a recorded
 #              PR's merge poll through its owner bin/fm-pr-check.sh while the
 #              old agent still runs, exits the old agent, then delegates the
