@@ -138,7 +138,7 @@
 #          FM_STATE_OVERRIDE        alternate state dir (testing)
 #          Logs each wake to state/.supervise-daemon.log (size-capped). Single
 #          instance via portable lock on state/.supervise-daemon.lock. Trapped
-#          SIGTERM/SIGINT shut down within ~1s, flush escalations, release the
+#          SIGTERM/SIGINT shut down within seconds, flush escalations, release the
 #          lock. A crashing fm-watch.sh is logged and restarted, never killing
 #          the daemon; a tight crash-restart spin is detected and backed off.
 set -u
@@ -586,12 +586,19 @@ pane_is_busy() {  # <target> [backend]
   local target=$1 backend=${2:-tmux} native tail40 harness
   harness=$(fm_daemon_primary_harness)
   native=$(fm_backend_busy_state "$backend" "$target" 2>/dev/null)
-  case "$native" in
-    busy) return 0 ;;
-  esac
-  tail40=$(fm_backend_capture "$backend" "$target" 40 2>/dev/null) || return 1
-  printf '%s' "$tail40" | grep -v '^[[:space:]]*$' | tail -12 \
-    | fm_busy_lines_match "$harness"
+  if [ "$native" != busy ]; then
+    tail40=$(fm_backend_capture "$backend" "$target" 40 2>/dev/null) || return 1
+    printf '%s' "$tail40" | grep -v '^[[:space:]]*$' | tail -12 \
+      | fm_busy_lines_match "$harness" || return 1
+  fi
+  # A worker's status line that a Claude primary printed stays on its idle
+  # screen, and both signals above (Herdr reads the screen too) take it for the
+  # primary's own turn. Only a real turn keeps the screen moving: its timer ticks
+  # every second.
+  [ "$harness" = claude ] || return 0
+  tail40=$(fm_backend_capture "$backend" "$target" 40 2>/dev/null) || return 0
+  sleep 3
+  [ "$(fm_backend_capture "$backend" "$target" 40 2>/dev/null)" != "$tail40" ]
 }
 
 # pane_input_pending dispatches through fm_backend_composer_state and treats

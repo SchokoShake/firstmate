@@ -644,6 +644,20 @@ tests/fm-claude-stop-autoarm.test.sh
 tests/fm-turnend-guard.test.sh
 ```
 
+## Away-mode busy guard on a Claude primary
+
+Measured on 2026-12-22 on Linux x86_64 with Claude Code 2.1.355 on haiku in a private tmux server.
+Herdr's Claude detection rules 2026.10.11.1 read the same idle screen as `working` through their `live_turn_working` rule, also when the worker's line wraps after its ellipsis.
+
+```sh
+FM_CLAUDE_BUSY_GUARD_LIVE_E2E=1 tests/fm-claude-busy-guard-live-e2e.test.sh
+```
+
+```text
+ok - claude 2.1.355 (Claude Code): a running turn reads busy while its command prints nothing
+ok - claude 2.1.355 (Claude Code): a message is delivered past a worker's timer on the idle screen
+```
+
 ## Wedge-alarm channels
 
 The two real notification channels were bounded manually on 2026-07-10 on macOS 26.5.2 with Herdr 0.7.3.
