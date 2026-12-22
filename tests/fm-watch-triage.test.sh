@@ -3444,7 +3444,7 @@ test_exited_agent_reported_once() {
     printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s2\n' "$window" > "$state/exited.meta"
     touch -t 200001010000 "$state/exited.meta"
     [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
-    repeat_round "$dir" "$window" wake "a relaunched worker's own exit ($case_name)" 'shell 100 columns' "${gone[@]}"
+    repeat_round "$dir" "$window" wake "a relaunched worker's own exit ($case_name)" 'shell 100 columns' "${gone[@]}" "$parked"
   done
   pass "a worker whose agent exited is reported once per current state, across redrawn screens and the wedge threshold, until it is relaunched"
 }
