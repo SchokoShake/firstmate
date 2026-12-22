@@ -3411,7 +3411,7 @@ test_unabsorbed_declared_wait_reported_once_per_state() {
 }
 
 test_exited_agent_reported_once() {
-  local dir state key window case_name status first="test:fm-exited"
+  local dir state key window case_name status screen first="test:fm-exited"
   local parked='FM_FAKE_CREW_STATE=state: parked · source: run-step · parked at review'
   for case_name in working failed busy; do
     dir=$(make_case "exited-$case_name"); state="$dir/state"; window=$first
@@ -3419,7 +3419,8 @@ test_exited_agent_reported_once() {
     local -a gone=(FM_STALE_ESCALATE_SECS=240 FM_BUSY_TURN_MAX_SECS=1 FM_FAKE_TMUX_CURRENT_COMMAND=zsh
       'FM_FAKE_CREW_STATE=state: exited · source: pane · no agent in its Herdr pane')
     status='working: building'
-    [ "$case_name" != failed ] || status='failed: the build cannot run here'
+    screen='shell 120 columns'
+    [ "$case_name" != failed ] || { status='failed: the build cannot run here'; screen='shell 110 columns'; }
     printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s1\n' "$window" > "$state/exited.meta"
     printf '%s\n' "$status" > "$state/exited.status"
     prime_status_seen "$state" "$state/exited.status"
@@ -3431,18 +3432,18 @@ test_exited_agent_reported_once() {
     fi
     repeat_round "$dir" "$window" wake "the first sight of an exited worker ($case_name)" 'shell 80 columns' "${gone[@]}"
     grep -F "possible wedge" "$dir/watch.out" >/dev/null && fail "an exited worker ($case_name) was reported as a wedge"
-    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) past the wedge threshold" 'shell 80 columns' "${gone[@]}"
-    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) on a redrawn screen" 'shell 120 columns' "${gone[@]}"
-    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
-    repeat_round "$dir" "$window" wake "an exited worker ($case_name) whose run parked at a gate" 'shell 120 columns' "${gone[@]}" "$parked"
-    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" wake "an exited worker ($case_name) whose run parked at a gate" "$screen" "${gone[@]}" "$parked"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" quiet "the same parked exit ($case_name) on a redrawn screen" 'shell 90 columns' "${gone[@]}" "$parked"
     # A relaunched worker that exits too is a new event.
     printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s2\n' "$window" > "$state/exited.meta"
     touch -t 200001010000 "$state/exited.meta"
-    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    [ "$case_name" = failed ] || echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" wake "a relaunched worker's own exit ($case_name)" 'shell 100 columns' "${gone[@]}"
   done
   pass "a worker whose agent exited is reported once per current state, across redrawn screens and the wedge threshold, until it is relaunched"

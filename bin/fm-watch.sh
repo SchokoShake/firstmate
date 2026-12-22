@@ -45,12 +45,12 @@
 #                          count, and demand-deep-inspection marker, for human
 #                          inspection only - never an automatic interrupt,
 #                          signal, or restart of the worker or its tool process.
-#                          Two cases are never a wedge: a busy worker past that
-#                          bound whose last line declares a wait (paused:) is
-#                          reported as that wait, once per set of recheck facts,
-#                          and a worker whose agent has provably exited is
-#                          reported once per launch and current state
-#                          (gone_agent_facts).
+#                          Outside away mode, two cases are never a wedge: a
+#                          busy worker past that bound whose last line declares
+#                          a wait (paused:) is reported as that wait, once per
+#                          set of recheck facts, and a worker whose agent has
+#                          provably exited is reported once per launch and
+#                          current state (gone_agent_facts).
 #   check: <script>: <out> authenticated check output, always actionable
 #   check: process-event result captured: <keys>
 #                          a durably captured process-to-event result is queued
@@ -154,7 +154,8 @@ SIGNAL_GRACE=${FM_SIGNAL_GRACE:-30}   # seconds to linger after a signal so trai
 # repeats facts firstmate already saw (the repeat proofs in fm-classify-lib.sh
 # own those rules; re-engaging a worker - its pane seen busy, a delivered steer,
 # a relaunch or revive - drops what firstmate was last shown through
-# task_reengaged, so a re-engaged worker never reads as a repeat). A crew that
+# task_reengaged, so a re-engaged worker never reads as a repeat, though a busy
+# sighting keeps a recheck itself shown while busy). A crew that
 # stopped its turn with none of that evidence is SURFACED, so a finish reported
 # only through interactive pane menus (no done: status) is never swallowed. An
 # ACTIONABLE wake (a captain-relevant signal, a no-verb signal whose crew is not
