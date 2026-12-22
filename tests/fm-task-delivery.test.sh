@@ -150,6 +150,9 @@ test_crew_brief_launch_gate() {
   assert_contains "$out" "delivery mismatch" "a deliberate redispatch of saved instructions was refused"
   out=$(run_spawn "$home" "$fakebin" ship --relaunch --redispatch)
   assert_contains "$out" "--redispatch applies only to a fresh ship or scout spawn" "redispatch was accepted on a relaunch"
+  out=$(run_spawn "$home" "$fakebin" "ship=$proj" --harness claude --mode direct-PR --yolo off --redispatch)
+  assert_contains "$out" "--redispatch is single-task only" "a batch carried the deliberate redispatch"
+  assert_not_contains "$out" "delivery mismatch" "a batch pair passed the fresh-launch check through redispatch"
 
   local args
   for args in "" "--mode no-mistakes --yolo on" "--mode --scout" "--mode no-mistakes --stack" "--mode direct-PR --ci-absent tests"; do

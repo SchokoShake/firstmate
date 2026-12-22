@@ -40,14 +40,17 @@
 #      A newest run that does not match leaves this crew with no run.
 #      The run-step is AUTHORITATIVE: running/fixing -> working, ci -> working,
 #      awaiting_approval/fix_review -> parked (with gate findings), terminal
-#      passed/passed-with-override/passed-with-skips/checks-passed -> done,
+#      passed/passed-with-override/passed-with-skips/checks-passed -> done
+#      (with a skipped ci step its detail claims neither a merge nor green
+#      checks, since nothing monitored either),
 #      failed/cancelled -> failed, ci-monitor-interrupted (daemon restart left
 #      the PR open and unmonitored) -> blocked. EXCEPT: while
 #      the active step is ci, `axi status` alone cannot tell "still waiting on
 #      checks" from "checks green, waiting on merge" (see nm_ci_checks_state) -
 #      a ci-step log-tail check distinguishes passed checks from a terminal
 #      no-checks report. Both are done, only a pass is green. A no-checks report
-#      with an open needs-decision log is parked on that decision instead.
+#      or a skipped ci step with an open needs-decision log is parked on that
+#      decision instead.
 #   3. Reconcile the status log: if its last line says needs-decision/blocked but
 #      the run-step shows the run moved on, the log is deterministically stale and
 #      is flagged superseded. A genuinely parked run plus a needs-decision log
@@ -255,6 +258,10 @@ log_reports_ci_ready() {
   esac
 }
 
+nm_ci_step_skipped() {
+  printf '%s\n' "$RUN_OUT" | grep -Eq '^[[:space:]]*ci,[[:space:]]*"?skipped"?[[:space:]]*,'
+}
+
 nm_ci_step_status() {
   local row rest
   row=$(printf '%s\n' "$RUN_OUT" | grep -E '^[[:space:]]*ci,[[:space:]]*"?(running|fixing)"?[[:space:]]*,' | head -1)
@@ -362,6 +369,10 @@ if [ "$HAVE_RUN" = 1 ]; then
                      RUN_STATE=blocked; RUN_DETAIL="CI monitoring interrupted: PR still open, check its CI and merge state" ;;
       *)             RUN_STATE=unknown; RUN_DETAIL="outcome: $outcome" ;;
     esac
+    if [ "$RUN_STATE" = "done" ] && nm_ci_step_skipped; then
+      CI_LOG_STATE=skipped
+      RUN_DETAIL="run $outcome with the ci step skipped: checks and merge state not monitored"
+    fi
   elif [ -n "$awaiting" ] || [ "$status" = awaiting_approval ] || [ "$status" = fix_review ] || [ -n "$gate_status" ] || [ "$has_gate" = 1 ]; then
     if [ "$has_gate" = 1 ]; then
       gate=$(nm_gate_line_name)
@@ -395,9 +406,6 @@ if [ "$HAVE_RUN" = 1 ]; then
           if [ "$CI_LOG_STATE" = green ]; then
             RUN_STATE="done"
             RUN_DETAIL="checks green: PR ready for review (still monitoring for merge/close)"
-          elif [ "$CI_LOG_STATE" = absent ] && [ "$LOG_VERB" = needs-decision ]; then
-            RUN_STATE=parked
-            RUN_DETAIL="no CI checks reported, awaiting decision: $(status_line_note "$LOG_LINE")"
           elif [ "$CI_LOG_STATE" = absent ]; then
             RUN_STATE="done"
             RUN_DETAIL="no CI checks reported (still monitoring for merge/close)"
@@ -423,6 +431,15 @@ if [ "$HAVE_RUN" = 1 ]; then
       emit "done" status-log "$(status_line_note "$LOG_LINE")${SEP}run still monitoring PR"
     fi
   fi
+
+  case "$CI_LOG_STATE" in
+    absent|skipped)
+      if [ "$LOG_VERB" = needs-decision ]; then
+        RUN_STATE=parked
+        RUN_DETAIL="$RUN_DETAIL, awaiting decision: $(status_line_note "$LOG_LINE")"
+      fi
+      ;;
+  esac
 
   # Reconcile the status log. A needs-decision/blocked log line that the run-step
   # has moved past (anything but a genuinely parked run) is deterministically

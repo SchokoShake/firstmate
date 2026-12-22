@@ -300,6 +300,26 @@ outcome: $2
 EOF
 }
 
+# An explicit per-run CI skip finishes with a terminal outcome while its ci step
+# reads skipped, as an observed no-mistakes run with --skip=ci did.
+run_outcome_ci_skipped() {  # <branch> <outcome>
+  cat <<EOF
+run:
+  id: "01RUN"
+  branch: $1
+  status: completed
+  head: "${FM_FAKE_RUN_HEAD:-abc1234}"
+  pr: "https://github.com/o/r/pull/1"
+  findings: none
+  steps[4]{step,status,findings,duration_ms}:
+    review,completed,0,0
+    push,completed,0,0
+    pr,completed,0,0
+    ci,skipped,0,0
+outcome: $2
+EOF
+}
+
 run_failed() {  # <branch>
   cat <<EOF
 run:
@@ -877,6 +897,33 @@ test_terminal_newer_outcomes() {
     assert_contains "$out" "run $outcome" "$outcome is named in the detail"
   done
   pass "passed-with-override and passed-with-skips read as done"
+}
+
+# With the ci step skipped nothing watched the PR's checks or its merge, so a
+# terminal outcome must not be reported as a merge or as green checks, and an
+# open decision about that skip stays open.
+test_terminal_ci_skipped_claims_no_merge_or_green() {
+  local outcome n=0 d out
+  for outcome in passed passed-with-skips; do
+    n=$((n + 1))
+    reset_fakes
+    d=$(new_case "ci-skipped-$n")
+    make_repo_on_branch "$d/wt" "fm/feat-ciskip-$n"
+    make_fakebin "$d" >/dev/null
+    fm_write_meta "$d/state/feat-ciskip-$n.meta" "window=fm:fm-feat-ciskip-$n" "worktree=$d/wt" "kind=ship"
+    FM_FAKE_AXI_STATUS="$(run_outcome_ci_skipped "fm/feat-ciskip-$n" "$outcome")"
+    out=$(run_crew_state "$d" "feat-ciskip-$n")
+    assert_contains "$out" "state: done" "$outcome with ci skipped -> done"
+    assert_contains "$out" "ci step skipped" "$outcome with ci skipped must say the ci step was skipped"
+    assert_not_contains "$out" "merged/closed" "$outcome with ci skipped claimed a merge nothing monitored"
+    assert_not_contains "$out" "checks green" "$outcome with ci skipped claimed green checks"
+    printf 'needs-decision: local verification failed on the final PR head\n' > "$d/state/feat-ciskip-$n.status"
+    out=$(run_crew_state "$d" "feat-ciskip-$n")
+    assert_contains "$out" "state: parked" "an open decision after a skipped-CI run must read as waiting on it"
+    assert_contains "$out" "local verification failed" "the parked detail must carry the worker's decision"
+    assert_not_contains "$out" "superseded" "an open decision after a skipped-CI run was flagged stale"
+  done
+  pass "terminal run with a skipped ci step claims no merge or green checks"
 }
 
 test_terminal_ci_monitor_interrupted() {
@@ -1635,6 +1682,7 @@ test_top_level_fixing_done_log_stays_working
 test_terminal_passed
 test_terminal_failed
 test_terminal_newer_outcomes
+test_terminal_ci_skipped_claims_no_merge_or_green
 test_terminal_ci_monitor_interrupted
 test_other_branch_run_ignored
 test_no_run_busy_pane

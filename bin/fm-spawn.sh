@@ -193,7 +193,8 @@
 #   Use fm-control for an intentional relaunch, including a promoted scout.
 #   --redispatch is the deliberate same-id fresh spawn that fm-control's recovery
 #   refusals direct: it accepts that task's saved brief despite a previous
-#   dispatch, and still refuses an unfilled one.
+#   dispatch, and still refuses an unfilled one. Like --relaunch it is
+#   single-task only, so a batch refuses it.
 #   Before a fresh ship or scout worker starts, its clean task worktree fetches
 #   origin, resolves the current remote default branch, and resets to its tip.
 #   An unreachable origin, unresolved default branch, or non-clean worktree
@@ -1136,6 +1137,10 @@ if [ "$RELAUNCH" -eq 1 ] && [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart"
   echo "error: --relaunch is single-task only; relaunch each task explicitly" >&2
   exit 1
 fi
+if [ "$REDISPATCH" -eq 1 ] && [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart" ]; then
+  echo "error: --redispatch is single-task only; redispatch each task explicitly" >&2
+  exit 1
+fi
 if [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart" ] && case "$idpart" in */*) false ;; *) true ;; esac; then
   if [ "$KIND" != secondmate ] && [ -z "$HARNESS_ARG" ] && [ -f "$CONFIG/crew-dispatch.json" ]; then
     echo "error: config/crew-dispatch.json is active - pass an explicit harness resolved from the dispatch rules (the consultation backstop, so the rules are never silently skipped)." >&2
@@ -1154,7 +1159,6 @@ if [ "${#POS[@]}" -gt 0 ] && [ "${POS[0]}" != "$idpart" ] && case "$idpart" in *
   [ "$MODE_SET" -eq 0 ] || shared_args+=(--mode "$MODE")
   [ "$YOLO_SET" -eq 0 ] || shared_args+=(--yolo "$YOLO")
   [ "$BASE_SET" -eq 0 ] || shared_args+=(--base "$BASE")
-  [ "$REDISPATCH" -eq 0 ] || shared_args+=(--redispatch)
   for pair in "${POS[@]}"; do
     case "$pair" in
       *=*) : ;;
