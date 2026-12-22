@@ -7,10 +7,10 @@
 # and surfaced otherwise, so a crew that finishes (or stops and waits) without a
 # current working signal is never silently swallowed. The stale path absorbs on
 # the same evidence, and also when a wake only repeats facts firstmate already
-# saw (the repeat proofs in fm-classify-lib.sh own those rules). A declared
-# external-wait pause is the separate idle absorb case and re-surfaces only on its
-# long bounded cadence, although its initial no-verb status signal still surfaces
-# in normal mode.
+# saw (the repeat proofs in fm-classify-lib.sh own those rules, beside this
+# file's declared-wait and exit records). A declared external-wait pause is the
+# separate idle absorb case and re-surfaces only on its long bounded cadence,
+# although its initial no-verb status signal still surfaces in normal mode.
 # While state/.afk exists, the daemon owns triage and this watcher queues and exits
 # on every wake. Printed reason lines:
 #   signal: <file>...      status/turn-end signals, surfaced when a listed status
@@ -26,7 +26,10 @@
 #                          absorb class applies does the log's last line decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
 #                          both surfaced at once unless, under a terminal line, a
-#                          repeat proof absorbs a resting crew's redrawn pane. A
+#                          repeat proof absorbs a resting crew's redrawn pane,
+#                          or, outside away mode, the pane only repeats a
+#                          declared wait's presented facts or an exit already
+#                          reported. A
 #                          provably-working stale past the wedge threshold also
 #                          surfaces, unless a repeat proof shows progress since
 #                          the previous check, with an "escalation N" count in
@@ -152,8 +155,9 @@ SIGNAL_GRACE=${FM_SIGNAL_GRACE:-30}   # seconds to linger after a signal so trai
 # working (an actively-running no-mistakes step, or a busy pane, via
 # crew_absorb_class over fm-crew-state.sh), or, on the stale path, the wake only
 # repeats facts firstmate already saw (the repeat proofs in fm-classify-lib.sh
-# own those rules; re-engaging a worker - its pane seen busy, a delivered steer,
-# a relaunch or revive - drops what firstmate was last shown through
+# own those rules, beside this file's declared-wait and exit records;
+# re-engaging a worker - its pane seen busy, a delivered steer, a relaunch or
+# revive - drops what firstmate was last shown through
 # task_reengaged, so a re-engaged worker never reads as a repeat, though a busy
 # sighting keeps a recheck itself shown while busy). A crew that
 # stopped its turn with none of that evidence is SURFACED, so a finish reported
@@ -175,7 +179,8 @@ STALE_ESCALATE_SECS=${FM_STALE_ESCALATE_SECS:-240}  # idle secs before a provabl
 # spawn record) is this old, busy_turn_over_age routes the pane through the
 # same STALE_ESCALATE_SECS-paced wedge_timer_check used for a provably-working
 # non-busy stale, so it escalates via the existing stale reason, escalation
-# counter, and demand-deep-inspection marker for human inspection only - never
+# counter, and demand-deep-inspection marker, or outside away mode is reported
+# as the wait its last paused: line declares, for human inspection only - never
 # an automatic interrupt, signal, or restart. A completed turn touches
 # turn-ended and resets the age. Set generously above any legitimate interval
 # between completed turns, including long tool calls, builds, or test runs.
@@ -1360,7 +1365,8 @@ EOF
           # over the log) a chance to override before trusting the log.
           # A resting crew (done, parked, or paused) whose facts all match its
           # last surfaced wake, which found its turn ended after its last own
-          # status line, is only a redrawn pane, so that hash is absorbed.
+          # status line, is only a redrawn pane, so that hash is absorbed, as
+          # is the pane of an exit already reported.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             crew_line=$(crew_state_line "$task")
             if [ "$(crew_absorb_class_of_line "$crew_line")" = working ]; then
@@ -1405,10 +1411,11 @@ EOF
           #     captain hold is paired with a confidently dead agent, so absorb on
           #     the long PAUSE_RESURFACE_SECS cadence instead of wedge-escalating;
           #   - none: no running pipeline, no exact busy verdict, no declared pause.
-          #     Surface immediately so firstmate inspects the inconclusive state
-          #     (it may be done via an interactive menu that wrote no done: status,
-          #     waiting on a decision, or wedged) instead of leaving the finish to
-          #     wait out the timer.
+          #     Surface immediately, unless it only repeats a declared wait's
+          #     presented facts or an exit already reported, so firstmate inspects
+          #     the inconclusive state (it may be done via an interactive menu that
+          #     wrote no done: status, waiting on a decision, or wedged) instead of
+          #     leaving the finish to wait out the timer.
           if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
             task=$(window_to_task "$w" "$STATE")
             case "$(pause_state_class "$w" "$task")" in
