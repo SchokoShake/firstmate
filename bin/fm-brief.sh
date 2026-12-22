@@ -415,7 +415,7 @@ This project has you run Lookout's full review on your own PR before handing it 
 Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them.
 1. Check that this machine has the command: `lookout inline-review --help` must exit 0.
    If `lookout` is not on PATH or that check fails, do not install or update anything: go to step 5 with `not run ({why})`.
-2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
+2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is `/tmp/fm-<task-id>/lookout`, a new directory outside this worktree; you may write there whatever your other rules say, so the run's logs are never committed.
    A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
    Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
    Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
@@ -893,7 +893,7 @@ DECISIONS_BLOCK=
 # Only a --lookout-review brief carries the review section, so every other brief
 # keeps its bytes; the section sits just above the DOD whose done step points at it.
 LOOKOUT_REVIEW_BLOCK=
-[ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="$LOOKOUT_REVIEW_SECTION"$'\n\n'
+[ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="${LOOKOUT_REVIEW_SECTION//<task-id>/"$ID"}"$'\n\n'
 
 write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.

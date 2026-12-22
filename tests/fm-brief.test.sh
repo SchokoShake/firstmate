@@ -557,7 +557,7 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
     "a missing Lookout must be reported, not installed"
   assert_grep "Run it exactly once, from this worktree, as a background command: \`lookout inline-review <owner>/<repo>#<n> --out <dir>\`" "$section" \
     "the step does not run the inline review once from the worktree"
-  assert_grep "where \`<dir>\` is a new directory outside this worktree" "$section" \
+  assert_grep "where \`<dir>\` is \`/tmp/fm-$id/lookout\`, a new directory outside this worktree" "$section" \
     "the run's output could land inside the worktree and be committed"
   assert_grep "any other exit, or no \`result.json\`, means it failed: go to step 5 with \`failed ({why})\`" "$section" \
     "a failed run is not reported"
@@ -593,7 +593,8 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
   assert_no_grep "EOF" "$brief" "a Lookout review brief leaked a heredoc EOF marker"
 
   printed=$("$ROOT/bin/fm-brief.sh" --lookout-review-step 2>&1) || fail "--lookout-review-step should print: $printed"
-  [ "$printed" = "$(cat "$section")" ] || fail "--lookout-review-step does not print the section the brief carries"
+  [ "$printed" = "$(sed "s|/tmp/fm-$id/|/tmp/fm-<task-id>/|" "$section")" ] \
+    || fail "--lookout-review-step does not print the section the brief carries, but for its task id"
 
   for args in "--mode direct-PR" "--mode direct-PR --stack" "--mode no-mistakes" "--mode local-only" "--scout"; do
     plain="$home/data/brief-lookout-plain/brief.md"
