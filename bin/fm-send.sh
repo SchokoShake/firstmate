@@ -25,7 +25,8 @@
 # retried (Enter only, never retyped) until the target backend confirms a
 # submit or reports an inconclusive send. If a swallowed Enter is positively
 # confirmed, fm-send exits NON-ZERO so the caller knows the steer did not land
-# instead of silently leaving an unsubmitted instruction.
+# instead of silently leaving an unsubmitted instruction. A confirmed text send
+# prints "sent to <target>"; an empty message is refused.
 # A herdr target whose composer already holds unsent text, such as a draft
 # typed by hand, gets nothing typed and fm-send exits non-zero, so the steer
 # never merges into that text (fm_backend_herdr_send_text_submit owns the
@@ -415,7 +416,7 @@ if [ -n "$RESOLVE_KEYS" ]; then
     case "$resolve_open_set" in
       "$k"$'\t'*|*$'\n'"$k"$'\t'*) ;;
       *)
-        echo "error: --resolve-key '$k': no open decision or blocker with that key in $RESOLVE_STATUS_FILE (already closed, mistyped, or transferred). Re-check the OPEN DECISIONS listing, then resend without that key or with the right one; nothing was sent." >&2
+        echo "error: --resolve-key '$k': no open decision or blocker with that key in $RESOLVE_STATUS_FILE (already closed, mistyped, or transferred). Open keys: $(printf '%s' "${resolve_open_set:-none}" | cut -f1 | tr '\n' ' '). Resend without that key or with the right one; nothing was sent." >&2
         exit 1
         ;;
     esac
@@ -475,6 +476,11 @@ if [ -n "$TARGET_AGENT_VIEW_ID" ]; then
   else
     fm_agent_view_input_guard "$(fm_send_id_from_meta "$TARGET_META")" "$TARGET_AGENT_VIEW_ID" "$T" text "$*" || exit 1
   fi
+fi
+
+if [ "${1:-}" != --key ] && [[ "$*" != *[![:space:]]* ]]; then
+  echo "error: no message for $T; nothing was sent" >&2
+  exit 1
 fi
 
 # A task endpoint whose agent has exited holds a bare shell, where typed text
@@ -654,4 +660,5 @@ else
   # crewmate actually working instead of the stale idle pane. FM_SEND_SETTLE=0
   # disables it. Scoped to this path only, never the shared submit core.
   [ "${FM_SEND_SETTLE:-1}" = 0 ] || sleep "${FM_SEND_SETTLE:-1}"
+  echo "sent to $T"
 fi

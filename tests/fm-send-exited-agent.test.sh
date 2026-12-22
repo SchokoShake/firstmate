@@ -102,7 +102,11 @@ test_live_agent_send_unchanged() {
   expect_code 0 "$RC" "text to a live agent should be sent"$'\n'"$OUT"
   assert_contains "$(cat "$LOG")" "-l carry on" "the text should be typed"
   assert_contains "$(cat "$LOG")" "sess:fm-t1 Enter" "the text should be submitted"
-  pass "fm-send: a live agent's send is unchanged"
+  assert_contains "$OUT" "sent to sess:fm-t1" "a delivered text should say so"
+  run_case empty-text claude ship " "
+  expect_code 1 "$RC" "an empty message should be refused"$'\n'"$OUT"
+  [ ! -s "$LOG" ] || fail "an empty message still pressed Enter"$'\n'"$(cat "$LOG")"
+  pass "fm-send: a live agent's send goes through and says so, and an empty one is refused"
 }
 
 test_ambiguous_takes_keys_not_text() {

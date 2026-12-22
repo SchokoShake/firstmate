@@ -554,12 +554,13 @@ esac
 SH
   chmod +x "$fb/herdr"
   PATH="$fb:$PATH" https_proxy=http://proxy.example:3128 CLAUDE_CODE_MESSAGING_SOCKET=/run/primary.sock \
-    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_server_ensure fmtest' "$ROOT" \
+    FM_HOME=/live/home FM_STATE_OVERRIDE=/live/home/state bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_server_ensure fmtest' "$ROOT" \
     || fail "server_ensure did not start the stub server"
   assert_no_grep "CLAUDE_CODE_MESSAGING_SOCKET=" "$pane_env" "the primary's messaging socket reached the server every pane inherits from"
+  assert_no_grep "/live/home" "$pane_env" "the live home reached the server every pane inherits from"
   grep -qxF -- "HOME=$HOME" "$pane_env" || fail "the server lost HOME"
   grep -qxF -- "https_proxy=http://proxy.example:3128" "$pane_env" || fail "the server lost the proxy"
-  pass "fm_backend_herdr_server_ensure: panes keep HOME and the proxy but never the primary's messaging socket"
+  pass "fm_backend_herdr_server_ensure: panes keep HOME and the proxy but never the primary's messaging socket or live home"
 }
 
 test_create_task_refuses_duplicate_label() {
