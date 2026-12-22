@@ -202,8 +202,8 @@ server_gone() { ! "$REAL_TMUX" -L "$SOCKET" list-sessions >/dev/null 2>&1; }
 explain_stall() {  # <what>
   die "$1. Screen:"$'\n'"$(screen)"
 }
-trust_prompt_shown() { screen | grep -F "Yes, I trust this folder" >/dev/null; }
-trust_yes_selected() { screen | grep -E '(❯|>) *(2\. *)?Yes, I trust this folder' >/dev/null; }
+trust_prompt_shown() { screen | grep -F "Yes, I trust this " >/dev/null; }
+trust_yes_selected() { screen | grep -E '(❯|>) *(2\. *)?Yes, I trust this ' >/dev/null; }
 first_turn_or_trust() { turn_ended_now || trust_prompt_shown; }
 
 # The lab's worktree is new to Claude Code, as every fresh worktree is, so its

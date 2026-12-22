@@ -539,8 +539,8 @@ test_a_failed_resume_is_completed_by_a_later_revive() {
   assert_contains "$out" "fresh_because=\"--fresh was passed\"" "the report should say why it is fresh"
   tail -n 1 "$FAKE_CLAUDE_DIR/calls.log" | grep -F -- "--resume" >/dev/null \
     && fail "a fresh revive must not resume"
-  assert_contains "$(jq -r .prompt "$FAKE_CLAUDE_DIR/transcripts/$SID2.jsonl")" "Restart note" \
-    "a fresh agent must read the restart note in its instructions"
+  assert_contains "$(jq -r .prompt "$FAKE_CLAUDE_DIR/transcripts/$SID2.jsonl")" "Read the brief at $HOME_DIR/data/$ID/brief.md" \
+    "a fresh agent must be sent to its instructions, which carry the restart note (note_count above)"
   wait_for 10 record_names "$SID2" || fail "the fresh agent's conversation must replace the record"
   [ "$(note_count)" = 1 ] || fail "the restart note must still be there exactly once"
   pass "fm-control revive: a failed resume leaves a record a later revive completes, and --fresh starts afresh"

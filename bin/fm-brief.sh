@@ -12,6 +12,7 @@
 # Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--herdr-lab] [--ci-absent <local-evidence>]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --lookout-review [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --mode direct-PR --stack [--herdr-lab]
+#        fm-brief.sh <task-id> <repo-name> --mode <mode> [--lookout-review] [--ci-absent <local-evidence>] --promote
 #        fm-brief.sh <task-id> <repo-name> --scout [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #        fm-brief.sh --pr-decisions --mode <no-mistakes|direct-PR> [--stack]
@@ -20,10 +21,11 @@
 #   For no-mistakes, confirm the repository and target branch's CI at intake.
 #   Use --ci-absent only for a confirmed absence of checks with an authorized
 #   per-run skip. Supply the approved local verification as its argument.
-#   --validation-step prints the same handoff for a promoted scout.
-#   --pr-decisions prints the "Decisions in your PR" section a ship brief of that
-#   mode carries and writes nothing; it is how a promoted scout, which has no ship
-#   brief, gets the same instruction (bin/fm-promote.sh points at it).
+#   --promote rewrites an existing scout brief as the ship brief of that mode. It
+#   keeps the # Task section and a Herdr lab contract, and leaves the scout brief
+#   beside it as brief.scout.md. bin/fm-promote.sh calls it.
+#   --validation-step, --pr-decisions and --lookout-review-step each print one section
+#   of a ship brief and write nothing, for a scout promoted before --promote existed.
 #   --scout writes the scout contract instead: the deliverable is a report at
 #   data/<task-id>/report.md (no branch, no push, no PR) and the worktree is scratch.
 #   --secondmate writes a persistent secondmate charter. The project list
@@ -75,8 +77,7 @@
 # section is this script's to define; Lookout's own `inline-review --help` owns the
 # command and its result. Its contract line reads
 # "Delivery contract: mode=direct-PR review=lookout", which bin/fm-spawn.sh reads for
-# its advisory notice. --lookout-review-step prints the section alone and writes
-# nothing, for a promoted scout (bin/fm-promote.sh --lookout-review points at it).
+# its advisory notice.
 # The generated ship brief records the chosen mode as a fixed machine-readable
 # "Delivery contract: mode=<mode>" line. bin/fm-spawn.sh reads that line and refuses
 # to launch a ship task whose explicit --mode disagrees, so an adjusted brief and the
@@ -126,7 +127,7 @@
 # run fm-ensure-agents-md.sh as its last step before its final commit; that
 # helper owns the full contract, its self-governance section, and the byte
 # budget it enforces, and the crewmate cuts rather than works around a refusal.
-# Refuses to overwrite an existing brief.
+# Refuses to overwrite an existing brief, except with --promote.
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -181,6 +182,7 @@ KIND=ship
 HERDR_LAB=0
 NO_PROJECTS=0
 STACK=0
+PROMOTE=0
 PR_DECISIONS=0
 VALIDATION_STEP=0
 unset LOCAL_EVIDENCE
@@ -212,6 +214,7 @@ for a in "$@"; do
     --secondmate) KIND=secondmate ;;
     --herdr-lab) HERDR_LAB=1 ;;
     --stack) STACK=1 ;;
+    --promote) PROMOTE=1 ;;
     --pr-decisions) PR_DECISIONS=1 ;;
     --validation-step) VALIDATION_STEP=1 ;;
     --ci-absent) want_value=ci-absent ;;
@@ -234,7 +237,9 @@ done
 # input error can leave that saved brief launchable.
 ID=${POS[0]:-}
 BRIEF="$DATA/$ID/brief.md"
-if [ -n "$ID" ] && fm_task_id_creation_valid "$ID" && { [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; }; then
+if [ "$PROMOTE" -eq 1 ]; then
+  [ "$KIND" = ship ] && [ -n "$ID" ] && [ -f "$BRIEF" ] || PARSE_ERROR=${PARSE_ERROR:-"error: --promote needs the scout brief it rewrites as a ship brief; there is none at $BRIEF"}
+elif [ -n "$ID" ] && fm_task_id_creation_valid "$ID" && { [ -e "$BRIEF" ] || [ -L "$BRIEF" ]; }; then
   [ "$KIND" = secondmate ] || fm_brief_record "$BRIEF" closed
   echo "error: $BRIEF already exists; choose a fresh task id for new work" >&2
   exit 1
@@ -400,8 +405,9 @@ EOF
 fi
 
 # The Lookout review section, defined once for the --lookout-review ship brief and
-# for --lookout-review-step. It carries its own done line so a promoted scout, which
-# has no ship brief, reports the same result a scaffolded worker does.
+# for --lookout-review-step. It carries its own done line so a scout promoted before
+# --promote existed, which has no ship brief, reports the same result a scaffolded
+# worker does.
 LOOKOUT_REVIEW_SECTION=
 if [ "$LOOKOUT_REVIEW" -eq 1 ] || [ "$KIND" = lookout-review-step ]; then
 IFS= read -r -d '' LOOKOUT_REVIEW_SECTION <<'EOF' || true
@@ -410,7 +416,7 @@ This project has you run Lookout's full review on your own PR before handing it 
 Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them.
 1. Check that this machine has the command: `lookout inline-review --help` must exit 0.
    If `lookout` is not on PATH or that check fails, do not install or update anything: go to step 5 with `not run ({why})`.
-2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, for example from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
+2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is `/tmp/fm-<task-id>/lookout`, a new directory outside this worktree; you may write there whatever your other rules say, so the run's logs are never committed.
    A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
    Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
    Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
@@ -534,6 +540,13 @@ IFS= read -r -d '' IDENTITY_RULE <<'EOF' || true
 EOF
 IDENTITY_RULE=${IDENTITY_RULE%$'\n'}
 
+# A worker in a copy of this repo loads AGENTS.md, which addresses the first mate.
+IFS= read -r -d '' ROLE_RULE <<'EOF' || true
+If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+Never address anyone as "captain".
+EOF
+ROLE_RULE=${ROLE_RULE%$'\n'}
+
 if [ "$KIND" = secondmate ]; then
 SECONDMATE_PROJECTS=""
 idx=1
@@ -625,6 +638,12 @@ REPO=${POS[1]}
 write_crew_brief() {
   local rendered
   rendered=$(cat)
+  if [ "$PROMOTE" -eq 1 ]; then
+    [ -e "$DATA/$ID/brief.scout.md" ] || cp -p "$BRIEF" "$DATA/$ID/brief.scout.md"
+    printf '%s\n' "$rendered" > "$BRIEF.promote"
+    mv -f "$BRIEF.promote" "$BRIEF"
+    return
+  fi
   if [[ "$rendered" != *'{TASK}'* || "$rendered" = *'{TASK}'*'{TASK}'* ]]; then
     echo "error: the scaffold must contain exactly one {TASK} slot; check the worker standards and other inputs" >&2
     exit 1
@@ -642,6 +661,11 @@ $FM_NOTES_HEADING
 This section gives firstmate's reading of the request. You may challenge it with a reason.
 EOF
 TASK_SECTION=${TASK_SECTION%$'\n'}
+if [ "$PROMOTE" -eq 1 ]; then
+  TASK_SECTION=$(awk '/^# (Herdr |Setup$|Rules$|Definition of done$)/ {exit} /^# Task$/ {task=1} task' "$BRIEF")
+  [ -n "$TASK_SECTION" ] || { echo "error: $BRIEF has no # Task section to keep" >&2; exit 1; }
+  ! grep -q '^# Herdr isolation' "$BRIEF" || HERDR_LAB=1
+fi
 
 if [ "$HERDR_LAB" -eq 1 ]; then
 HERDR_LAB_HELPER=$(shell_quote "$FM_ROOT/bin/fm-herdr-lab.sh")
@@ -679,6 +703,7 @@ fi
 if [ "$KIND" = scout ]; then
 write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
+$ROLE_RULE
 
 $TASK_SECTION
 
@@ -721,7 +746,7 @@ Write your findings to \`$DATA/$ID/report.md\`.
 The report must stand alone: what you did, what you found, the evidence (commands run, output, file:line references), and what you recommend.
 Before reporting done, read and follow \`$FM_ROOT/.agents/skills/decision-hold-lifecycle/SKILL.md\` and pass its shared completion gate for the report and any visual review.
 When the report is complete, append \`done: {one-line conclusion}\` to the status file and stop.
-If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.$STANDARDS_BLOCK
+If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, which rewrites this file with the ship rules and tells you to read it again.$STANDARDS_BLOCK
 EOF
 echo "scaffolded: $BRIEF (scout; replace {TASK})"
 exit 0
@@ -853,6 +878,15 @@ PEER_SECTION=${PEER_SECTION%$'\n'}
 # briefs stay byte-identical to the historical Bash 5 output.
 DOD=${DOD%$'\n'}
 
+WORKTREE_STATE="You are in a disposable git worktree of $REPO, at a detached HEAD on a clean default branch."
+BRANCH_STEP="First action: create your branch: \`git checkout -b fm/$ID\`"
+if [ "$PROMOTE" -eq 1 ]; then
+  WORKTREE_STATE="You investigated this task as a scout in this disposable git worktree of $REPO, and now you ship the change.
+Your findings are in \`$DATA/$ID/report.md\`, and the rules below replace the scout ones."
+  BRANCH_STEP="First action: look through your scratch state with \`git status\` and \`git log\`, go back to a clean, current default branch, and create your branch: \`git checkout -b fm/$ID\`.
+   Carry over only the changes the fix needs, leave scratch commits and debug edits behind, and turn a bug you reproduced into the regression test."
+fi
+
 # local-only opens no PR, so it has no Decisions section and its brief keeps its
 # historical bytes; every other variant gets the section just above its DOD.
 DECISIONS_BLOCK=
@@ -860,29 +894,31 @@ DECISIONS_BLOCK=
 # Only a --lookout-review brief carries the review section, so every other brief
 # keeps its bytes; the section sits just above the DOD whose done step points at it.
 LOOKOUT_REVIEW_BLOCK=
-[ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="$LOOKOUT_REVIEW_SECTION"$'\n\n'
+[ -z "$LOOKOUT_REVIEW_SECTION" ] || LOOKOUT_REVIEW_BLOCK="${LOOKOUT_REVIEW_SECTION//<task-id>/"$ID"}"$'\n\n'
 
 write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
+$ROLE_RULE
 
 $TASK_SECTION
 
 $HERDR_SECTION
 
 # Setup
-You are in a disposable git worktree of $REPO, at a detached HEAD on a clean default branch.
+$WORKTREE_STATE
 
 **Verify isolation before anything else.** Run \`pwd -P\` and \`git rev-parse --show-toplevel\`; both must resolve to the disposable task worktree you were launched in, such as a treehouse pool path or an Orca-managed worktree, not the primary checkout firstmate operates from.
 The path check is authoritative: \`git rev-parse --git-dir\` and \`git rev-parse --git-common-dir\` can help inspect the repo, but they do not prove you are outside the primary checkout.
 If the top-level path is the primary checkout or not the worktree you were launched in, STOP - do not branch or commit here - append \`blocked: launched in primary checkout, not an isolated worktree\` to the status file and stop.
 
-1. First action: create your branch: \`git checkout -b fm/$ID\`$SETUP2
+1. $BRANCH_STEP$SETUP2
 
 # Rules
 $RULE1
 $COAUTHOR_RULE
 $IDENTITY_RULE
-4. Stay inside this worktree; modify nothing outside it.
+4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in \`/tmp/fm-$ID/\`, and write nowhere else apart from the status file below.
+   Leave the worktree clean before you report done: a pipeline commits every untracked file it finds.
 5. Use gh-axi for GitHub operations and chrome-devtools-axi for browser operations.
 6. Report status by appending one line:
    \`echo "{state}: {one short line}" >> $STATUS_FILE\`

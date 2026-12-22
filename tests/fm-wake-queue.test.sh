@@ -222,12 +222,16 @@ test_drain_dedupes_obvious_duplicates() {
   append_wake "$state" signal task.status "signal: $state/task.status" || fail "first signal append failed"
   append_wake "$state" heartbeat heartbeat heartbeat || fail "second heartbeat append failed"
   append_wake "$state" signal task.status "signal: $state/task.status $state/task.turn-ended" || fail "second signal append failed"
+  append_wake "$state" check ci.check.sh "check: ci failed" || fail "first check append failed"
+  append_wake "$state" check ci.check.sh "check: ci passed" || fail "second check append failed"
+  append_wake "$state" check ci.check.sh "check: ci passed" || fail "repeated check append failed"
   FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "dedupe drain failed"
   count=$(awk 'NF { count++ } END { print count + 0 }' "$out")
-  [ "$count" -eq 2 ] || fail "expected 2 deduped records, got $count"
+  [ "$count" -eq 4 ] || fail "expected 4 deduped records, got $count"
+  grep -F "check: ci failed" "$out" >/dev/null || fail "a check's second report hid its first"
   grep "$(printf '\theartbeat\theartbeat\theartbeat')" "$out" >/dev/null || fail "heartbeat was not preserved"
   grep "$(printf '\tsignal\ttask.status\t')" "$out" | grep -F "$state/task.turn-ended" >/dev/null || fail "latest signal payload was not preserved"
-  pass "drain collapses obvious duplicate heartbeat and signal records"
+  pass "drain collapses obvious duplicates and keeps every different report of a check"
 }
 
 # The drain runs at the top of every wake-handling turn, so it also asserts
@@ -258,6 +262,72 @@ test_drain_asserts_watcher_liveness() {
     fail "drain false-alarmed with a live watcher and fresh beacon"
   fi
   pass "drain asserts watcher liveness: warns on a lapse, stays silent for a live watcher with a fresh beacon"
+}
+
+# A presented row stays queued until it is acknowledged. Telling the session to
+# drain it again under its own acknowledgement line cost a second drain each time.
+# Only the session that holds the home is ever recorded as shown: a fake Claude
+# process holds the lock here and runs that session's commands below itself.
+test_presented_rows_are_not_called_pending() {
+  local dir state out ack holder i
+  dir=$(make_case presented-rows)
+  state="$dir/state"
+  printf 'project=x\n' > "$state/task.meta"
+  ln -s /bin/bash "$dir/fake-claude"
+  guard() { CLAUDECODE=1 FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$ROOT/bin/fm-guard.sh" 2>&1; }
+  drain() { CLAUDECODE=1 FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" "$@" 2>&1; }
+  start_session() {
+    # shellcheck disable=SC2016 # The session's own shell expands it.
+    CLAUDECODE=1 FM_ROOT_OVERRIDE="$dir" FM_STATE_OVERRIDE="$state" "$dir/fake-claude" -c '
+      printf "%s\n" "$$" > "$1/state/.lock"
+      for _ in $(seq 1200); do
+        [ -e "$1/request" ] || { sleep 0.05; continue; }
+        bash "$1/request" > "$1/reply" 2>&1
+        rm -f "$1/request"
+      done' _ "$dir" &
+    holder=$!
+    for i in $(seq 100); do [ "$(cat "$state/.lock" 2>/dev/null)" = "$holder" ] && break; sleep 0.05; done
+  }
+  stop_session() { kill "$holder" 2>/dev/null || true; wait "$holder" 2>/dev/null || true; }
+  in_session() {  # <command...>
+    printf '%q ' "$@" > "$dir/request.new" && mv "$dir/request.new" "$dir/request"
+    for i in $(seq 200); do [ -e "$dir/request" ] || break; sleep 0.05; done
+    [ ! -e "$dir/request" ] || fail "the session holding the home did not run $1"
+    cat "$dir/reply"
+  }
+
+  start_session
+  append_wake "$state" check one 'check: one' || fail "append failed"
+  assert_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes pending" "a row nobody was shown must be called pending"
+
+  out=$(drain)
+  assert_contains "$out" "WAKE_ACK_REQUIRED" "the drain should ask for the acknowledgement"
+  assert_not_contains "$out" "queued wakes" "a drain outside the holding session contradicted its own acknowledgement line"
+  assert_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes pending" "rows another process was shown were called shown to the session holding the home"
+  in_session env FM_WAKE_DRAIN_BY_DAEMON=1 "$DRAIN" >/dev/null
+  assert_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes pending" "rows the away daemon drained inside the session were called shown to it"
+
+  out=$(in_session "$DRAIN")
+  assert_contains "$out" "WAKE_ACK_REQUIRED" "the session's drain should ask for the acknowledgement"
+  assert_not_contains "$out" "queued wakes" "the drain contradicted its own acknowledgement line"
+  out=$(in_session "$ROOT/bin/fm-guard.sh")
+  assert_not_contains "$out" "queued wakes pending" "rows already shown were called pending"
+  assert_contains "$out" "not acknowledged yet" "rows already shown still need their acknowledgement"
+  assert_contains "$(guard)" "queued wakes pending" "another process was told it had seen the session's rows"
+
+  append_wake "$state" check two 'check: two' || fail "append failed"
+  assert_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes pending" "a row that arrived after the presentation was hidden"
+  out=$(in_session "$DRAIN")
+  stop_session
+  start_session
+  assert_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes pending" "a new session was told it had seen the rows"
+
+  ack=$(printf '%s\n' "$out" | sed -n 's/^WAKE_ACK_REQUIRED:.*fm-wake-drain.sh //p')
+  # shellcheck disable=SC2086 # The printed arguments are run as printed.
+  drain $ack >/dev/null || fail "acknowledgement failed"
+  assert_not_contains "$(in_session "$ROOT/bin/fm-guard.sh")" "queued wakes" "an empty queue was mentioned"
+  stop_session
+  pass "rows the session holding the home was shown await their acknowledgement, and every other row is pending"
 }
 
 test_structural_signal_enrichment_preserves_raw_rows() {
@@ -803,6 +873,7 @@ test_check_output_is_queued
 test_atomic_double_drain
 test_drain_dedupes_obvious_duplicates
 test_drain_asserts_watcher_liveness
+test_presented_rows_are_not_called_pending
 test_structural_signal_enrichment_preserves_raw_rows
 test_enrichment_preserves_all_unread_lines_and_status_file_failures
 test_slow_annotation_does_not_block_append_and_deleted_file_fails_open

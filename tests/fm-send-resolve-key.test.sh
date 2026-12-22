@@ -257,6 +257,7 @@ test_not_open_key_refuses_before_send() {
   [ "$rc" -ne 0 ] || fail "a not-open key should refuse"
   assert_contains "$(cat "$err")" "--resolve-key 'mistyped'" "the refusal should name the bad key"
   assert_contains "$(cat "$err")" "nothing was sent" "the refusal should state nothing was sent"
+  assert_contains "$(cat "$err")" "Open keys: real-key" "the refusal should name the keys that are open"
   [ ! -s "$log" ] || fail "a refused answer still typed text: $(cat "$log")"
   if grep -F 'resolved' "$home/state/t4.status" >/dev/null; then
     fail "a refused answer still closed something: $(cat "$home/state/t4.status")"

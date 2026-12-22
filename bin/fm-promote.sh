@@ -2,14 +2,10 @@
 # Promote a scout task to a ship task in place: the crewmate keeps its window,
 # worktree, and loaded context; only the contract changes. Flips kind= to ship in
 # state/<task-id>.meta so fm-teardown.sh applies the full ship-task teardown protection
-# again. After promoting, send the crewmate its ship instructions via fm-send.sh
-# (inventory scratch state, reset to a clean default-branch base, carry over only
-# intended fix changes, create branch fm/<task-id>, run the colleague check a
-# bin/fm-brief.sh ship brief carries, implement, repeat that check just before
-# delivering, give a PR-based delivery the PR Decisions section that
-# `bin/fm-brief.sh --pr-decisions` prints, then report according to this mode).
-# For no-mistakes include the handoff from fm-brief.sh --validation-step,
-# supplying --ci-absent with the approved evidence when applicable.
+# again. Rewrites data/<task-id>/brief.md with the ship rules of the chosen mode
+# (bin/fm-brief.sh --promote, which keeps the task text), so the worker and any later
+# relaunch follow them instead of the scout's "never open a PR". The worker reads
+# nothing by itself: the printed next step tells it to.
 # A scout records no delivery posture, so promotion is where this task's delivery
 # contract is decided: --mode and --yolo are REQUIRED and written into the meta
 # alongside the kind= flip. Firstmate resolves both at promotion time, having just
@@ -18,9 +14,9 @@
 # no-mistakes-prod-only is a registry policy rather than a task mode and is refused.
 # --lookout-review, valid only with --mode direct-PR, is the promoted counterpart of
 # bin/fm-brief.sh --lookout-review: firstmate passes it when the project's registry
-# line carries +lookout-review, and the hint then points the worker at the section
-# `bin/fm-brief.sh --lookout-review-step` prints, which owns the step.
-# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review]
+# line carries +lookout-review. --ci-absent is that script's option too, for
+# --mode no-mistakes on a repository confirmed to have no checks.
+# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review] [--ci-absent <local-evidence>]
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +34,7 @@ YOLO=
 MODE_SET=0
 YOLO_SET=0
 LOOKOUT_REVIEW=0
+BRIEF_ARGS=()
 POS=()
 want_value=
 for a in "$@"; do
@@ -48,6 +45,7 @@ for a in "$@"; do
     case "$want_value" in
       mode) MODE=$a; MODE_SET=1 ;;
       yolo) YOLO=$a; YOLO_SET=1 ;;
+      ci-absent) BRIEF_ARGS+=("--ci-absent=$a") ;;
     esac
     want_value=
     continue
@@ -57,12 +55,14 @@ for a in "$@"; do
     --mode=*) MODE=${a#--mode=}; MODE_SET=1 ;;
     --yolo) want_value=yolo ;;
     --yolo=*) YOLO=${a#--yolo=}; YOLO_SET=1 ;;
-    --lookout-review) LOOKOUT_REVIEW=1 ;;
+    --lookout-review) LOOKOUT_REVIEW=1; BRIEF_ARGS+=(--lookout-review) ;;
+    --ci-absent) want_value=ci-absent ;;
+    --ci-absent=*) BRIEF_ARGS+=("$a") ;;
     *) POS+=("$a") ;;
   esac
 done
 [ -z "$want_value" ] || { echo "error: --$want_value requires a value" >&2; exit 1; }
-[ "${#POS[@]}" -ge 1 ] || { echo "usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review]" >&2; exit 1; }
+[ "${#POS[@]}" -ge 1 ] || { echo "usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--lookout-review] [--ci-absent <local-evidence>]" >&2; exit 1; }
 [ "$MODE_SET" -eq 1 ] || {
   echo "error: promotion requires --mode <no-mistakes|direct-PR|local-only>; decide it now from the scout's findings and the project's registered posture in data/projects.md" >&2
   exit 1
@@ -122,6 +122,10 @@ META_LOCK_HELD=1
 [ -f "$META" ] || { echo "error: no meta for task $ID at $META" >&2; exit 1; }
 grep -qx 'kind=scout' "$META" || { echo "error: task $ID is not a scout task (kind=scout not in meta)" >&2; exit 1; }
 
+REPO=$(basename "$(sed -n 's/^project=//p' "$META" | tail -n 1)")
+FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-brief.sh" "$ID" "$REPO" --mode "$MODE" --promote ${BRIEF_ARGS[@]+"${BRIEF_ARGS[@]}"} >/dev/null \
+  || { echo "error: the ship rules could not be written, so $ID stays a scout task" >&2; exit 1; }
+
 TMP="$STATE/.$ID.meta.promote.${BASHPID:-$$}"
 grep -v -e '^kind=' -e '^mode=' -e '^yolo=' "$META" > "$TMP"
 {
@@ -135,15 +139,7 @@ fm_lock_release "$META_LOCK"
 META_LOCK_HELD=0
 
 HOME_Q=$(printf '%q' "$FM_HOME")
-# A PR-based promotion carries the PR Decisions section a ship brief has; its one
-# owner is bin/fm-brief.sh, so the worker prints it rather than receiving a copy.
-DECISIONS_STEP=
-[ "$MODE" = local-only ] || DECISIONS_STEP=" give the PR body the Decisions section that $FM_ROOT/bin/fm-brief.sh --pr-decisions --mode $MODE prints;"
-FINISH="report done"
-if [ "$MODE" = no-mistakes ]; then
-  FINISH="follow the handoff printed by $FM_ROOT/bin/fm-brief.sh --validation-step"
-elif [ "$LOOKOUT_REVIEW" -eq 1 ]; then
-  FINISH="once the PR is open, run the Lookout review that $FM_ROOT/bin/fm-brief.sh --lookout-review-step prints, whose last step is your done line; report done"
-fi
-echo "promoted $ID to ship mode=$MODE yolo=$YOLO (teardown protection restored)"
-echo "next: FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID '<ship instructions for mode=$MODE: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/$ID; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;$DECISIONS_STEP $FINISH>'"
+BRIEF="${FM_DATA_OVERRIDE:-$FM_HOME/data}/$ID/brief.md"
+echo "promoted $ID to ship mode=$MODE yolo=$YOLO (teardown protection restored, ship rules written to $BRIEF)"
+echo "next: add what to implement, in the captain's words, to the # Task section of $BRIEF, then tell the worker:"
+echo "  FM_HOME=$HOME_Q bin/fm-send.sh fm-$ID 'This task now ships. Your instructions were rewritten: read $BRIEF again and follow it from Setup on.'"

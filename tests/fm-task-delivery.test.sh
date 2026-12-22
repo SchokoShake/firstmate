@@ -319,14 +319,11 @@ EOF
 test_promote_requires_and_records_the_delivery_contract() {
   local home meta out status
   home="$TMP_ROOT/promote/home"
-  mkdir -p "$home/state"
+  mkdir -p "$home/state" "$home/data"
   meta="$home/state/promote-d1.meta"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" promote-d1 demo --scout >/dev/null || fail "scout brief"
+  printf 'window=fm-promote-d1\nkind=scout\nworktree=/tmp/wt\nproject=/tmp/demo\n' > "$meta"
 
-  write_scout_meta() {
-    printf 'window=fm-promote-d1\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
-  }
-
-  write_scout_meta
   out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d1 2>&1)
   status=$?
   [ "$status" -ne 0 ] || fail "promotion without --mode should exit non-zero"
@@ -349,74 +346,51 @@ test_promote_requires_and_records_the_delivery_contract() {
   assert_grep 'kind=ship' "$meta" "promotion did not restore ship teardown protection"
   assert_grep 'mode=direct-PR' "$meta" "promotion did not record the decided delivery mode"
   assert_grep 'yolo=on' "$meta" "promotion did not record the decided approval posture"
-  assert_contains "$out" "ship instructions for mode=direct-PR" "promotion hint did not carry the decided mode"
-  assert_contains "$out" "create branch fm/promote-d1; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering;" \
-    "promotion hint did not carry the colleague check a ship brief has"
+  assert_contains "$out" "read $home/data/promote-d1/brief.md again" "the printed next step should send the worker to its new rules"
   [ "$(grep -c '^mode=' "$meta")" = 1 ] || fail "promotion left more than one mode= line in the task record"
   pass "fm-promote: promotion requires the delivery contract and records it exactly once"
 }
 
-# A promoted scout has no ship brief, so a PR-based promotion must point the worker
-# at the command that prints the PR Decisions section, and that command must work.
-test_promote_hint_carries_the_pr_decisions_section() {
-  local home meta out cmd printed
-  home="$TMP_ROOT/promote-decisions/home"
-  mkdir -p "$home/state"
-  meta="$home/state/promote-d2.meta"
+# The promoted worker, and any agent that later replaces it, works from brief.md, so
+# that file must hold exactly what a fresh ship brief of the mode holds, around the
+# task text it already had.
+test_promote_rewrites_the_scout_rules_as_ship_rules() {
+  local home id mode brief out fresh
+  home="$TMP_ROOT/promote-rules/home"
+  mkdir -p "$home/state" "$home/data"
+  printf 'STANDARD-EVERY-WORKER\n' > "$home/data/brief-standards.md"
+  while IFS='|' read -r id mode; do
+    brief="$home/data/$id/brief.md"
+    printf 'window=fm-%s\nkind=scout\nworktree=/tmp/wt\nproject=/tmp/demo\n' "$id" > "$home/state/$id.meta"
+    out=$(FM_HOME="$home" "$PROMOTE" "$id" --mode direct-PR --yolo off 2>&1) && fail "$id: promoted a task without instructions: $out"
+    assert_grep 'kind=scout' "$home/state/$id.meta" "$id: a promotion that could not write the rules changed the task record"
 
-  printf 'window=fm-promote-d2\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
-  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode no-mistakes --yolo off 2>&1) \
-    || fail "a no-mistakes promotion should succeed: $out"
-  cmd="$ROOT/bin/fm-brief.sh --pr-decisions --mode no-mistakes"
-  assert_contains "$out" "repeat that search just before delivering; give the PR body the Decisions section that $cmd prints;" \
-    "a PR-based promotion hint did not point the worker at the PR Decisions section"
-  # shellcheck disable=SC2086 # The hint's command is run exactly as the worker would.
-  printed=$($cmd 2>&1) || fail "the command the promotion hint names should print: $printed"
-  assert_contains "$printed" "# Decisions in your PR" "the promotion hint's command did not print the Decisions section"
-  assert_contains "$printed" "Before reporting the PR ready" "the promotion hint's command printed another mode's delivery step"
-  assert_contains "$out" "fm-brief.sh --validation-step" "a promoted scout missed the validation handoff"
-  printed=$("$ROOT/bin/fm-brief.sh" --validation-step --ci-absent 'run local tests') || fail "promotion handoff"
-  assert_contains "$printed" "ready for validation" "a promoted scout missed the intermediate stop"
-  assert_contains "$printed" "CI absent, skipped" "a promoted scout cannot report absent CI"
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" demo --scout --herdr-lab >/dev/null || fail "$id: scout brief"
+    sed -i.bak 's/^{TASK}$/Why does the map jump? Quote: "a: b, c"/' "$brief" && rm -f "$brief.bak"
+    printf '\n## Restart note\nold scout note\n' >> "$brief"
+    # shellcheck disable=SC2086 # The mode column holds the flags as typed.
+    out=$(FM_HOME="$home" "$PROMOTE" "$id" --mode $mode --yolo off 2>&1) || fail "$id: promotion failed: $out"
 
-  printf 'window=fm-promote-d2\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
-  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode local-only --yolo off 2>&1) \
-    || fail "a local-only promotion should succeed: $out"
-  assert_not_contains "$out" "Decisions" "a local-only promotion opens no PR, so its hint must not ask for a Decisions section"
-  assert_contains "$out" "repeat that search just before delivering; report done>" "a local-only promotion hint lost its delivery steps"
-  pass "fm-promote: a PR-based promotion points the worker at the PR Decisions section"
-}
-
-# A promoted scout has no ship brief either, so a --lookout-review promotion points
-# the worker at the command that prints the review step, which must work, and the
-# flag is refused outside direct-PR before the task record changes.
-test_promote_hint_carries_the_lookout_review_step() {
-  local home meta out status cmd printed
-  home="$TMP_ROOT/promote-lookout/home"
-  mkdir -p "$home/state"
-  meta="$home/state/promote-d3.meta"
-
-  printf 'window=fm-promote-d3\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
-  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode no-mistakes --yolo on --lookout-review 2>&1)
-  status=$?
-  [ "$status" -ne 0 ] || fail "a no-mistakes promotion with --lookout-review should exit non-zero"
+    # shellcheck disable=SC2086
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id-fresh" demo --herdr-lab --mode $mode >/dev/null || fail "$id: fresh ship brief"
+    fresh="$home/data/$id-fresh/brief.md"
+    diff <(sed -n '/^# Rules$/,$p' "$brief") <(sed -n '/^# Rules$/,$p' "$fresh" | sed "s/$id-fresh/$id/g") \
+      || fail "$id: the promoted brief's rules differ from a fresh ship brief's"
+    assert_grep 'Why does the map jump? Quote: "a: b, c"' "$brief" "$id: the captain's request was lost"
+    assert_grep "# Herdr isolation - HARD SAFETY CONTRACT" "$brief" "$id: the Herdr contract was lost"
+    assert_grep "Your findings are in \`$home/data/$id/report.md\`" "$brief" "$id: the worker is not told it already has a report and scratch state"
+    assert_no_grep "This is a SCOUT task" "$brief" "$id: the scout rules are still there"
+    assert_grep "This is a SCOUT task" "$home/data/$id/brief.scout.md" "$id: the scout brief was not kept"
+  done <<'EOF'
+promote-r1|no-mistakes
+promote-r2|no-mistakes --ci-absent=run-local-tests
+promote-r3|direct-PR
+promote-r4|direct-PR --lookout-review
+promote-r5|local-only
+EOF
+  out=$(FM_HOME="$home" "$PROMOTE" promote-r1 --mode no-mistakes --yolo on --lookout-review 2>&1) && fail "a no-mistakes promotion with --lookout-review should be refused"
   assert_contains "$out" "--lookout-review requires --mode direct-PR" "promote did not explain the --lookout-review refusal"
-  assert_grep 'kind=scout' "$meta" "a refused --lookout-review promotion still changed the task record"
-
-  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode direct-PR --yolo on --lookout-review 2>&1) \
-    || fail "a direct-PR promotion with --lookout-review should succeed: $out"
-  cmd="$ROOT/bin/fm-brief.sh --lookout-review-step"
-  assert_contains "$out" "once the PR is open, run the Lookout review that $cmd prints, whose last step is your done line; report done>" \
-    "a --lookout-review promotion hint did not point the worker at the review step"
-  # shellcheck disable=SC2086 # The hint's command is run exactly as the worker would.
-  printed=$($cmd 2>&1) || fail "the command the promotion hint names should print: $printed"
-  assert_contains "$printed" "# Lookout review before handoff" "the promotion hint's command did not print the review step"
-
-  printf 'window=fm-promote-d3\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
-  out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d3 --mode direct-PR --yolo on 2>&1) \
-    || fail "a direct-PR promotion without --lookout-review should succeed: $out"
-  assert_not_contains "$out" "Lookout review" "a promotion without --lookout-review asked for the review step"
-  pass "fm-promote: a --lookout-review promotion points the worker at the review step, only in direct-PR"
+  pass "fm-promote: a promoted scout's instructions become the ship rules of its mode and keep the request"
 }
 
 # The registry parser survives for the mechanical consumers only. It accepts the
@@ -498,8 +472,7 @@ test_spawn_notices_a_rigor_downgrade_against_the_registry
 test_spawn_notices_a_missing_lookout_review
 test_scout_records_no_delivery_posture
 test_promote_requires_and_records_the_delivery_contract
-test_promote_hint_carries_the_pr_decisions_section
-test_promote_hint_carries_the_lookout_review_step
+test_promote_rewrites_the_scout_rules_as_ship_rules
 test_project_mode_maps_the_conditional_policy
 test_project_mode_reads_the_lookout_review_flag
 echo "# all fm-task-delivery tests passed"

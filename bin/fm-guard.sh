@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Watcher liveness and worktree-tangle guard, called by supervision scripts, by
-# fm-wake-drain.sh after it empties queued wakes, and by fm-session-start.sh in
+# fm-wake-drain.sh after it presents queued wakes, and by fm-session-start.sh in
 # read-only advisory mode whenever session-lock ownership was not verified.
 # First, always warn if the firstmate primary checkout (FM_ROOT) is on a named
 # non-default branch, because that means firstmate-on-itself work landed in the
@@ -27,9 +27,12 @@
 # later guarded commands in the same episode print a one-line reminder instead.
 # Episode state lives only under state/.guard-watcher-stale-banner (volatile,
 # bounded). Independent alarms (queued wakes, worktree tangle) are never
-# suppressed by that dedup. Normal wake handling (watcher briefly down between a
-# wake and the next supervision resume) stays inside the grace window and stays
-# silent. Always exits 0: the guard warns, it never blocks.
+# suppressed by that dedup. Queued wakes this session was already shown are not
+# "pending": they get a notice to acknowledge them, and nothing at all when the
+# caller is the drain that just printed that acknowledgement.
+# Normal wake handling (watcher briefly down between a wake and the next
+# supervision resume) stays inside the grace window and stays silent.
+# Always exits 0: the guard warns, it never blocks.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,6 +43,7 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 WATCH="$SCRIPT_DIR/fm-watch.sh"
 GRACE=${FM_GUARD_GRACE:-300}
 queue_pending=false
+queue_presented=false
 READ_ONLY=${FM_GUARD_READ_ONLY:-0}
 case "$READ_ONLY" in 1|true|TRUE|yes|YES) READ_ONLY=1 ;; *) READ_ONLY=0 ;; esac
 CONTINUE_LINE=${FM_GUARD_CONTINUE_LINE:-This is a supervision warning only; the guarded operation WILL still run.}
@@ -54,6 +58,8 @@ STALE_BANNER_MARKER="$STATE/.guard-watcher-stale-banner"
 . "$SCRIPT_DIR/fm-tangle-lib.sh"
 # shellcheck source=bin/fm-supervision-lib.sh
 . "$SCRIPT_DIR/fm-supervision-lib.sh"
+# shellcheck source=bin/fm-session-lock-lib.sh
+. "$SCRIPT_DIR/fm-session-lock-lib.sh"
 
 # Deterministic episode key from the qualitative down-state (the failing
 # condition), NOT the beacon mtime: under the auto-arm model a healthy
@@ -170,7 +176,9 @@ if [ "$needed" = false ]; then
   exit 0
 fi
 
-[ -s "$FM_WAKE_QUEUE" ] && queue_pending=true
+if [ -s "$FM_WAKE_QUEUE" ]; then
+  if [ "$READ_ONLY" -eq 0 ] && fm_wake_queue_presented "${FM_GUARD_WAKE_SHOWN_THROUGH:-}"; then queue_presented=true; else queue_pending=true; fi
+fi
 
 # No fresh watcher with tasks in flight is the dangerous state: emit a prominent,
 # bordered banner FIRST so it reads as an alarm, not a buried stderr line. Later
@@ -243,5 +251,7 @@ if "$queue_pending"; then
   else
     echo "WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else." >&2
   fi
+elif "$queue_presented" && [ -z "${FM_GUARD_WAKE_SHOWN_THROUGH:-}" ]; then
+  echo "NOTICE: the queued wakes already shown to you are not acknowledged yet - finish handling them, then run their WAKE_ACK_REQUIRED command; if you never saw them, run bin/fm-wake-handle.sh." >&2
 fi
 exit 0

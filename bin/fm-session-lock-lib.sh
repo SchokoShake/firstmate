@@ -152,6 +152,14 @@ fm_harness_pid_alive() {
   fm_harness_process_matches "$comm" "$args"
 }
 
+# True when another live session holds state dir $1's session lock. Unlike a plain
+# negation of fm_session_lock_owned_by_self, a missing, malformed or dead lock and
+# an ancestry that cannot be resolved are not evidence of another session.
+fm_session_lock_held_by_other() {
+  fm_harness_ancestry_pids >/dev/null || return 1
+  ! fm_session_lock_owned_by_self "$1" && fm_harness_pid_alive "$(cat "$1/.lock" 2>/dev/null)"
+}
+
 # True when state dir $1 holds a session lock whose pid is ANY harness ancestor
 # of the current process: this script runs inside the session that owns the
 # home's fleet lock. Membership is the honest test of that question, because the

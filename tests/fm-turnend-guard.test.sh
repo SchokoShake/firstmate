@@ -150,6 +150,8 @@ install_guard_scripts() {
   cp "$ROOT/bin/fm-supervision-lib.sh" "$dir/bin/fm-supervision-lib.sh"
   cp "$ROOT/bin/fm-wake-lib.sh" "$dir/bin/fm-wake-lib.sh"
   cp "$ROOT/bin/fm-hook-host-lib.sh" "$dir/bin/fm-hook-host-lib.sh"
+  cp "$ROOT/bin/fm-session-lock-lib.sh" "$dir/bin/fm-session-lock-lib.sh"
+  cp "$ROOT/bin/fm-cursor-lib.sh" "$dir/bin/fm-cursor-lib.sh"
   mkdir -p "$dir/docs"
   cp -R "$ROOT/docs/supervision-protocols" "$dir/docs/supervision-protocols"
   chmod +x "$dir/bin/fm-turnend-guard.sh" "$dir/bin/fm-turnend-guard-grok.sh" "$dir/bin/fm-operational-input.sh" "$dir/bin/fm-supervision-instructions.sh" "$dir/bin/fm-harness.sh"
@@ -1765,6 +1767,70 @@ test_hook_claude_mode_secondmate_reblocks_like_primary() {
   pass "fm-turnend-guard --claude: secondmate home re-blocks unclaimed and allows auto-arm-claimed stops"
 }
 
+# Between two cycles of the away daemon's one-shot watcher nothing holds the watch
+# lock. Each case below takes away one part of the proof that the daemon is there.
+test_hook_away_daemon_covers_the_gap_between_watcher_cycles() {
+  local dir pid out status case_name expected
+  dir=$(make_primary_dir "$TMP_ROOT/hook-away-daemon")
+  : > "$dir/state/task1.meta"
+  mkdir -p "$dir/state/.supervise-daemon.lock"
+  sleep 60 &
+  pid=$!
+  for case_name in live stale-beacon reused-pid no-daemon not-away; do
+    : > "$dir/state/.afk"
+    touch "$dir/state/.last-watcher-beat"
+    printf '%s\n' "$pid" > "$dir/state/.supervise-daemon.lock/pid"
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$1"; fm_pid_start_time "$2"' _ "$dir/bin/fm-wake-lib.sh" "$pid" \
+      > "$dir/state/.supervise-daemon.lock/pid-start"
+    expected=2
+    case "$case_name" in
+      live) expected=0 ;;
+      stale-beacon) touch -t 202001010000 "$dir/state/.last-watcher-beat" ;;
+      reused-pid) printf 'an earlier process\n' > "$dir/state/.supervise-daemon.lock/pid-start" ;;
+      no-daemon) nonexistent_pid > "$dir/state/.supervise-daemon.lock/pid" ;;
+      not-away) rm -f "$dir/state/.afk" ;;
+    esac
+    out=$(run_hook "$dir" false); status=$?
+    expect_code "$expected" "$status" "away daemon case $case_name"$'\n'"$out"
+    out=$(FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 run_hook_claude "$dir" false); status=$?
+    expect_code "$expected" "$status" "away daemon case $case_name with --claude"$'\n'"$out"
+  done
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  pass "fm-turnend-guard: a live away daemon covers the gap between watcher cycles, and nothing less does"
+}
+
+test_hook_claude_mode_lets_a_second_session_go() {
+  local dir home owner out status guard
+  dir=$(make_primary_dir "$TMP_ROOT/hook-claude-second-session")
+  home=$(cd "$dir" && pwd)
+  : > "$dir/state/task1.meta"
+  ln -s /bin/bash "$dir/fake-claude"
+  # The trailing no-op keeps bash from replacing itself with its last command.
+  # shellcheck disable=SC2016 # The inner shell expands it.
+  guard='printf "{\"stop_hook_active\":true,\"session_id\":\"s2\"}" | bash "$FM_HOME/bin/fm-turnend-guard.sh" --claude 2>&1; rc=$?; :; exit "$rc"'
+  "$dir/fake-claude" -c 'while :; do sleep 1; done' >/dev/null 2>&1 &
+  owner=$!
+  printf '%s\n' "$owner" > "$dir/state/.lock"
+  for _ in 1 2 3 4 5; do
+    out=$(FM_HOME="$home" FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 "$dir/fake-claude" -c "$guard"); status=$?
+    expect_code 0 "$status" "a session that may not arm anything must be able to end its turn"$'\n'"$out"
+  done
+  assert_contains "$out" "Another live session (pid $owner)" "the notice should say who runs the home"
+  assert_absent "$dir/state/.turnend-claude-blocks" "a second session used up the block budget"
+
+  # shellcheck disable=SC2016 # The inner shell expands it.
+  out=$(FM_HOME="$home" FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 \
+    "$dir/fake-claude" -c 'printf "%s\n" "$$" > "$FM_HOME/state/.lock"; '"$guard"); status=$?
+  expect_code 2 "$status" "the session that holds the home must still be blocked"
+  kill "$owner" 2>/dev/null || true
+  wait "$owner" 2>/dev/null || true
+  printf '%s\n' "$owner" > "$dir/state/.lock"
+  out=$(FM_HOME="$home" FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 "$dir/fake-claude" -c "$guard"); status=$?
+  expect_code 2 "$status" "a lock left by a dead session must not let the turn end blind"
+  pass "fm-turnend-guard --claude: a second session may end its turn, the owning one may not"
+}
+
 test_predicate_healthy_no_inflight
 test_predicate_unhealthy_no_beacon
 test_predicate_unhealthy_stale_beacon
@@ -1838,3 +1904,5 @@ test_hook_claude_mode_away_mode_never_uses_stop_autoarm_fail_open
 test_hook_claude_mode_allow_resets_budget
 test_hook_claude_mode_waits_for_late_claim
 test_hook_claude_mode_secondmate_reblocks_like_primary
+test_hook_away_daemon_covers_the_gap_between_watcher_cycles
+test_hook_claude_mode_lets_a_second_session_go

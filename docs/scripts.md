@@ -31,7 +31,7 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-captain-hold.sh`     | Hold one existing backlog item for the captain, with the default lapse deadline  |
 | `fm-captain-hold-lib.sh` | Shared owner of a captain hold's lapse deadline, its overrides, and what lapsing demotes rather than answers |
 | `fm-ready.sh`            | Print firstmate's dispatchable-now set, withholding the lapsed captain holds `tasks-axi ready` still offers; `--lapsed` lists those holds |
-| `fm-brief.sh`            | Scaffold ship (explicit `--mode`, `--stack` for a native GitHub stack, `--lookout-review` for a direct-PR worker's own Lookout review), scout, secondmate-charter, and Herdr-lab briefs, ending ship and scout briefs with the captain's optional worker standards; `--ci-absent <local-evidence>` gives a no-mistakes brief the authorized no-CI outcome; `--pr-decisions` prints a ship brief's PR Decisions section, `--validation-step` its no-mistakes handoff and `--lookout-review-step` its Lookout review section |
+| `fm-brief.sh`            | Scaffold ship (explicit `--mode`, `--stack` for a native GitHub stack, `--lookout-review` for a direct-PR worker's own Lookout review), scout, secondmate-charter, and Herdr-lab briefs, ending ship and scout briefs with the captain's optional worker standards; `--ci-absent <local-evidence>` gives a no-mistakes brief the authorized no-CI outcome; `--promote` rewrites a scout brief as the ship brief of a mode; `--pr-decisions` prints a ship brief's PR Decisions section, `--validation-step` its no-mistakes handoff and `--lookout-review-step` its Lookout review section, for a scout promoted before `--promote` existed |
 | `fm-herdr-lab.sh`        | Provision and guardedly operate an isolated, never-default Herdr lab session         |
 | `fm-install-herdr.sh`    | Install CI's exact-version Herdr pin with official asset URL, SHA-256, and protocol checks |
 | `fm-install-treehouse.sh`| Install CI's exact-version Treehouse pin for real-Herdr E2E that needs spawn worktrees |
@@ -127,7 +127,7 @@ The shared no-mistakes gate refusal for fleet lifecycle entrypoints is summarize
 | `fm-stack-check.sh`      | Prove that PRs, given bottom to top, are one native GitHub stack in that order with chained bases |
 | `fm-backlog-pr.sh`       | Own the backlog PR-link convention: `record` a task's PR URL in the item's `pr` field, `retitle` without losing recorded links, and `repair` a lost link from task metadata |
 | `fm-pr-merge.sh`         | Record PR metadata, then merge a task's canonical full GitHub URL                    |
-| `fm-promote.sh`          | Promote a scout task in place to a protected ship task with an explicit delivery mode |
+| `fm-promote.sh`          | Promote a scout task in place to a protected ship task with an explicit delivery mode, and rewrite its brief with that mode's ship rules |
 | `fm-teardown.sh`         | Fail-closed teardown: return landed ship worktrees, require completed scout deliverables, retire secondmate homes, and retire only the record of a task whose pool slot was re-leased or, on a person's `--unproven-confirmed`, whose ownership could not be proven |
 | `fm-slot-lib.sh`         | Own the durable treehouse lease a task holds and the verdict on whether a record still owns its pool slot |
 | `fm-memory-cap.sh`       | Own the per-worker memory cap: read its setting and put a ship or scout worker's terminal under it |

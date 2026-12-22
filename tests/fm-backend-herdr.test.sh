@@ -554,12 +554,13 @@ esac
 SH
   chmod +x "$fb/herdr"
   PATH="$fb:$PATH" https_proxy=http://proxy.example:3128 CLAUDE_CODE_MESSAGING_SOCKET=/run/primary.sock \
-    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_server_ensure fmtest' "$ROOT" \
+    FM_HOME=/live/home FM_STATE_OVERRIDE=/live/home/state bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_server_ensure fmtest' "$ROOT" \
     || fail "server_ensure did not start the stub server"
   assert_no_grep "CLAUDE_CODE_MESSAGING_SOCKET=" "$pane_env" "the primary's messaging socket reached the server every pane inherits from"
+  assert_no_grep "/live/home" "$pane_env" "the live home reached the server every pane inherits from"
   grep -qxF -- "HOME=$HOME" "$pane_env" || fail "the server lost HOME"
   grep -qxF -- "https_proxy=http://proxy.example:3128" "$pane_env" || fail "the server lost the proxy"
-  pass "fm_backend_herdr_server_ensure: panes keep HOME and the proxy but never the primary's messaging socket"
+  pass "fm_backend_herdr_server_ensure: panes keep HOME and the proxy but never the primary's messaging socket or live home"
 }
 
 test_create_task_refuses_duplicate_label() {
@@ -3507,7 +3508,7 @@ test_send_text_submit_detects_swallowed_enter() {
   # started a turn (swallowed), so wait_for_working never observes "busy".
   printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/3.out"
   printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/5.out"
-  printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/7.out"
+  printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/8.out"
   fb=$(make_herdr_fakebin "$dir")
   out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
     bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "hello captain" 2 0.01 0.01' "$ROOT" )
@@ -3531,9 +3532,10 @@ test_send_text_submit_popup_autocomplete_requires_second_enter() {
   # 5: agent get -> idle (not submitted yet)
   printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/3.out"
   printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/5.out"
-  # 6: send-keys enter (#2) - actually submits
-  # 7: agent get -> working (submitted)
-  printf '{"result":{"agent":{"agent_status":"working"}}}\n' > "$resp/7.out"
+  # 6: pane read - the account-chooser guard before a retry
+  # 7: send-keys enter (#2) - actually submits
+  # 8: agent get -> working (submitted)
+  printf '{"result":{"agent":{"agent_status":"working"}}}\n' > "$resp/8.out"
   fb=$(make_herdr_fakebin "$dir")
   out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
     bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "/compact" 3 0.01 1.2' "$ROOT" )
@@ -3541,6 +3543,24 @@ test_send_text_submit_popup_autocomplete_requires_second_enter() {
   enter_count=$(grep -c $'\x1f''pane'$'\x1f''send-keys'$'\x1f''w1:p2'$'\x1f''enter' "$log")
   [ "$enter_count" -eq 2 ] || fail "send_text_submit must send a SECOND Enter after the popup-placeholder fill's agent_status still reads idle, got $enter_count Enter(s)"
   pass "fm_backend_herdr_send_text_submit: a slash-command popup's placeholder fill on Enter #1 never flips agent_status to working, so it does not short-circuit as submitted; Enter #2 is retried and lands it"
+}
+
+# The first message after a Claude account switch opens this chooser, and Herdr
+# still says idle, which reads exactly like a swallowed Enter. The screen is the
+# one two workers were closed on.
+test_send_text_submit_never_answers_the_account_chooser() {
+  local dir log resp fb out enter_count
+  dir="$TMP_ROOT/submit-account-chooser"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+  printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/3.out"
+  printf '{"result":{"agent":{"agent_status":"idle"}}}\n' > "$resp/5.out"
+  fm_claude_account_chooser_screen > "$resp/6.out"
+  fb=$(make_herdr_fakebin "$dir")
+  out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
+    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "hello captain" 3 0.01 0.01' "$ROOT" )
+  enter_count=$(grep -c $'\x1f''pane'$'\x1f''send-keys'$'\x1f''w1:p2'$'\x1f''enter' "$log")
+  [ "$enter_count" -eq 1 ] || fail "a retried Enter would pick the chooser's Exit row, sent $enter_count Enter(s)"
+  [ "$out" = unknown ] || fail "a message the chooser swallowed must not read as delivered, got '$out'"
+  pass "fm_backend_herdr_send_text_submit: a message that opens Claude's account chooser is never followed by a second Enter"
 }
 
 test_send_text_submit_confirms_blocked_after_enter() {
@@ -3688,7 +3708,7 @@ test_send_text_submit_never_idle_native_state_keeps_pending_without_a_transition
   printf '{"result":{"agent":{"agent_status":"blocked"}}}\n' > "$resp/3.out"
   herdr_cursor_midturn_plain > "$resp/4.out"
   herdr_cursor_midturn_ansi > "$resp/6.out"
-  herdr_cursor_midturn_ansi > "$resp/8.out"
+  herdr_cursor_midturn_ansi > "$resp/9.out"
   fb=$(make_herdr_fakebin "$dir")
   out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
     bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "hello captain" 2 0.01 0.01' "$ROOT" )
@@ -4643,6 +4663,7 @@ test_wait_for_working_treats_blocked_as_submit_active
 test_send_text_submit_detects_landed_send
 test_send_text_submit_detects_swallowed_enter
 test_send_text_submit_popup_autocomplete_requires_second_enter
+test_send_text_submit_never_answers_the_account_chooser
 test_send_text_submit_confirms_blocked_after_enter
 test_send_text_submit_preexisting_working_does_not_false_confirm_swallowed_enter
 test_composer_state_cursor_midturn_row_reads_pending

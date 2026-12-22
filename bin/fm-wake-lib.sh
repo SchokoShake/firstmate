@@ -113,8 +113,9 @@ fm_watcher_lock_matches_pid() {
   lock_home=$(cat "$lockdir/fm-home" 2>/dev/null || true)
   lock_path=$(cat "$lockdir/watcher-path" 2>/dev/null || true)
   lock_identity=$(cat "$lockdir/pid-identity" 2>/dev/null || true)
-  [ "$lock_home" = "$home" ] || return 1
-  [ "$lock_path" = "$watch_path" ] || return 1
+  # -ef too: the same home can be reached by a second path.
+  [ "$lock_home" = "$home" ] || [ "$lock_home" -ef "$home" ] || return 1
+  [ "$lock_path" = "$watch_path" ] || [ "$lock_path" -ef "$watch_path" ] || return 1
   [ -n "$lock_identity" ] || return 1
   current_identity=$(fm_pid_identity "$pid") || return 1
   [ "$current_identity" = "$lock_identity" ] || return 1
@@ -238,6 +239,15 @@ fm_pi_extension_owns_supervision() {
   done
   session_pid=$(sed -n '1p' "$lock" 2>/dev/null)
   fm_pid_alive "$session_pid"
+}
+
+# fm_afk_daemon_owns_supervision <state>
+# True in away mode while this home's away daemon is alive. It restarts a one-shot
+# watcher after every wake, so between two cycles no watcher holds the lock.
+# Callers test the beacon themselves: a daemon that stops restarting still alarms.
+fm_afk_daemon_owns_supervision() {
+  local lock="$1/.supervise-daemon.lock"
+  [ -e "$1/.afk" ] && fm_lock_holder_alive "$lock" "$(cat "$lock/pid" 2>/dev/null)"
 }
 
 # fm_watcher_supervision_verdict <state> <watch-path> [grace] [home] [root]
@@ -1044,6 +1054,31 @@ fm_wake_restore_queue() {
   fi
 }
 
+# Rows stay queued until they are acknowledged, so a queued row alone does not say
+# whether the session has seen it. state/.wake-presented does: the highest sequence
+# fm-wake-drain.sh showed together with its WAKE_ACK_REQUIRED line, written only by
+# a drain inside the session that holds the lock, and naming that lock. A drain by
+# a second window records nothing, and neither does the away daemon's, which can
+# run inside that session but shows it nothing. Needs bin/fm-session-lock-lib.sh.
+fm_wake_record_presented() {  # <sequence>
+  [ -z "${FM_WAKE_DRAIN_BY_DAEMON:-}" ] && fm_session_lock_owned_by_self "$STATE" || return 0
+  printf '%s %s\n' "$1" "$(cat "$STATE/.lock" 2>/dev/null)" > "$STATE/.wake-presented" || true
+}
+
+# True when every row still queued was shown: through <sequence> when given, by
+# the drain that just printed it, else to this session, the lock holder, as its
+# own record says.
+fm_wake_queue_presented() {  # [sequence]
+  local through=${1:-} session
+  if [ -z "$through" ]; then
+    read -r through session 2>/dev/null < "$STATE/.wake-presented" || return 1
+    [ "$session" = "$(cat "$STATE/.lock" 2>/dev/null)" ] || return 1
+    fm_session_lock_owned_by_self "$STATE" || return 1
+  fi
+  case "$through" in ''|*[!0-9]*) return 1 ;; esac
+  awk -F '\t' -v through="$through" '$2 !~ /^[0-9]+$/ || $2 + 0 > through + 0 { unseen = 1 } END { exit unseen }' "$FM_WAKE_QUEUE"
+}
+
 fm_wake_print_deduped() {
   local file=$1
   awk -F '\t' '
@@ -1051,6 +1086,11 @@ fm_wake_print_deduped() {
       dedupe = $3 SUBSEP $4
       if ($3 == "heartbeat") {
         dedupe = "heartbeat"
+      }
+      # Two different reports of one check are two events, and the acknowledgement
+      # also consumes a row that was collapsed away unread.
+      if ($3 == "check") {
+        dedupe = dedupe SUBSEP $5
       }
       if (!(dedupe in seen)) {
         order[++count] = dedupe

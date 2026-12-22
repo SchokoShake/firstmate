@@ -256,7 +256,7 @@ EOF
 fi
 
 if [ "$settled" -eq 1 ]; then
-  printf '%s\n' "$drain_err" | grep -v -e '^WAKE_ACK_REQUIRED:' -e '^WARNING: queued wakes pending' >&2 || true
+  printf '%s\n' "$drain_err" | grep -v '^WAKE_ACK_REQUIRED:' >&2 || true
 else
   [ -z "$drain_err" ] || printf '%s\n' "$drain_err" >&2
 fi

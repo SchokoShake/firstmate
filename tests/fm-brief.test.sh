@@ -173,7 +173,7 @@ PERL
 test_help_includes_entire_header() {
   local help
   help=$("$ROOT/bin/fm-brief.sh" --help)
-  assert_contains "$help" "Refuses to overwrite an existing brief." "fm-brief.sh --help omitted its header terminator"
+  assert_contains "$help" "Refuses to overwrite an existing brief" "fm-brief.sh --help omitted its header terminator"
   pass "fm-brief.sh: --help renders the complete header"
 }
 
@@ -557,10 +557,8 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
     "a missing Lookout must be reported, not installed"
   assert_grep "Run it exactly once, from this worktree, as a background command: \`lookout inline-review <owner>/<repo>#<n> --out <dir>\`" "$section" \
     "the step does not run the inline review once from the worktree"
-  assert_grep "where \`<dir>\` is a new directory outside this worktree" "$section" \
+  assert_grep "where \`<dir>\` is \`/tmp/fm-$id/lookout\`, a new directory outside this worktree" "$section" \
     "the run's output could land inside the worktree and be committed"
-  assert_grep "that directory is the one exception to staying inside this worktree" "$section" \
-    "the output directory contradicts the brief's stay-inside-the-worktree rule without saying it is the exception"
   assert_grep "any other exit, or no \`result.json\`, means it failed: go to step 5 with \`failed ({why})\`" "$section" \
     "a failed run is not reported"
   assert_grep "Leave nothing running" "$section" "the step could leave a run behind"
@@ -595,7 +593,8 @@ test_lookout_review_brief_adds_one_bounded_self_review() {
   assert_no_grep "EOF" "$brief" "a Lookout review brief leaked a heredoc EOF marker"
 
   printed=$("$ROOT/bin/fm-brief.sh" --lookout-review-step 2>&1) || fail "--lookout-review-step should print: $printed"
-  [ "$printed" = "$(cat "$section")" ] || fail "--lookout-review-step does not print the section the brief carries"
+  [ "$printed" = "$(sed "s|/tmp/fm-$id/|/tmp/fm-<task-id>/|" "$section")" ] \
+    || fail "--lookout-review-step does not print the section the brief carries, but for its task id"
 
   for args in "--mode direct-PR" "--mode direct-PR --stack" "--mode no-mistakes" "--mode local-only" "--scout"; do
     plain="$home/data/brief-lookout-plain/brief.md"
@@ -1106,6 +1105,8 @@ test_commit_hygiene_rules_in_both_crewmate_scaffolds() {
 
   for f in "$ship" "$scout"; do
     kind=$(basename "$(dirname "$f")")
+    assert_grep "describes the first mate who manages you, not you" "$f" \
+      "$kind brief lets a worker in firstmate's own repository take itself for the first mate"
     assert_grep "2. Never add an agent name as a commit co-author." "$f" \
       "$kind brief lost the co-author ban from rule 2"
     assert_grep "3. Never set or override the git author or committer identity." "$f" \
@@ -1116,11 +1117,13 @@ test_commit_hygiene_rules_in_both_crewmate_scaffolds() {
       "$kind brief dropped the forbidden-source half of the identity rule"
     assert_grep "fm_git_identity" "$f" \
       "$kind brief dropped the throwaway-test-repo exemption, leaving it to be inferred"
-    assert_grep "4. Stay inside this worktree" "$f" "$kind brief Rules block is misnumbered after rule 3"
     assert_grep "9. Never stop, restart, or update the shared" "$f" "$kind brief Rules block tail is misnumbered"
     assert_grep "10. Exit code 137" "$f" "$kind brief does not say what exit code 137 means"
   done
 
+  assert_grep "4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in \`/tmp/fm-hygiene-ship/\`" "$ship" \
+    "ship brief sends scratch files into the project copy, where a pipeline commits them"
+  assert_grep "4. Stay inside this worktree" "$scout" "scout brief Rules block is misnumbered after rule 3"
   assert_grep "escalate to firstmate (rule 8) and stop" "$ship" \
     "ship brief's ask-user cross-reference points at the pre-renumber rule"
   assert_no_grep "Never add an agent name as a commit co-author" "$charter" \

@@ -417,3 +417,24 @@ fm_assert_presence_beats() {
   [ "$actual" = "$expected" ] \
     || fail "presence beats were '$actual', expected '$expected'"
 }
+
+# fm_claude_account_chooser_screen: Claude's account question as a worker showed
+# it (2026-12-12), addresses replaced.
+fm_claude_account_chooser_screen() {
+  cat <<'EOF'
+────────────────────────────────────────────────────────────
+  This session belongs to another account
+
+  Started as    one@example.com
+  Logged in as  two@example.com
+
+  ❯ Exit Claude Code
+    Change login
+    Copy to two@example.com and continue
+    Continue, and don't ask again for one@example.com → two@example.com
+
+
+  enter to confirm · esc to exit
+──────────────────────────────────── fm-example-worker ─
+EOF
+}

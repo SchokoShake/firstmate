@@ -329,6 +329,12 @@ FM_DELIVERY_GROK_BUSY_REGEX_DEFAULT='Ctrl\+c:cancel'
 FM_DELIVERY_CURSOR_BUSY_REGEX_DEFAULT='ctrl\+c to stop'
 FM_DELIVERY_KIMI_BUSY_REGEX_DEFAULT='^[[:space:]]*(🌑|🌒|🌓|🌔|🌕|🌖|🌗|🌘)[[:space:]]+·[[:space:]]+'
 
+# Claude's account chooser starts with its cursor on "Exit Claude Code", so any
+# Enter ends the agent. Either line is proof, so rewording one keeps the guard.
+fm_account_chooser_lines_match() {
+  grep -qE '^[[:space:]]*(This session belongs to another account|❯ Exit Claude Code)[[:space:]]*$'
+}
+
 fm_busy_lines_match() {  # [harness]
   local harness=${1:-} lines regex
   IFS= read -r -d '' lines || true

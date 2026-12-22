@@ -16,6 +16,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/fm-classify-lib.sh"
 # shellcheck source=bin/fm-line-cap-lib.sh
 . "$SCRIPT_DIR/fm-line-cap-lib.sh"
+# shellcheck source=bin/fm-session-lock-lib.sh
+. "$SCRIPT_DIR/fm-session-lock-lib.sh"
 
 DRAIN_TMP=
 DRAIN_LOCK_HELD=false
@@ -53,9 +55,11 @@ esac
 # the Pi extension model, a fresh beacon also stays silent during a genuinely
 # unheld-lock hand-off only while the live session proves extension ownership.
 # Persistent-watcher models still require the live identity-matched watcher.
-# Never let a guard hiccup change the drain's exit status.
-assert_watcher_liveness() {
-  "$SCRIPT_DIR/fm-guard.sh" || true
+# Never let a guard hiccup change the drain's exit status. The sequence this drain
+# just showed keeps the guard from calling those rows pending under their own
+# acknowledgement line.
+assert_watcher_liveness() {  # [sequence]
+  FM_GUARD_WAKE_SHOWN_THROUGH=${1:-} "$SCRIPT_DIR/fm-guard.sh" || true
 }
 
 # Mark presentation-stage inactive terminal outcomes only after the handling
@@ -335,8 +339,9 @@ esac
 fm_lock_release "$FM_WAKE_QUEUE_LOCK"
 DRAIN_LOCK_HELD=false
 printf 'WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
-  "$ACK_THROUGH" "${RECOVERY_MARKER_TOKEN##*:}" >&2
+  "$ACK_THROUGH" "${RECOVERY_MARKER_TOKEN##*:}" >&2 \
+  && fm_wake_record_presented "$ACK_THROUGH"
 
 (print_status_presentation "$RAW_ROWS") || true
-assert_watcher_liveness
+assert_watcher_liveness "$ACK_THROUGH"
 exit 0
