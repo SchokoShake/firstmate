@@ -3350,7 +3350,7 @@ repeat_round() {
 
 test_busy_declared_wait_reported_once_never_as_wedge() {
   local dir state key window="test:fm-holding"
-  local -a waiting=(FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240 FM_PAUSE_RESURFACE_SECS=240
+  local -a waiting=(FM_BUSY_TURN_MAX_SECS=1 FM_STALE_ESCALATE_SECS=240 FM_PAUSE_RESURFACE_SECS=999999
     'FM_FAKE_CREW_STATE=state: working · source: pane · harness busy (pi-ext)')
   dir=$(make_case busy-declared-wait); state="$dir/state"
   key=$(printf '%s' "$window" | tr ':/.' '___')
@@ -3362,20 +3362,19 @@ test_busy_declared_wait_reported_once_never_as_wedge() {
   prime_status_seen "$state" "$state/holding.status"
 
   echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
-  repeat_round "$dir" "$window" wake "the first recheck of a busy declared wait" 'waiting 1s' "${waiting[@]}"
-  grep -F "awaiting external" "$dir/watch.out" >/dev/null \
-    || fail "a busy declared wait past the turn bound was not reported as its declared wait: $(cat "$dir/watch.out")"
+  repeat_round "$dir" "$window" wake "a busy declared wait at the stuck limit" 'waiting 1s' "${waiting[@]}"
+  grep -F "awaiting external" "$dir/watch.out" >/dev/null && ! grep -F "possible wedge" "$dir/watch.out" >/dev/null \
+    || fail "a busy declared wait at the stuck limit was not reported as its declared wait: $(cat "$dir/watch.out")"
   echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
-  age_file 600 "$state/.paused-resurfaced-$key"
-  repeat_round "$dir" "$window" quiet "an unchanged busy declared wait" 'waiting 2s' "${waiting[@]}"
+  repeat_round "$dir" "$window" redrawn "an unchanged busy declared wait on a redrawn screen" 'waiting 2s' "${waiting[@]}"
+  grep -F "wedge check (declared wait, unchanged" "$state/.watch-triage.log" >/dev/null \
+    || fail "the unchanged busy declared wait never reached its stuck limit: $(cat "$state/.watch-triage.log" 2>/dev/null)"
 
-  : > "$state/holding.turn-ended"
-  age_file 300 "$state/holding.turn-ended"
-  prime_turnend_seen "$state/holding.turn-ended"
+  task_reengaged "$state" holding "$window"
   echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
-  repeat_round "$dir" "$window" wake "a re-engaged turn under an older declared wait" 'steered 1s' "${waiting[@]}"
-  grep -F "possible wedge" "$dir/watch.out" >/dev/null \
-    || fail "a re-engaged turn under an older declared wait was not escalated as a wedge: $(cat "$dir/watch.out")"
+  repeat_round "$dir" "$window" wake "a busy declared wait after a steer" 'steered 1s' "${waiting[@]}"
+  grep -F "awaiting external" "$dir/watch.out" >/dev/null \
+    || fail "a busy declared wait after a steer was not reported again as its declared wait: $(cat "$dir/watch.out")"
 
   printf 'captain-held [key=release]: tracked by holding-decision-release\n' >> "$state/holding.status"
   prime_status_seen "$state" "$state/holding.status"
@@ -3389,7 +3388,7 @@ test_busy_declared_wait_reported_once_never_as_wedge() {
   repeat_round "$dir" "$window" wake "a hung busy pane whose declared wait ended" 'waiting 3s' \
     "${waiting[@]}" FM_STALE_ESCALATE_SECS=1
   grep -F "possible wedge" "$dir/watch.out" >/dev/null || fail "the wedge bound did not return once the wait ended"
-  pass "a busy worker inside the turn that declared its wait is reported once, never as a wedge, and the wedge bound returns with a later turn or the wait's end"
+  pass "a busy worker under a wait it declared is reported once at the stuck limit as that wait, again after a steer, and as a wedge once firstmate holds it or the wait ends"
 }
 
 test_unabsorbed_declared_wait_reported_once_per_state() {
