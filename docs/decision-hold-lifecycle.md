@@ -18,7 +18,7 @@ A retry of `hold` keeps a deadline the clock has not reached, so it cannot silen
 A re-ask is the other case and never carries a deadline forward, under the re-ask rule that library owns.
 A decision is re-asked under a new decision key, whose new row takes the default, while `bin/fm-ask.sh again` refuses decision holds and writes every other captain ask with a fresh default.
 
-The `complete` subcommand unions the reviewed keys into `decision_keys=` and appends `decisions_reviewed=1` while originating task metadata is live.
+The `complete` subcommand unions the reviewed keys into `decision_keys=` and writes that line and `decisions_reviewed=1` ahead of any `pr=` line while originating task metadata is live.
 A post-teardown visual review can complete against the surviving report and durable holds without recreating volatile task metadata.
 It accepts `--none` as an explicit semantic inventory result, not as inferred absence.
 It verifies every listed identity against tasks-axi before recording completion.

@@ -405,8 +405,9 @@ EOF
 fi
 
 # The Lookout review section, defined once for the --lookout-review ship brief and
-# for --lookout-review-step. It carries its own done line so a promoted scout, which
-# has no ship brief, reports the same result a scaffolded worker does.
+# for --lookout-review-step. It carries its own done line so a scout promoted before
+# --promote existed, which has no ship brief, reports the same result a scaffolded
+# worker does.
 LOOKOUT_REVIEW_SECTION=
 if [ "$LOOKOUT_REVIEW" -eq 1 ] || [ "$KIND" = lookout-review-step ]; then
 IFS= read -r -d '' LOOKOUT_REVIEW_SECTION <<'EOF' || true
