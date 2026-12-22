@@ -26,7 +26,9 @@
 # ancestry is the wrong question - the PR having merged is the authoritative signal. It
 # requires ALL of: GitHub reports the PR MERGED; its merge commit is an ancestor of the
 # freshly fetched origin/<base>, whichever branch the PR merged into, so a base origin no
-# longer has never counts; and the merged PR head is not a strict ancestor of the local HEAD,
+# longer has never counts; no local commit since its merge-base with the merged head
+# matches a PR commit only once whitespace is ignored, because that edit is local work
+# the PR never carried; and the merged PR head is not a strict ancestor of the local HEAD,
 # because commits STACKED ON the merged head are local work no PR carried. A rebased
 # head is a diverged sibling of the local branch and never trips that guard, which is
 # exactly what separates the two cases.
@@ -47,8 +49,10 @@
 # A gh lookup error falls back to the content check; if that is also inconclusive,
 # teardown refuses rather than risk discarding unlanded work.
 # Uncommitted changes are never landed, untracked files that git config hides included.
-# All of this is proved once up front and again right before the first deletion, after
-# the run, processes, and Herdr pane below are gone, so work written meanwhile refuses.
+# All of this is proved once up front. Right before the first deletion, after the run,
+# processes, and Herdr pane below are gone, cleanup checks again and accepts only the
+# commit that first proof covered or work on a real remote, so anything else written
+# meanwhile refuses.
 # local-only projects additionally accept work merged into the local default
 # branch (firstmate performs that merge after configured approval) as a fallback
 # for the common case where there is no remote at all.
@@ -924,24 +928,28 @@ ensure_commit_object() {
 }
 
 patch_id_for_commit() {
-  local commit=$1
+  local commit=$1 mode=${2:---verbatim}
   git -C "$WT" show --pretty=medium --no-ext-diff "$commit" 2>/dev/null \
-    | git patch-id --verbatim 2>/dev/null \
+    | git patch-id "$mode" 2>/dev/null \
     | awk 'NR == 1 { print $1 }'
+}
+
+# Args: revision-range [patch-id-mode]
+patch_ids_in_range() {
+  local range=$1 mode=${2:---verbatim} commit
+  git -C "$WT" log --format=%H "$range" -- 2>/dev/null \
+    | while IFS= read -r commit; do
+        patch_id_for_commit "$commit" "$mode"
+      done \
+    | sed '/^$/d' \
+    | sort -u
 }
 
 unpushed_patches_are_in_pr_head() {
   local pr_head=$1 current base pr_patch_ids commit patch_id unpushed
   current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
   base=$(git -C "$WT" merge-base "$current" "$pr_head" 2>/dev/null) || return 1
-  pr_patch_ids=$(
-    git -C "$WT" log --format=%H "$base..$pr_head" -- 2>/dev/null \
-      | while IFS= read -r commit; do
-          patch_id_for_commit "$commit"
-        done \
-      | sed '/^$/d' \
-      | sort -u
-  ) || return 1
+  pr_patch_ids=$(patch_ids_in_range "$base..$pr_head") || return 1
   [ -n "$pr_patch_ids" ] || return 1
   unpushed=$(git -C "$WT" log --format=%H HEAD --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
   [ -n "$unpushed" ] || return 1
@@ -1001,6 +1009,27 @@ report_local_patches_not_in_pr_head() {
   printf '%s\n' "$extra" | sed 's/^/  /' >&2
 }
 
+no_local_patch_differs_from_pr_only_in_whitespace() {
+  local pr_head=$1 base local_commits exact loose commit id
+  base=$(git -C "$WT" merge-base HEAD "$pr_head" 2>/dev/null) || return 1
+  local_commits=$(git -C "$WT" log --format=%H "$base..HEAD" -- 2>/dev/null) || return 1
+  exact=$(patch_ids_in_range "$base..$pr_head") || return 1
+  loose=$(patch_ids_in_range "$base..$pr_head" --stable) || return 1
+  while IFS= read -r commit; do
+    [ -n "$commit" ] || continue
+    id=$(patch_id_for_commit "$commit")
+    if [ -n "$id" ] && printf '%s\n' "$exact" | grep -qxF "$id"; then
+      continue
+    fi
+    id=$(patch_id_for_commit "$commit" --stable)
+    if [ -n "$id" ] && printf '%s\n' "$loose" | grep -qxF "$id"; then
+      return 1
+    fi
+  done <<EOF
+$local_commits
+EOF
+}
+
 # Did the worktree's PR merge into a branch origin holds? The authoritative post-merge
 # signal for a ship task whose branch the pipeline rebased server-side, where local
 # ancestry can never hold. Returns non-zero when any required fact is missing or
@@ -1037,6 +1066,7 @@ EOF
   if [ "$head" != "$current" ] && git -C "$WT" merge-base --is-ancestor "$head" "$current" 2>/dev/null; then
     return 1
   fi
+  no_local_patch_differs_from_pr_only_in_whitespace "$head" || return 1
 
   report_local_patches_not_in_pr_head "$head"
   echo "teardown: PR $target merged into $base (merge commit ${merge_commit:0:7}); treating the worktree's pre-rebase branch as landed" >&2
@@ -1334,7 +1364,7 @@ teardown_treehouse_return() {
   return 1
 }
 
-# The commit the first passing proof covered; later proofs only accept that one or pushed work.
+# The HEAD the first passing proof covered.
 TEARDOWN_PROVEN_HEAD=
 validate_worktree_teardown_safety() {
   local dirty_raw dirty head unpushed_raw unpushed DEFAULT unmerged_raw unmerged branch
@@ -1389,7 +1419,6 @@ validate_worktree_teardown_safety() {
     echo "Commit them (or get the captain's explicit OK to discard, then --force)." >&2
     return 1
   elif [ -n "$unpushed" ] && [ -n "$TEARDOWN_PROVEN_HEAD" ]; then
-    # A merged PR would vouch for a commit added since the first proof without holding it.
     if [ "$head" != "$TEARDOWN_PROVEN_HEAD" ]; then
       echo "REFUSED: worktree $WT gained commits while cleanup ran." >&2
       printf 'unpushed commits:\n%s\n' "$unpushed" >&2

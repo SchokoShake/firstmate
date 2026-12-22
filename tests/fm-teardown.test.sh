@@ -795,19 +795,24 @@ test_squash_merged_pr_allows_replayed_unpushed_patch() {
 }
 
 test_merged_pr_differing_only_in_indentation_refuses() {
-  local case_dir rc=0 pr_head
-  case_dir=$(make_case squash-indentation)
-  write_meta "$case_dir" no-mistakes ship
-  wt_commit_file "$case_dir" config.yml $'a:\nb: 1' "add config"
-  append_pr_meta_url "$case_dir"
-  pr_head=$(land_equivalent_patch_on_origin_branch "$case_dir" pr-head config.yml $'a:\n  b: 1' "add config")
-  add_gh_pr_merged_for_head "$case_dir" "$pr_head"
+  local mode case_dir rc pr_head merge_commit
+  for mode in no-mistakes direct-PR; do
+    case_dir=$(make_case "squash-indentation-$mode")
+    write_meta "$case_dir" "$mode" ship
+    wt_commit_file "$case_dir" config.yml $'a:\nb: 1' "add config"
+    append_pr_meta_url "$case_dir"
+    pr_head=$(land_equivalent_patch_on_origin_branch "$case_dir" pr-head config.yml $'a:\n  b: 1' "add config")
+    merge_commit=$(git -C "$case_dir/project" commit-tree "$pr_head^{tree}" -p refs/remotes/origin/main -m "squash merge PR #7")
+    git -C "$case_dir/project" push -q origin "$merge_commit:refs/heads/main" :refs/heads/pr-head
+    add_gh_pr_merged_into_base "$case_dir" main "$pr_head" "$merge_commit"
 
-  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    rc=0
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
 
-  expect_code 1 "$rc" "squash-indentation: teardown should refuse a patch whose indentation the PR never carried"
-  assert_grep "not on any remote and not landed" "$case_dir/stderr" "squash-indentation: refusal did not cite unlanded work"
-  pass "a local patch differing from the merged PR only in indentation is refused"
+    expect_code 1 "$rc" "squash-indentation-$mode: teardown should refuse a patch whose indentation the PR never carried"
+    assert_grep "not on any remote and not landed" "$case_dir/stderr" "squash-indentation-$mode: refusal did not cite unlanded work"
+  done
+  pass "a local patch differing from the squash-merged PR only in indentation is refused"
 }
 
 test_merged_pr_with_later_local_commit_refuses() {
