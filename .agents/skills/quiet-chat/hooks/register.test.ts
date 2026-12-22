@@ -4,7 +4,7 @@ const ROWS = [
   { component: 'ToolUse', props: { tool_use_id: 't', tool: 'Bash', input: { command: 'ls' }, isRunning: false, isErrored: false, isInterrupted: false } },
   { component: 'UserMessage', props: { text: 'Stop hook feedback', origin: { kind: 'task-notification' }, isExpanded: false } },
   { component: 'AssistantMessage', props: { text: 'Captain, shipshape.', isFirstOfReply: true } },
-  { component: 'AssistantMessage', props: { text: 'Captain, the PR is ready.', isFirstOfReply: true } },
+  { component: 'AssistantMessage', props: { text: 'Captain, shipshape. Also, the PR is ready.', isFirstOfReply: true } },
 ] as const
 
 const WINDOWS = {
