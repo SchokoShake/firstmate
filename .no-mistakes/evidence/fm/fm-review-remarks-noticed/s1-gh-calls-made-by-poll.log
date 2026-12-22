@@ -1,0 +1,42 @@
+pr view https://github.com/o/r/pull/1 --json headRefOid -q .headRefOid
+pr view https://github.com/o/r/pull/1 --json baseRefName -q .baseRefName
+pr view https://github.com/o/r/pull/1 --json state -q .state
+api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(last: 100) {
+        nodes {
+          fullDatabaseId body submittedAt state author { login }
+          comments(first: 100) { nodes { replyTo { id } } }
+        }
+      }
+    }
+  }
+} -f owner=o -f name=r -F number=1 --jq .data.repository.pullRequest.reviews.nodes[]
+      | select(.state != "PENDING" and .state != "DISMISSED")
+      | (.body // "") as $body
+      | (if $body | test("(^|\n)<!-- lookout-fastlane:") then "fastlane-review"
+         elif ($body | test("\\S")) or any(.comments.nodes[]; .replyTo == null) then "review-remarks"
+         else empty end) as $kind
+      | [$kind, (.submittedAt // "0"), .fullDatabaseId, (.author.login // "")]
+      | map(tostring | gsub("\\s"; "?")) | join(" ")
+pr view https://github.com/o/r/pull/1 --json state -q .state
+api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(last: 100) {
+        nodes {
+          fullDatabaseId body submittedAt state author { login }
+          comments(first: 100) { nodes { replyTo { id } } }
+        }
+      }
+    }
+  }
+} -f owner=o -f name=r -F number=1 --jq .data.repository.pullRequest.reviews.nodes[]
+      | select(.state != "PENDING" and .state != "DISMISSED")
+      | (.body // "") as $body
+      | (if $body | test("(^|\n)<!-- lookout-fastlane:") then "fastlane-review"
+         elif ($body | test("\\S")) or any(.comments.nodes[]; .replyTo == null) then "review-remarks"
+         else empty end) as $kind
+      | [$kind, (.submittedAt // "0"), .fullDatabaseId, (.author.login // "")]
+      | map(tostring | gsub("\\s"; "?")) | join(" ")

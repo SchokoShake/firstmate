@@ -1,0 +1,6 @@
+ok - an open PR with a published fastlane review emits one line naming the newest one
+ok - a stack's lower layers each report their own newest fastlane review
+ok - a published fastlane review wakes firstmate once, a newer one wakes it again, and none stays silent
+ok - a stack's fastlane reviews wake firstmate once each, on any layer
+ok - a review with a new remark or text wakes firstmate once, and a plain reply never does
+exit=0
