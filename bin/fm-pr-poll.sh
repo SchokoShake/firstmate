@@ -89,8 +89,8 @@ REVIEWS_QUERY='query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       reviews(last: 100) {
         nodes {
-          databaseId body submittedAt state author { login }
-          comments(first: 100) { nodes { replyTo { databaseId } } }
+          fullDatabaseId body submittedAt state author { login }
+          comments(first: 100) { nodes { replyTo { id } } }
         }
       }
     }
@@ -113,7 +113,7 @@ review_lines() {
       | (if $body | test("(^|\n)<!-- lookout-fastlane:") then "fastlane-review"
          elif ($body | test("\\S")) or any(.comments.nodes[]; .replyTo == null) then "review-remarks"
          else empty end) as $kind
-      | [$kind, (.submittedAt // "0"), .databaseId, (.author.login // "")]
+      | [$kind, (.submittedAt // "0"), .fullDatabaseId, (.author.login // "")]
       | map(tostring | gsub("\\s"; "?")) | join(" ")' \
     2>/dev/null) || return 0
   for kind in fastlane-review review-remarks; do

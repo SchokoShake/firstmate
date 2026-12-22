@@ -1031,12 +1031,12 @@ FASTLANE_BODY='**Fastlane review: 1 decision disagreed** (of 2).\n<!-- lookout-f
 
 # Inline comments of a review: a new remark opens a thread, a reply joins one.
 NEW_REMARK='{"replyTo":null}'
-THREAD_REPLY='{"replyTo":{"databaseId":7}}'
+THREAD_REPLY='{"replyTo":{"id":"PRRC_7"}}'
 
 # review_json <id> <author JSON> <body JSON-escaped> [<state>] [<submittedAt JSON>] [<comments JSON>]
 # One review node of GitHub's GraphQL pull request.
 review_json() {
-  printf '{"databaseId":%s,"author":%s,"body":"%s","state":"%s","submittedAt":%s,"comments":{"nodes":[%s]}}' \
+  printf '{"fullDatabaseId":%s,"author":%s,"body":"%s","state":"%s","submittedAt":%s,"comments":{"nodes":[%s]}}' \
     "$1" "$2" "$3" "${4:-COMMENTED}" "${5:-\"2026-12-09T16:34:49Z\"}" "${6:-}"
 }
 
