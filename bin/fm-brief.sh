@@ -410,7 +410,7 @@ This project has you run Lookout's full review on your own PR before handing it 
 Run it once the PR is open and your own tests and lint pass; it adds to them and never replaces them.
 1. Check that this machine has the command: `lookout inline-review --help` must exit 0.
    If `lookout` is not on PATH or that check fails, do not install or update anything: go to step 5 with `not run ({why})`.
-2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, for example from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
+2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, in your scratch folder, so the run's logs are never committed.
    A run takes ten minutes or more, longer than a shell call usually waits: wait for that background command to exit, then read `<dir>/result.json`; `lookout inline-review --help` and Lookout's `docs/inline-review.md` own its shape.
    Exit 0 means complete, and exit 3 means incomplete but its findings stand; any other exit, or no `result.json`, means it failed: go to step 5 with `failed ({why})`.
    Leave nothing running: if you must stop it early, stop that command itself, which stops everything it started, and count the run as failed.
@@ -882,7 +882,8 @@ If the top-level path is the primary checkout or not the worktree you were launc
 $RULE1
 $COAUTHOR_RULE
 $IDENTITY_RULE
-4. Stay inside this worktree; modify nothing outside it.
+4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in \`/tmp/fm-$ID/\`, and write nowhere else apart from the status file below.
+   Leave the worktree clean before you report done: a pipeline commits every untracked file it finds.
 5. Use gh-axi for GitHub operations and chrome-devtools-axi for browser operations.
 6. Report status by appending one line:
    \`echo "{state}: {one short line}" >> $STATUS_FILE\`
