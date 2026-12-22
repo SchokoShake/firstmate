@@ -58,6 +58,8 @@ STALE_BANNER_MARKER="$STATE/.guard-watcher-stale-banner"
 . "$SCRIPT_DIR/fm-tangle-lib.sh"
 # shellcheck source=bin/fm-supervision-lib.sh
 . "$SCRIPT_DIR/fm-supervision-lib.sh"
+# shellcheck source=bin/fm-session-lock-lib.sh
+. "$SCRIPT_DIR/fm-session-lock-lib.sh"
 
 # Deterministic episode key from the qualitative down-state (the failing
 # condition), NOT the beacon mtime: under the auto-arm model a healthy
@@ -175,7 +177,7 @@ if [ "$needed" = false ]; then
 fi
 
 if [ -s "$FM_WAKE_QUEUE" ]; then
-  if [ "$READ_ONLY" -eq 0 ] && fm_wake_queue_presented; then queue_presented=true; else queue_pending=true; fi
+  if [ "$READ_ONLY" -eq 0 ] && fm_wake_queue_presented "${FM_GUARD_WAKE_SHOWN_THROUGH:-}"; then queue_presented=true; else queue_pending=true; fi
 fi
 
 # No fresh watcher with tasks in flight is the dangerous state: emit a prominent,
@@ -249,7 +251,7 @@ if "$queue_pending"; then
   else
     echo "WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else." >&2
   fi
-elif "$queue_presented" && [ "${FM_GUARD_CALLER:-}" != wake-drain ]; then
+elif "$queue_presented" && [ -z "${FM_GUARD_WAKE_SHOWN_THROUGH:-}" ]; then
   echo "NOTICE: the queued wakes already shown to you are not acknowledged yet - finish handling them, then run their WAKE_ACK_REQUIRED command; if you never saw them, run bin/fm-wake-handle.sh." >&2
 fi
 exit 0

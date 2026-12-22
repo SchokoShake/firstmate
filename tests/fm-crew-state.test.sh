@@ -924,7 +924,7 @@ EOF
 }
 
 test_run_that_ended_without_a_verdict_is_not_failed() {
-  local d error out gen
+  local d error out gen ci
   reset_fakes
   d=$(new_case no-verdict)
   make_repo_on_branch "$d/wt" fm/feat-nv
@@ -941,17 +941,26 @@ test_run_that_ended_without_a_verdict_is_not_failed() {
   FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv failed "ci: checks failed")"
   assert_contains "$(run_crew_state "$d" feat-nv)" "state: failed" "a real ci failure was excused"
 
-  FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv cancelled '"cancelled: superseded by new push"')"
-  FM_FAKE_BUSY=1
-  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$d/state" feat-nv)
-  "$ROOT/bin/fm-busy-event.sh" apply "$d/state" feat-nv busy --gen "$gen" \
-    --source claude-hook --event user-prompt-submit
-  assert_contains "$(run_crew_state "$d" feat-nv)" "state: working" "a worker that replaced its run was reported as failed"
-  arm_idle_record "$d/state" feat-nv
-  FM_FAKE_BUSY=0
+  # A cancelled run, before its ci step or in it, judged nothing, so neither the
+  # run nor the worker's own "checks green" may make the task read failed or done.
   printf 'done: PR https://github.com/o/r/pull/1 checks green\n' > "$d/state/feat-nv.status"
-  assert_contains "$(run_crew_state "$d" feat-nv)" "state: done" "a cancelled run hid the worker's own report"
-  pass "a cancelled run and a daemon that stopped during ci are not failed validations"
+  for ci in pending failed; do
+    FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv cancelled '"cancelled: superseded by new push"' "$ci")"
+    FM_FAKE_BUSY=1
+    gen=$("$ROOT/bin/fm-busy-event.sh" arm "$d/state" feat-nv)
+    "$ROOT/bin/fm-busy-event.sh" apply "$d/state" feat-nv busy --gen "$gen" \
+      --source claude-hook --event user-prompt-submit
+    out=$(run_crew_state "$d" feat-nv)
+    assert_contains "$out" "state: working" "a worker that replaced its run was not reported working (ci $ci)"
+    assert_contains "$out" "run cancelled, not validated" "a busy worker hid its cancelled run (ci $ci)"
+    arm_idle_record "$d/state" feat-nv
+    FM_FAKE_BUSY=0
+    out=$(run_crew_state "$d" feat-nv)
+    assert_contains "$out" "run cancelled, not validated" "a cancelled run was not called unvalidated (ci $ci)"
+    assert_not_contains "$out" "state: done" "a cancelled run read as done from the worker's own report (ci $ci)"
+    assert_not_contains "$out" "state: failed" "a cancelled run was reported as a failed validation (ci $ci)"
+  done
+  pass "a cancelled run is neither failed nor done, and a daemon that stopped during ci is no failed validation"
 }
 
 # Newer no-mistakes result words must never read as unknown.

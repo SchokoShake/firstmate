@@ -1056,18 +1056,26 @@ fm_wake_restore_queue() {
 
 # Rows stay queued until they are acknowledged, so a queued row alone does not say
 # whether the session has seen it. state/.wake-presented does: the highest sequence
-# fm-wake-drain.sh showed together with its WAKE_ACK_REQUIRED line, and the session
-# lock at that moment, so another session's record proves nothing.
+# fm-wake-drain.sh showed together with its WAKE_ACK_REQUIRED line, written only by
+# a drain inside the session that holds the lock, and naming that lock. A drain by
+# a second window records nothing, and neither does the away daemon's, which can
+# run inside that session but shows it nothing. Needs bin/fm-session-lock-lib.sh.
 fm_wake_record_presented() {  # <sequence>
+  [ -z "${FM_WAKE_DRAIN_BY_DAEMON:-}" ] && fm_session_lock_owned_by_self "$STATE" || return 0
   printf '%s %s\n' "$1" "$(cat "$STATE/.lock" 2>/dev/null)" > "$STATE/.wake-presented" || true
 }
 
-# True when this session was shown every row still queued.
-fm_wake_queue_presented() {
-  local through session
-  read -r through session 2>/dev/null < "$STATE/.wake-presented" || return 1
+# True when every row still queued was shown: through <sequence> when given, by
+# the drain that just printed it, else to this session, the lock holder, as its
+# own record says.
+fm_wake_queue_presented() {  # [sequence]
+  local through=${1:-} session
+  if [ -z "$through" ]; then
+    read -r through session 2>/dev/null < "$STATE/.wake-presented" || return 1
+    [ "$session" = "$(cat "$STATE/.lock" 2>/dev/null)" ] || return 1
+    fm_session_lock_owned_by_self "$STATE" || return 1
+  fi
   case "$through" in ''|*[!0-9]*) return 1 ;; esac
-  [ "$session" = "$(cat "$STATE/.lock" 2>/dev/null)" ] || return 1
   awk -F '\t' -v through="$through" '$2 !~ /^[0-9]+$/ || $2 + 0 > through + 0 { unseen = 1 } END { exit unseen }' "$FM_WAKE_QUEUE"
 }
 

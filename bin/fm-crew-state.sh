@@ -39,7 +39,8 @@
 #      bin/fm-nm-run-lib.sh's fm_nm_status_run_matches_worktree owns that rule.
 #      A newest run that does not match leaves this crew with no run. So does a
 #      cancelled one, which is no verdict on the code: its worker aborted it, or a
-#      new push replaced it, and what the worker is doing says more.
+#      new push replaced it. When it matches, every line then says the run was
+#      cancelled and not validated, and never reads done.
 #      The run-step is AUTHORITATIVE: running/fixing -> working, ci -> working,
 #      awaiting_approval/fix_review -> parked (with gate findings), terminal
 #      passed/passed-with-override/passed-with-skips/checks-passed -> done
@@ -99,11 +100,17 @@ LOG="$STATE/$ID.status"
 NM_TIMEOUT=${FM_CREW_STATE_NM_TIMEOUT:-10}
 case "$NM_TIMEOUT" in ''|*[!0-9]*) NM_TIMEOUT=10 ;; esac
 SEP=' · '
+RUN_CANCELLED=0
 
 # Emit the one canonical line and exit 0. Detail is optional.
 emit() {  # <state> <source> [detail]
-  local line="state: $1${SEP}source: $2"
-  [ -n "${3:-}" ] && line="$line${SEP}$3"
+  local state=$1 detail=${3:-} line
+  if [ "$RUN_CANCELLED" = 1 ]; then
+    [ "$state" != "done" ] || state=unknown
+    detail="run cancelled, not validated${detail:+$SEP$detail}"
+  fi
+  line="state: $state${SEP}source: $2"
+  [ -n "$detail" ] && line="$line${SEP}$detail"
   printf '%s\n' "$line"
   exit 0
 }
@@ -346,10 +353,13 @@ if [ "$KIND" = ship ] && [ -n "$CREW_BRANCH" ] && command -v no-mistakes >/dev/n
   RUN_OUT=$(nm_run axi status)
   run_branch=$(strip_quotes "$(nm_field branch)")
   if [ -n "$run_branch" ] && [ "$run_branch" = "$CREW_BRANCH" ] \
-    && [ "$(strip_quotes "$(nm_field status)")" != cancelled ] \
-    && [ "$(strip_quotes "$(nm_field outcome)")" != cancelled ] \
     && fm_nm_status_run_matches_worktree "$WT" "$RUN_OUT"; then
-    HAVE_RUN=1
+    if [ "$(strip_quotes "$(nm_field status)")" = cancelled ] \
+      || [ "$(strip_quotes "$(nm_field outcome)")" = cancelled ]; then
+      RUN_CANCELLED=1
+    else
+      HAVE_RUN=1
+    fi
   fi
 fi
 

@@ -53,6 +53,7 @@ An acknowledgement carries two separable facts: queue-row consumption is bound t
 A generation mismatch therefore does not block consumption of rows through that sequence; it is a non-fatal result that names its own remedy - re-drain, then acknowledge the newer episode.
 The acknowledgement retires the marker only when no rows remain after sequence-bound consumption.
 Between presentation and acknowledgement the rows stay queued, so `bin/fm-guard.sh` reports rows this session was already shown as awaiting acknowledgement and keeps its "queued wakes pending" warning for rows it was not; `fm_wake_queue_presented` in `bin/fm-wake-lib.sh` owns that distinction.
+Only a drain inside the session that holds the lock records rows as shown, so a drain by the away daemon or a second window leaves them pending for that session.
 A concurrently appended wake has a higher sequence, remains queued, and keeps the episode pending for presentation.
 Consequently, an empty-queue downtime publication during handling can be retired by the outstanding acknowledgement without a dedicated recovery turn.
 An acknowledged episode does not freeze the generation, because the next downtime after it opens an episode of its own.
