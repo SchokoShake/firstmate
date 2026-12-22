@@ -209,12 +209,22 @@ test_ship_modes_generate_clean_briefs() {
     assert_grep "# Definition of done" "$brief" "$id: brief missing Definition of done section"
     grep -qx "Delivery contract: mode=$mode" "$brief" \
       || fail "$id: brief did not record its machine-readable delivery contract line"
-    assert_grep "{TASK}" "$brief" "$id: brief missing the {TASK} placeholder"
+    check_task_sections "$brief"
     assert_grep "mid-task \`working:\` line (including setup complete) is nonterminal" "$brief" \
       "$id: brief missing nonterminal working:/setup-complete gate protection"
     assert_no_grep "EOF" "$brief" "$id: brief leaked a heredoc EOF marker (unterminated heredoc)"
   done
   pass "fm-brief.sh: no-mistakes/direct-PR/local-only briefs generate cleanly"
+}
+
+check_task_sections() {
+  local brief=$1
+  [ "$(grep -oF '{TASK}' "$brief" | wc -l)" -eq 1 ] || fail "a global fill must insert the request exactly once"
+  awk '/^## Captain.s request and accepted behaviour$/ {c=NR}
+       $0 == "{TASK}" {t=NR}
+       /^## Firstmate.s interpretation$/ {f=NR}
+       END {exit !(c && c<t && t<f)}' "$brief" || fail "the request slot must be separate from firstmate's interpretation"
+  assert_grep "challenge it with a reason" "$brief" "the worker cannot tell which reading is open to challenge"
 }
 
 # A ship task's delivery mode is firstmate's per-task decision, so a missing or
@@ -475,7 +485,7 @@ EOF
       "$variant brief gives other runtimes no way to read the skill"
     assert_grep "Only if neither works, use this bare shape" "$section" "$variant brief lost the fallback shape"
     case "$variant" in
-      no-mistakes) where="When /no-mistakes reports CI green, and before your \`done:\` line, read the body with \`gh pr view <PR url> --json body --template '{{.body}}' > <file>\`" ;;
+      no-mistakes) where="Before reporting the PR ready, read the body with \`gh pr view <PR url> --json body --template '{{.body}}' > <file>\`" ;;
       direct-PR) where="Put the section in the body you open the PR with." ;;
       stack) where="Every layer's PR body carries its own section, for that layer's decisions." ;;
     esac
@@ -632,6 +642,31 @@ test_faster_paths_use_configured_authority_without_stacked_review() {
   pass "fm-brief.sh: faster paths use configured authority without stacked review"
 }
 
+test_validation_handoff() {
+  local home="$TMP_ROOT/handoff" brief evidence='Run the full local test suite on main'
+  mkdir -p "$home/data"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" checked proj --mode no-mistakes >/dev/null || fail "CI brief"
+  brief="$home/data/checked/brief.md"
+  assert_grep "done: implementation committed, ready for validation" "$brief" "missing intermediate handoff"
+  assert_no_grep 'done: {summary}' "$brief" "commit still reads as final delivery"
+  assert_grep "done: PR {url} checks green" "$brief" "missing positive CI outcome"
+  assert_grep "passed {names}, skipped {names}" "$brief" "partial skips could be reported as green"
+  assert_grep "Pending, missing or failed required checks block delivery" "$brief" "no guard against missing required checks"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" absent proj --mode no-mistakes --ci-absent "$evidence" >/dev/null || fail "no-CI brief"
+  brief="$home/data/absent/brief.md"
+  assert_grep "$evidence" "$brief" "missing approved local evidence"
+  assert_grep 'done: PR {url} CI absent, skipped' "$brief" "missing no-CI outcome"
+  assert_grep 'done: implementation committed, ready for validation' "$brief" "no-CI brief bypasses the handoff"
+  assert_no_grep 'green' "$brief" "no-CI brief still calls checks green or waits for green"
+  if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" blank proj --mode no-mistakes --ci-absent ' ' >/dev/null 2>&1; then
+    fail "CI exception without local evidence"
+  fi
+  if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" direct proj --mode direct-PR --ci-absent "$evidence" >/dev/null 2>&1; then
+    fail "CI exception outside no-mistakes"
+  fi
+  pass "fm-brief.sh: validation handoff and mutually exclusive PR outcomes"
+}
+
 # Pin the specific line the bug lived on: the no-mistakes DOD's no-mistakes
 # reference must render as plain prose with no dangling apostrophe artifact.
 test_no_mistakes_dod_wording() {
@@ -754,11 +789,17 @@ test_herdr_lab_omission_is_loud_for_ship_and_scout() {
       FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --mode no-mistakes >/dev/null 2>&1
     fi
     brief="$home/data/$id/brief.md"
+    check_task_sections "$brief"
     assert_grep "# Herdr lifecycle declaration - NOT ENABLED" "$brief" \
       "$kind brief silently omitted the Herdr declaration"
     assert_grep "regenerate the brief with \`--herdr-lab\` before dispatch" "$brief" \
       "$kind brief missing the fail-visible regeneration instruction"
   done
+  printf 'Replace {TASK} here too.\n' > "$home/data/brief-standards.md"
+  if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" extra-marker proj --scout >/dev/null 2>&1; then
+    fail "standards reintroduced a second fill slot"
+  fi
+  assert_absent "$home/data/extra-marker/brief.md" "an ambiguous scaffold was written"
   pass "fm-brief.sh: ship and scout scaffolds make omitted Herdr intent fail-visible"
 }
 
@@ -1210,6 +1251,7 @@ test_captain_standards_reach_ship_and_scout_briefs() {
 
 test_commit_hygiene_rules_in_both_crewmate_scaffolds
 
+test_validation_handoff
 test_no_mistakes_dod_wording
 test_ship_project_memory_wording
 test_herdr_lab_contract_is_explicit_and_complete

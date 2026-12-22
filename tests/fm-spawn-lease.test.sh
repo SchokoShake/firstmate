@@ -72,6 +72,9 @@ run_spawn() {  # <case> <id> <pane-path> [spawn args...]
 test_fresh_spawn_takes_a_durable_lease() {
   local dir id=lease-fresh-l1 slot out rc holder
   dir=$(make_case fresh "$id")
+  rm "$dir/home/data/$id/brief.md"
+  FM_HOME="$dir/home" "$ROOT/bin/fm-brief.sh" "$id" project --mode no-mistakes >/dev/null || fail "scaffold fresh task"
+  sed -i.bak 's/{TASK}/Fix the display./g' "$dir/home/data/$id/brief.md"
   slot="$dir/pool/1/project"
   printf '%s\n' "$slot" > "$dir/queue"
   out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off)
@@ -89,6 +92,15 @@ test_fresh_spawn_takes_a_durable_lease() {
     "spawn did not move the pane's own shell into the leased worktree"
   assert_no_grep 'treehouse return' "$dir/treehouse.log" \
     "a successful spawn returned the lease its published record now owns"
+  rm "$dir/home/state/$id.meta"
+  out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off)
+  assert_contains "$out" "stale brief" "removing the task record made used instructions launchable again"
+  slot="$dir/pool/2/project"
+  printf '%s\n' "$slot" > "$dir/queue"
+  out=$(run_spawn "$dir" "$id" "$slot" --mode no-mistakes --yolo off --redispatch)
+  rc=$?
+  expect_code 0 "$rc" "a deliberate same-id spawn after the record was retired"$'\n'"$out"
+  assert_grep "worktree=$slot" "$dir/home/state/$id.meta" "the retired task was not spawned afresh under its own id"
   pass "fm-spawn: a fresh spawn takes a durable treehouse lease, records its holder, and cds the pane into it"
 }
 

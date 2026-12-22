@@ -447,6 +447,24 @@ test_revive_refuses_an_unproven_lease_before_creating_anything() {
   pass "fm-control revive: an unproven lease is refused before any endpoint, note, or journal exists"
 }
 
+# A fresh revive starts the worker from its instructions, so instructions the
+# launch check refuses are refused before the endpoint is reopened or noted.
+test_fresh_revive_refuses_unlaunchable_instructions_before_creating_anything() {
+  local out rc
+  cp "$BRIEF" "$LAB/brief.saved"
+  printf '{TASK}\n' >> "$BRIEF"
+  cp "$BRIEF" "$LAB/brief.unfilled"
+  out=$(fm_env "$ROOT/bin/fm-control.sh" revive "$ID" --fresh 2>&1)
+  rc=$?
+  expect_code 1 "$rc" "a fresh revive on unfilled instructions"
+  assert_contains "$out" "unfilled {TASK}" "the refusal should name what the instructions lack"
+  cmp -s "$BRIEF" "$LAB/brief.unfilled" || fail "a refused revive changed the instructions"
+  [ ! -e "$STATE_DIR/$ID.control-relaunch" ] || fail "a refused revive wrote a journal"
+  server_running && fail "a refused revive must not reopen the endpoint"
+  cp "$LAB/brief.saved" "$BRIEF"
+  pass "fm-control revive: a fresh start on instructions the launch check refuses is refused before any endpoint, note, or journal exists"
+}
+
 # --- 4. bring back -------------------------------------------------------------------
 
 # The bring-back command is run exactly as session start printed it.
@@ -842,6 +860,7 @@ test_first_start_records_the_boot
 test_restart_is_reported_with_the_stopped_worker
 test_relaunch_refuses_a_gone_endpoint_before_writing
 test_revive_refuses_an_unproven_lease_before_creating_anything
+test_fresh_revive_refuses_unlaunchable_instructions_before_creating_anything
 test_revive_resumes_the_recorded_conversation
 test_revive_is_idempotent
 test_a_later_start_retires_the_list

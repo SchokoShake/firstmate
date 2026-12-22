@@ -714,6 +714,23 @@ test_control_restarts() {
 # server is gone with every window in it, as a machine stop leaves them, and the
 # boot id changes. Revive starts the server again by reopening the window, and
 # the lab's own session and options are put back afterwards.
+# A restart resumes the pilot's own conversation, which never re-reads its
+# instructions, so instructions the launch check would refuse cannot stop it.
+test_control_restart_never_rereads_the_instructions() {
+  local brief="$HOME_DIR/data/$ID/brief.md" out rc
+  cp "$brief" "$LAB/brief.saved"
+  printf '{TASK}\n' >> "$brief"
+  cp "$brief" "$LAB/brief.unfilled"
+  out=$(fm_env "$ROOT/bin/fm-control.sh" "$ID" relaunch 2>&1)
+  rc=$?
+  expect_code 0 "$rc" "restart over unfilled instructions"$'\n'"$out"
+  assert_contains "$out" "agent_view=$SID via=restart" "the running pilot must be restarted into its own conversation"
+  session_running "$SID" || fail "the restart must bring the same session back"
+  cmp -s "$brief" "$LAB/brief.unfilled" || fail "a restart that keeps the conversation changed the instructions"
+  cp "$LAB/brief.saved" "$brief"
+  pass "fm-control: relaunch of a running pilot resumes its conversation whatever its instructions say"
+}
+
 test_revive_after_a_restart() {
   local t out rc i
   t=$(sed -n 's/^window=//p' "$HOME_DIR/state/$ID.meta")
@@ -923,7 +940,7 @@ normalized_record() {  # <home> <id> <wt>
 }
 
 reset_record() {  # <home> <id>
-  rm -f "$1/state/$2".* "$1/state/.$2".* 2>/dev/null || true
+  rm -f "$1/state/$2".* "$1/state/.$2".* "$1/data/$2/.brief-launch" 2>/dev/null || true
 }
 
 test_switch_off_is_byte_identical() {
@@ -990,6 +1007,7 @@ test_send_refuses_a_detached_viewer
 test_control_reattach_interrupt_exit
 test_control_resumes
 test_control_restarts
+test_control_restart_never_rereads_the_instructions
 test_revive_after_a_restart
 test_a_failed_pilot_revive_names_its_retry
 test_watch_liveness_reads_the_session

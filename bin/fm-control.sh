@@ -62,6 +62,10 @@
 #              is refused unless the pool's durable lease proves the record
 #              still owns its worktree (bin/fm-slot-lib.sh owns that verdict),
 #              and the refusal names the deliberate path instead.
+#              A ship or scout replacement that starts from its instructions is
+#              likewise refused first when they fail the brief check
+#              bin/fm-spawn.sh applies (bin/fm-brief-lib.sh); a revive or pilot
+#              relaunch that resumes a conversation skips that check.
 #              Records a durable checkpoint and that note, re-arms a recorded
 #              PR's merge poll through its owner bin/fm-pr-check.sh while the
 #              old agent still runs, exits the old agent, then delegates the
@@ -231,6 +235,8 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 . "$SCRIPT_DIR/fm-harness-session.sh"
 # shellcheck source=bin/fm-claude-accounts.sh
 . "$SCRIPT_DIR/fm-claude-accounts.sh"
+# shellcheck source=bin/fm-brief-lib.sh
+. "$SCRIPT_DIR/fm-brief-lib.sh"
 
 POLL=${FM_CONTROL_POLL:-0.5}
 SETTLE_WAIT=${FM_CONTROL_SETTLE_WAIT:-5}
@@ -965,7 +971,7 @@ resolve_relaunch_profile() {
   elif [ "$ACCOUNT_SET" = 0 ] && [ -n "$prior_dir" ] && [ "$TARGET_HARNESS" = claude ] && [ "$KIND" != secondmate ]; then
     remedy="pass --account <name> to move it to another login, or --account default for firstmate's own"
     [ "$VERB" != revive ] \
-      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch"
+      || remedy="a revive stays on the login its conversations live in, so restore that login folder at exactly that path, or spawn a fresh task from its branch (through bin/fm-spawn.sh --redispatch for the same task id)"
     [ -d "$prior_dir" ] \
       || die "task $ID runs on Claude subscription '$PRIOR_ACCOUNT', whose folder $prior_dir no longer exists; $remedy"
     TARGET_ACCOUNT=$PRIOR_ACCOUNT
@@ -1020,15 +1026,15 @@ safe_checkpoint() {
       own) ;;
       released)
         if [ "$VERB" = revive ]; then
-          die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to revive a worker inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim"
+          die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to revive a worker inside another holder's working copy. Retire only this task's record with bin/fm-teardown.sh $ID --retire-record, or spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim"
         fi
-        die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement inside another holder's working copy. Stop the agent with bin/fm-control.sh $ID exit, then retire only this task's record with bin/fm-teardown.sh $ID --retire-record or spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim"
+        die "task $ID's recorded worktree $WT is no longer its own: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement inside another holder's working copy. Stop the agent with bin/fm-control.sh $ID exit, then retire only this task's record with bin/fm-teardown.sh $ID --retire-record or spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim"
         ;;
       *)
         if [ "$VERB" = revive ]; then
-          die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to revive a worker into a working copy that may hold another task's work, because ownership is never inferred. Spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
+          die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to revive a worker into a working copy that may hold another task's work, because ownership is never inferred. Spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
         fi
-        die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Stop the agent with bin/fm-control.sh $ID exit, then spawn the task afresh from its branch through bin/fm-spawn.sh, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
+        die "cannot prove task $ID still owns its recorded worktree $WT: $FM_SLOT_EVIDENCE; refusing to relaunch a replacement into a working copy that may hold another task's work, because ownership is never inferred. Stop the agent with bin/fm-control.sh $ID exit, then spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch, which takes a durable lease under the task's own claim; or confirm by hand whose work the copy holds and tear the task down normally once its work has landed"
         ;;
     esac
   fi
@@ -1074,6 +1080,11 @@ rearm_pr_poll() {  # <journal-line>...
   journal_write rearming "$@"
   "$SCRIPT_DIR/fm-pr-check.sh" "$ID" "$RELAUNCH_PR" >/dev/null \
     || die "the PR merge poll for $ID could not be re-armed from its recorded PR $RELAUNCH_PR"
+}
+
+brief_preflight() {
+  fm_brief_check "$RELAUNCH_BRIEF" "$KIND" "$ID" 1 \
+    || die "refusing to $VERB task $ID before anything is stopped, noted or reopened: its instructions at $RELAUNCH_BRIEF fail the launch check, so fix them first"
 }
 
 # record_note: put the required progress note somewhere durable, and - for a
@@ -1180,6 +1191,7 @@ do_relaunch() {
         *)
           [ "$NOTE_SET" = 1 ] && [ -n "$NOTE" ] \
             || die "relaunch of a $KIND task requires --note (or --note-file): the replacement worker inherits the local copy but none of the conversation, so it must be told what happened"
+          brief_preflight
           ;;
       esac
       ;;
@@ -1436,6 +1448,7 @@ confirm_resumed() {
 revive_transaction() {  # <note-into-instructions: 1|0>
   local into=$1 body state note_line="note_file=$NOTE_FILE" why_line='' report
   local -a spawn_args
+  [ "$REVIVE_VIA" != fresh ] || brief_preflight
   body=$(revive_note_body)
   [ -z "$REVIVE_WHY" ] || why_line="fresh_because=$REVIVE_WHY"
   cp -p "$META" "$META_PRIOR" || die "could not preserve task $ID's durable record before reviving"
@@ -1560,9 +1573,9 @@ do_revive() {
     return 0
   fi
   [ "$WINDOW_STATE" != missing ] || [ "$BACKEND" = tmux ] \
-    || die "task $ID's endpoint is gone, and the $BACKEND backend cannot reopen a gone endpoint under its recorded identity; spawn the task afresh from its branch through bin/fm-spawn.sh"
+    || die "task $ID's endpoint is gone, and the $BACKEND backend cannot reopen a gone endpoint under its recorded identity; spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch"
   [ "$RECORDED_HARNESS" = "$HARNESS" ] \
-    || die "task $ID records harness '$RECORDED_HARNESS', a raw launch command whose original form cannot be rebuilt from its recorded name, so revive cannot bring it back as itself; spawn the task afresh from its branch through bin/fm-spawn.sh"
+    || die "task $ID records harness '$RECORDED_HARNESS', a raw launch command whose original form cannot be rebuilt from its recorded name, so revive cannot bring it back as itself; spawn the task afresh from its branch through bin/fm-spawn.sh --redispatch"
   RELAUNCH_BRIEF="$DATA/$ID/brief.md"
   [ -f "$RELAUNCH_BRIEF" ] \
     || die "task $ID has no instructions at $RELAUNCH_BRIEF; refusing to revive a worker with nothing to work from"

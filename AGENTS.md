@@ -228,7 +228,8 @@ It is a standing rule the captain sets on the registry line, so it changes by ch
 
 ### Validate
 
-For a no-mistakes ship, trigger validation on the same worker after its implementation commit, using the harness invocation owned by `harness-adapters`.
+For no-mistakes, the implementation commit is an intermediate handoff even if labelled `done:`.
+Trigger validation on that worker via `harness-adapters`.
 The task worker that starts a no-mistakes run drives the pipeline and owns every `no-mistakes axi run` and `no-mistakes axi respond` call through the next gate or outcome.
 Firstmate never invokes `no-mistakes axi respond` for a crew-owned run.
 Once validation starts, prefer routing new requirements to follow-up work rather than expanding the current task, unless a new requirement completely invalidates the work being validated; however, the smallest downstream changes needed to keep already accepted product or engineering behavior correct, add behavioral tests where an executable contract exists, or keep documentation accurate remain within the current task even when they touch files not named at intake, and corrections required to satisfy already accepted intent are not new requirements.
@@ -243,11 +244,11 @@ Answer the same worker by `ask-user-authority`'s answer steps, always forbidding
 Judge validation by the current-code-matched run step through `bin/fm-crew-state.sh`, not by shell liveness or the last status event.
 Its header owns how each run step and outcome maps to a crew state; parked approval or fix-review states require the worker to follow the active gate help.
 A worker hand-editing, committing, aborting, or restarting during an active validation run duplicates pipeline ownership outside those superseded-run steps; steer it back to the gate response flow.
-The worker reports the PR when CI first becomes green rather than waiting for merge monitoring to finish.
 
 ### PR ready, landing, and teardown
 
-For PR-based ship tasks, the ready signal depends on mode: `no-mistakes` reports `done: PR <url> checks green` after CI is green, while `direct-PR` reports `done: PR <url>` after opening the PR, or `done: PR <url> lookout: <result>` after its Lookout review when the brief carries one.
+Use the brief's PR handoff without waiting for merge monitoring to finish.
+Only report actual passes as green and relay any authorized CI skip with its local evidence.
 Run `bin/fm-pr-check.sh <id> <PR url>` - it records `pr=` and, when the forge supplies them, the `pr_head=` and `pr_base=` refs in the task's meta, records the same URL on the backlog item, and arms the watcher's merge poll.
 Dependent work that ships as a chain is one native GitHub stack scaffolded with `bin/fm-brief.sh --stack`, whose header owns the contract, never PRs whose bases merely chain; on its `done: stack ok: ...` line record every PR bottom to top through `bin/fm-pr-check.sh`, and leave merging to the captain, because firstmate never merges a stacked PR.
 Tell the captain the PR's full URL, always the complete `https://...` link rather than a bare `#number`, a concise outcome summary, and the no-mistakes risk level or Lookout review result when applicable.
@@ -398,7 +399,8 @@ Preserve durable structured identifiers, dependencies, and completion artifact l
 ## 11. Crewmate briefs
 
 `bin/fm-brief.sh` and its help own scaffold syntax, generated variants, status protocol, delivery-mode definitions of done, and exact safety mechanics.
-Use its scaffold as the contract, then replace every `{TASK}` placeholder with a clear task description, acceptance criteria, constraints, and necessary context before dispatch or seeding.
+Follow its fill instructions, separating the captain's request from your interpretation.
+Confirm the CI plan for the target branch before no-mistakes dispatch or promotion.
 Keep additions task-specific rather than repeating lifecycle instructions, and alter generated sections only when the task genuinely differs from the standard shape.
 
 Every ship brief must retain the worktree-isolation assertion and stop if launched in the primary checkout.

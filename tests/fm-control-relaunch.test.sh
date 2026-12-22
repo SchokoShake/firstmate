@@ -332,6 +332,9 @@ test_relaunch_does_not_repeat_the_lookout_review_notice() {
   local dir out rc
   dir=$(new_case lookout-notice rl40)
   add_ship_task "$dir" rl40 claude
+  if FM_HOME="$dir/home" "$ROOT/bin/fm-brief.sh" rl40 proj --mode direct-PR >/dev/null 2>&1; then
+    fail "a fresh scaffold replaced a running task's instructions"
+  fi
   sed -i.bak 's/^mode=no-mistakes$/mode=direct-PR/' "$dir/home/state/rl40.meta" && rm -f "$dir/home/state/rl40.meta.bak"
   printf '%s\n' '- proj [direct-PR +yolo +lookout-review] - fixture (added 2026-01-01)' > "$dir/home/data/projects.md"
   out=$(run_control "$dir" rl40 relaunch --note "promoted scout, still mid-fix"); rc=$?
@@ -1062,6 +1065,41 @@ test_relaunch_refuses_an_unowned_slot_before_stopping_anything() {
   expect_code 0 "$rc" "a record that owns its slot should relaunch"$'\n'"$out"
   assert_contains "$out" "relaunched rl50 harness=claude" "the owned record should relaunch"
   pass "fm-control relaunch: a slot the pool's lease does not prove the record owns refuses at the checkpoint, before the note, the journal, and the agent stop, naming the deliberate path"
+}
+
+# The launch owner refuses a standalone {TASK} slot and a broken split between
+# the captain's request and firstmate's interpretation, so relaunch must refuse
+# those instructions before it stops the running worker, not after.
+test_relaunch_refuses_unlaunchable_instructions_before_stopping_anything() {
+  local dir id fixture n=0 out rc meta_before brief_before
+  for fixture in unfilled split; do
+    n=$((n + 1))
+    id=rlbrief$n
+    dir=$(new_case "unlaunchable-$fixture" "$id")
+    add_ship_task "$dir" "$id" claude
+    rm "$dir/home/data/$id/brief.md"
+    FM_HOME="$dir/home" "$ROOT/bin/fm-brief.sh" "$id" proj --mode no-mistakes >/dev/null || fail "scaffold $id"
+    if [ "$fixture" = split ]; then
+      awk '$0 == "{TASK}" {print "Fix the display."; next}
+           {print}
+           /^## Firstmate.s interpretation$/ {print "Read it as a layout bug."; print ""; print}' \
+        "$dir/home/data/$id/brief.md" > "$dir/split.md"
+      mv "$dir/split.md" "$dir/home/data/$id/brief.md"
+    fi
+    meta_before=$(cat "$dir/home/state/$id.meta")
+    brief_before=$(cat "$dir/home/data/$id/brief.md")
+    out=$(run_control "$dir" "$id" relaunch --note "x"); rc=$?
+    expect_code 1 "$rc" "relaunching on $fixture instructions should refuse"$'\n'"$out"
+    assert_contains "$out" "before anything is stopped" "the $fixture refusal should say nothing was stopped"
+    [ "$(cat "$dir/fake/command")" = claude ] || fail "the $fixture refusal must leave the agent running"
+    if [ -s "$dir/fake/literal" ] || [ -s "$dir/fake/keys" ]; then
+      fail "the $fixture refusal sent keys to the endpoint"
+    fi
+    [ "$(cat "$dir/home/state/$id.meta")" = "$meta_before" ] || fail "the $fixture refusal changed the durable record"
+    [ "$(cat "$dir/home/data/$id/brief.md")" = "$brief_before" ] || fail "the $fixture refusal changed the instructions"
+    [ ! -e "$dir/home/state/$id.control-relaunch" ] || fail "the $fixture refusal opened a transaction journal"
+  done
+  pass "fm-control relaunch: instructions the launch check refuses are refused before the note, the journal, and the agent stop"
 }
 
 test_checkpoint_refusal_leaves_the_record_byte_identical() {
@@ -1901,6 +1939,7 @@ test_missing_worktree_refuses_before_stopping_anything
 test_missing_instructions_refuse_before_stopping_anything
 test_relaunch_refuses_an_unowned_slot_before_stopping_anything
 test_checkpoint_refusal_leaves_the_record_byte_identical
+test_relaunch_refuses_unlaunchable_instructions_before_stopping_anything
 test_checkpoint_refuses_uninspectable_head_and_status
 test_launch_failure_keeps_the_prior_record_and_reports_it
 test_prepublication_failure_keeps_concurrent_durable_metadata

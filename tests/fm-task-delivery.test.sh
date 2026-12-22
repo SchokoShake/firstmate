@@ -115,6 +115,82 @@ EOF
   pass "fm-spawn: scout and secondmate spawns refuse ship delivery flags"
 }
 
+test_crew_brief_launch_gate() {
+  local home proj fakebin brief out
+  IFS='|' read -r home proj fakebin < <(make_home launch)
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fresh proj --scout >/dev/null || fail "scaffold scout"
+  brief="$home/data/fresh/brief.md"
+  out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout)
+  assert_contains "$out" "unfilled" "a failed replacement reached dispatch"
+  out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout --redispatch)
+  assert_contains "$out" "unfilled" "a deliberate redispatch launched an unfilled request"
+  awk '/^{TASK}$/ {print "  "; next} {print} /Firstmate.s interpretation/ {print "Investigate this theory."}' "$brief" > "$TMP_ROOT/empty"
+  cp "$TMP_ROOT/empty" "$brief"
+  out=$(run_spawn "$home" "$fakebin" fresh "$proj" claude --scout)
+  assert_contains "$out" "empty request" "coordinator notes hid a blank request"
+  assert_absent "$home/state/fresh.meta" "unfilled scout was published"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" ship proj --mode no-mistakes >/dev/null || fail "scaffold ship"
+  brief="$home/data/ship/brief.md"
+  sed 's/{TASK}/Fix the display./g' "$brief" > "$TMP_ROOT/filled"
+  cp "$TMP_ROOT/filled" "$brief"
+  out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode direct-PR --yolo off)
+  assert_contains "$out" "delivery mismatch" "a filled brief did not reach delivery preflight"
+  sed '/^## Firstmate.s interpretation/d' "$TMP_ROOT/filled" > "$brief"
+  out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode direct-PR --yolo off)
+  assert_contains "$out" "missing" "a new brief can drop the separation"
+  cp "$TMP_ROOT/filled" "$brief"
+  if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" ship proj --mode no-mistakes >/dev/null 2>&1; then
+    fail "scaffold overwrote an existing brief"
+  fi
+  cmp -s "$TMP_ROOT/filled" "$brief" || fail "collision changed saved instructions"
+  out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode no-mistakes --yolo off)
+  assert_contains "$out" "stale brief" "dispatch continued after a scaffold collision"
+  out=$(run_spawn "$home" "$fakebin" ship "$proj" claude --mode direct-PR --yolo off --redispatch)
+  assert_contains "$out" "delivery mismatch" "a deliberate redispatch of saved instructions was refused"
+  out=$(run_spawn "$home" "$fakebin" ship --relaunch --redispatch)
+  assert_contains "$out" "--redispatch applies only to a fresh ship or scout spawn" "redispatch was accepted on a relaunch"
+  out=$(run_spawn "$home" "$fakebin" "ship=$proj" --harness claude --mode direct-PR --yolo off --redispatch)
+  assert_contains "$out" "--redispatch is single-task only" "a batch carried the deliberate redispatch"
+  assert_not_contains "$out" "delivery mismatch" "a batch pair passed the fresh-launch check through redispatch"
+
+  local args
+  for args in "" "--mode no-mistakes --yolo on" "--mode --scout" "--mode no-mistakes --stack" "--mode direct-PR --ci-absent tests"; do
+    rm -rf "$home/data/early"
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" early proj --mode no-mistakes >/dev/null || fail "scaffold early"
+    brief="$home/data/early/brief.md"
+    sed 's/{TASK}/Fix the display./' "$brief" > "$TMP_ROOT/early"
+    cp "$TMP_ROOT/early" "$brief"
+    out=$(run_spawn "$home" "$fakebin" early "$proj" claude --mode direct-PR --yolo off)
+    assert_contains "$out" "delivery mismatch" "a filled fresh brief did not reach delivery preflight"
+    # shellcheck disable=SC2086 # Each case is a list of separate flags.
+    if FM_HOME="$home" "$ROOT/bin/fm-brief.sh" early proj $args >/dev/null 2>&1; then
+      fail "an overwrite attempt with '$args' succeeded"
+    fi
+    cmp -s "$TMP_ROOT/early" "$brief" || fail "a failed overwrite with '$args' changed saved instructions"
+    out=$(run_spawn "$home" "$fakebin" early "$proj" claude --mode direct-PR --yolo off)
+    assert_contains "$out" "stale brief" "a failed overwrite with '$args' left the old brief launchable"
+  done
+
+  write_brief "$home" legacy
+  brief="$home/data/legacy/brief.md"
+  printf '# Task\nRestore the view.\n\n# Herdr lifecycle declaration - NOT ENABLED\nOld warning mentions {TASK}.\n' > "$brief"
+  printf '%s\n' '- [x] legacy-other - unrelated' > "$home/data/done-archive.md"
+  out=$(run_spawn "$home" "$fakebin" legacy "$proj" claude --mode local-only --yolo off)
+  assert_contains "$out" "records no delivery contract" "the old warning invalidated a filled legacy task"
+  printf '%s\n' '- [x] legacy - previously completed' >> "$home/data/done-archive.md"
+  out=$(run_spawn "$home" "$fakebin" legacy "$proj" claude --scout)
+  assert_contains "$out" "stale brief" "an archived task was silently dispatched again"
+  rm "$home/data/done-archive.md"
+  printf '# Task\n \n# Setup\nRun this.\n' > "$brief"
+  out=$(run_spawn "$home" "$fakebin" legacy "$proj" claude --scout)
+  assert_contains "$out" "empty request" "legacy setup counted as a request"
+  : > "$brief"
+  out=$(run_spawn "$home" "$fakebin" legacy "$proj" claude --scout)
+  assert_contains "$out" "empty" "an empty file reached dispatch"
+  pass "fm-spawn: require a fresh, filled request or a deliberate redispatch while accepting saved briefs"
+}
+
 # The brief is what the worker actually follows, so a spawn whose explicit mode
 # disagrees with the brief's recorded contract must refuse instead of launching a
 # worker whose instructions contradict the recorded task delivery.
@@ -292,12 +368,16 @@ test_promote_hint_carries_the_pr_decisions_section() {
   out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode no-mistakes --yolo off 2>&1) \
     || fail "a no-mistakes promotion should succeed: $out"
   cmd="$ROOT/bin/fm-brief.sh --pr-decisions --mode no-mistakes"
-  assert_contains "$out" "repeat that search just before delivering; give the PR body the Decisions section that $cmd prints; report done>" \
+  assert_contains "$out" "repeat that search just before delivering; give the PR body the Decisions section that $cmd prints;" \
     "a PR-based promotion hint did not point the worker at the PR Decisions section"
   # shellcheck disable=SC2086 # The hint's command is run exactly as the worker would.
   printed=$($cmd 2>&1) || fail "the command the promotion hint names should print: $printed"
   assert_contains "$printed" "# Decisions in your PR" "the promotion hint's command did not print the Decisions section"
-  assert_contains "$printed" "When /no-mistakes reports CI green" "the promotion hint's command printed another mode's delivery step"
+  assert_contains "$printed" "Before reporting the PR ready" "the promotion hint's command printed another mode's delivery step"
+  assert_contains "$out" "fm-brief.sh --validation-step" "a promoted scout missed the validation handoff"
+  printed=$("$ROOT/bin/fm-brief.sh" --validation-step --ci-absent 'run local tests') || fail "promotion handoff"
+  assert_contains "$printed" "ready for validation" "a promoted scout missed the intermediate stop"
+  assert_contains "$printed" "CI absent, skipped" "a promoted scout cannot report absent CI"
 
   printf 'window=fm-promote-d2\nkind=scout\nworktree=/tmp/wt\n' > "$meta"
   out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" promote-d2 --mode local-only --yolo off 2>&1) \
@@ -412,6 +492,7 @@ ROWS
 
 test_ship_spawn_requires_a_valid_delivery_contract
 test_scout_and_secondmate_refuse_delivery_flags
+test_crew_brief_launch_gate
 test_spawn_refuses_a_brief_mode_mismatch
 test_spawn_notices_a_rigor_downgrade_against_the_registry
 test_spawn_notices_a_missing_lookout_review
