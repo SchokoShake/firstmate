@@ -1,0 +1,18 @@
+$ gh api graphql --hostname github.com -f query="$REVIEWS_QUERY" -f owner=o -f name=r -F number=1   # the poll's own query
+{"data":{"repository":{"pullRequest":{"reviews":{"nodes":[{"databaseId":11,"body":"","submittedAt":"2026-12-01T10:00:00Z","state":"COMMENTED","author":{"login":"shipmate"},"comments":{"nodes":[{"replyTo":null}]}}]}}}}}
+rc=0
+$ same, -f number=1 (a string where GitHub wants Int!)
+GraphQL: Variable "$number" has invalid value: Int cannot represent non-integer value: "1"
+rc=1
+$ same, field misspelled replyTo -> replyToo
+GraphQL: Cannot query field "replyToo" on type "PullRequestReviewComment". Did you mean "replyTo"?
+rc=1
+$ same, reviews(last: 101)
+GraphQL: Requesting 101 records on the `reviews` connection exceeds the `last` limit of 100 records.
+rc=1
+$ same, PR #999 that does not exist
+GraphQL: Could not resolve to a PullRequest with the number of 999.
+rc=1
+$ gh api --hostname github.com --paginate repos/o/r/pulls/1/reviews?per_page=100   # what the base poll reads
+[{"id":11,"user":{"login":"shipmate"},"body":"","state":"COMMENTED","submitted_at":"2026-12-01T10:00:00Z"}]
+rc=0

@@ -1,0 +1,45 @@
+$ bin/fm-pr-check.sh task-a https://github.com/o/r/pull/1
+skipped: tasks-axi is absent or older than 0.2.5, so the backlog was not written
+armed: state/task-a.check.sh
+  (exit 0)
+
+## 1. no reviews
+--- beat: PR open, no reviews   [watcher: head]
+  watcher> check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+  wake queue> 1797950880	1	check	$FM_HOME/state/z-stop.check.sh	check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+
+## 2. adversarial: only things that must stay silent (shared login on all of them)
+--- beat: worker thread reply + bare approval + pending + dismissed + whitespace-only body   [watcher: head]
+  watcher> check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+  wake queue> 1797950881	2	check	$FM_HOME/state/z-stop.check.sh	check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+
+## 3. captain leaves one new inline remark (review body empty)
+--- beat: captain review 2005 with a new remark   [watcher: head]
+  watcher> check: $FM_HOME/state/task-a.check.sh: review-remarks https://github.com/o/r/pull/1#pullrequestreview-2005 by shipmate at 2026-12-15T11:00:00Z
+  wake queue> 1797950882	3	check	$FM_HOME/state/task-a.check.sh	check: $FM_HOME/state/task-a.check.sh: review-remarks https://github.com/o/r/pull/1#pullrequestreview-2005 by shipmate at 2026-12-15T11:00:00Z
+  state/task-a.pr-review-surfaced:
+    | review-remarks https://github.com/o/r/pull/1#pullrequestreview-2005 by shipmate at 2026-12-15T11:00:00Z
+
+## 4. worker replies in the captain's thread; next beat
+--- beat: worker reply 2006 after the handled review   [watcher: head]
+  watcher> check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+  wake queue> 1797950882	4	check	$FM_HOME/state/z-stop.check.sh	check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+
+## 5. a fastlane review is published, then a newer text-only ordinary review, before the next beat
+--- beat: fastlane 2008 + newer ordinary 2007 (beat a)   [watcher: head]
+  watcher> check: $FM_HOME/state/task-a.check.sh: fastlane-review https://github.com/o/r/pull/1#pullrequestreview-2008 by shipmate at 2026-12-15T20:00:00Z
+  wake queue> 1797950883	5	check	$FM_HOME/state/task-a.check.sh	check: $FM_HOME/state/task-a.check.sh: fastlane-review https://github.com/o/r/pull/1#pullrequestreview-2008 by shipmate at 2026-12-15T20:00:00Z
+--- beat: same reviews (beat b)   [watcher: head]
+  watcher> check: $FM_HOME/state/task-a.check.sh: review-remarks https://github.com/o/r/pull/1#pullrequestreview-2007 by shipmate at 2026-12-16T08:00:00Z
+  wake queue> 1797950884	6	check	$FM_HOME/state/task-a.check.sh	check: $FM_HOME/state/task-a.check.sh: review-remarks https://github.com/o/r/pull/1#pullrequestreview-2007 by shipmate at 2026-12-16T08:00:00Z
+  state/task-a.pr-review-surfaced:
+    | fastlane-review https://github.com/o/r/pull/1#pullrequestreview-2008 by shipmate at 2026-12-15T20:00:00Z
+    | review-remarks https://github.com/o/r/pull/1#pullrequestreview-2007 by shipmate at 2026-12-16T08:00:00Z
+
+## 6. nothing new
+--- beat: same reviews again   [watcher: head]
+  watcher> check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+  wake queue> 1797950885	7	check	$FM_HOME/state/z-stop.check.sh	check: $FM_HOME/state/z-stop.check.sh: stop-cycle
+  state/task-a.pr-review-surfaced:
+    | fastlane-review https://github.com/o/r/pull/1#pullrequestreview-2008 by shipmate at 2026-12-15T20:00:00Z
+    | review-remarks https://github.com/o/r/pull/1#pullrequestreview-2007 by shipmate at 2026-12-16T08:00:00Z

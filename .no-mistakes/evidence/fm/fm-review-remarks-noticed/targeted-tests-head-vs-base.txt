@@ -1,0 +1,26 @@
+# tests/fm-pr-check-security.test.sh review tests only, HEAD tree
+ok - an open PR with a published fastlane review emits one line naming the newest one
+RESULT test_fastlane_review_poll_line rc=0
+ok - a stack's lower layers each report their own newest fastlane review
+RESULT test_fastlane_review_poll_reads_stack_layers rc=0
+ok - a published fastlane review wakes firstmate once, a newer one wakes it again, and none stays silent
+RESULT test_fastlane_review_wakes_once rc=0
+ok - a stack's fastlane reviews wake firstmate once each, on any layer
+RESULT test_fastlane_review_wakes_once_per_stack_layer rc=0
+ok - a review with a new remark or text wakes firstmate once, and a plain reply never does
+RESULT test_review_remarks_wake_once rc=0
+head exit=0
+
+# same HEAD test file run against the base (9aa3b83) bin/ tree
+# (the HEAD gh stub serves only GraphQL, so base's REST-reading fastlane tests fail too: this run alone does not isolate the fault; see scenario-main-base.txt)
+not ok - a quoted fastlane marker was not read as an ordinary review: 
+RESULT test_fastlane_review_poll_line rc=1
+not ok - a stack's fastlane reviews were not reported per layer, bottom to top: 
+RESULT test_fastlane_review_poll_reads_stack_layers rc=1
+not ok - a published fastlane review did not wake firstmate naming the PR's review: check: /tmp/fm-pr-check-security.QiGlkz/fastlane-review-once/home/state/z-stop.check.sh: stop-cycle
+RESULT test_fastlane_review_wakes_once rc=1
+not ok - a fastlane review on a stack's lower layer did not wake firstmate naming it: check: /tmp/fm-pr-check-security.QiGlkz/fastlane-review-stack/home/state/z-stop.check.sh: stop-cycle
+RESULT test_fastlane_review_wakes_once_per_stack_layer rc=1
+not ok - a review with a new remark was not reported past a later reply: 
+RESULT test_review_remarks_wake_once rc=1
+base exit=0
