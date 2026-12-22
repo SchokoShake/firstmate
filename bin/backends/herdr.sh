@@ -3084,6 +3084,9 @@ fm_backend_herdr_rendered_busy_state() {  # <target> [harness] -> busy|idle|unkn
 # text.
 # An unreadable state or any other composer verdict proves nothing, so the
 # submit goes ahead exactly as before.
+# Account-chooser guard: the first message after an account switch makes Claude
+# open a chooser instead of a turn, and a retried Enter would pick its Exit row,
+# so the screen is read before every retry and the chooser ends it as `unknown`.
 # Echoes empty|pending|unknown|send-failed|occupied, a subset of the
 # proof-carrying submit vocabulary plus that guard's refusal. Empty means
 # confirmed submitted for every backend; how each backend confirms it is an
@@ -3130,6 +3133,7 @@ fm_backend_herdr_send_text_submit() {  # <target> <text> <retries> <enter-sleep>
     esac
     i=$((i + 1))
     [ "$i" -lt "$retries" ] || { printf 'pending'; return 0; }
+    if fm_backend_herdr_capture "$target" 20 | fm_account_chooser_lines_match; then printf 'unknown'; return 0; fi
   done
 }
 

@@ -15,6 +15,8 @@
 # A recorded task whose agent has exited gets nothing: text or a key aimed at
 # its bare shell is refused, naming bin/fm-control.sh revive or relaunch, and
 # an endpoint running something unidentifiable still takes a key but no text.
+# A worker whose screen shows Claude's account question gets no text either,
+# because the Enter after it would pick that question's Exit row.
 # The remote secondmate route is not covered by this refusal yet: the remote
 # host's fm-send resolves an explicit target with no task record, so the gate
 # does not run there.
@@ -106,6 +108,8 @@ fi
 
 # shellcheck source=bin/fm-backend.sh
 . "$SCRIPT_DIR/fm-backend.sh"
+# shellcheck source=bin/fm-composer-lib.sh
+. "$SCRIPT_DIR/fm-composer-lib.sh"
 # shellcheck source=bin/fm-control-lib.sh
 . "$SCRIPT_DIR/fm-control-lib.sh"
 # shellcheck source=bin/fm-marker-lib.sh
@@ -497,6 +501,10 @@ if [ -n "$TARGET_META" ] && [ "$TARGET_BACKEND" != remote ] && [ -z "$TARGET_AGE
       exit 1
       ;;
   esac
+  if [ "${1:-}" != --key ] && fm_backend_capture "$TARGET_BACKEND" "$T" 20 2>/dev/null | fm_account_chooser_lines_match; then
+    echo "error: task $gate_id is at Claude's account question, whose cursor starts on Exit, so no text was sent; the account choice is the captain's, made in that window" >&2
+    exit 1
+  fi
 fi
 
 if [ "${1:-}" = "--key" ]; then
