@@ -1,0 +1,88 @@
+===== change (e8b9a97) =====
+# home: /tmp/fmB.CpXoyl/home at e8b9a97; task1 in flight; no watcher, no beacon
+# other live session stand-in: pid 3794260  (claude          /tmp/fmB.CpXoyl/other/claude -c while :; do sleep 1; done)  - not an ancestor of this shell
+# this shell's own Claude session pid (an ancestor): 3589363 (claude)
+## case: second window: another live session holds the lock (expect exit 0 + 'Another live session (pid 3794260)')
+    state/.lock = 3794260
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    {"systemMessage":"Another live session (pid 3794260) runs this firstmate home and no watcher is up right now. This session is read-only and cannot start one, so its turn ends; check that other session."}
+    exit=0
+    block budget file: absent
+## case: second window, repeated stop (expect exit 0 again, no budget used)
+    state/.lock = 3794260
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    {"systemMessage":"Another live session (pid 3794260) runs this firstmate home and no watcher is up right now. This session is read-only and cannot start one, so its turn ends; check that other session."}
+    exit=0
+    block budget file: absent
+## case: this session holds the home, no monitor (expect block exit 2)
+    state/.lock = 3589363
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+    block budget file: session=s2
+count=1
+epoch=
+## case: lock names a session that has exited (pid 3794260 dead) (expect block exit 2)
+    state/.lock = 3794260
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+    block budget file: session=s2
+count=1
+epoch=
+## case: lock names never-used pid 999999 (expect block exit 2)
+    state/.lock = 999999
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+    block budget file: session=s2
+count=1
+epoch=
+# stand-in session 3794260 stopped
+
+===== base (c1dfd4b), for comparison =====
+# home: /tmp/fmB.CpXoyl/base at c1dfd4b; task1 in flight; no watcher, no beacon
+# other live session stand-in: pid 3796327  (claude          /tmp/fmB.CpXoyl/other/claude -c while :; do sleep 1; done)  - not an ancestor of this shell
+# this shell's own Claude session pid (an ancestor): 3589363 (claude)
+## case: second window: another live session holds the lock (expect exit 0 + 'Another live session (pid 3796327)')
+    state/.lock = 3796327
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/base FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+    block budget file: session=s2
+count=1
+epoch=
+## case: second window, repeated stop (expect exit 0 again, no budget used)
+    state/.lock = 3796327
+$ printf '{"stop_hook_active":true,"session_id":"s2"}' | FM_HOME=/tmp/fmB.CpXoyl/base FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+    block budget file: session=s2
+count=2
+epoch=
+## case: this session holds the home, no monitor (expect block exit 2)

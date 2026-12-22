@@ -1,0 +1,11 @@
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh --lookout-review-step | grep -n 'Run it exactly once'
+6:2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is `/tmp/fm-<task-id>/lookout`, a new directory outside this worktree; you may write there whatever your other rules say, so the run's logs are never committed.
+exit=0
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh --pr-decisions --mode direct-PR | head -3
+# Decisions in your PR
+Your PR body carries a `## Decisions` section so a reviewer can agree with, ask about, or challenge each decision behind the change.
+Lookout's decision skill owns what counts as a decision, the exact `## Decisions` shape, and how to word each one: follow it while you work and at PR time.
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh --validation-step | head -3
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.

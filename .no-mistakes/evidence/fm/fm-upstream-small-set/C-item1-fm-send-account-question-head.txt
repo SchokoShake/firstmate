@@ -1,0 +1,27 @@
+# Real tmux server on a private socket; window sess:fm-t1 runs a stand-in "claude" that shows
+# Claude's account question and, like Claude, exits on the first Enter (cursor is on Exit).
+# FM_GATE_REFUSE_BYPASS=1 as in tests/lib.sh: the fleet driven here is a throwaway home.
+
+$ FM_HOME=<throwaway> bin/fm-send.sh t1 "carry on"     # HEAD
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the requested message WILL still be sent.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+error: task t1 is at Claude's account question, whose cursor starts on Exit, so no text was sent; the account choice is the captain's, made in that window
+exit=1
+--- what the stand-in received:
+(no input received)
+--- pane:
+current_command=claude dead=0
+  This session belongs to another account
+  ❯ Exit Claude Code
+
+$ FM_HOME=<throwaway> bin/fm-send.sh t1 "   "          # HEAD, empty message
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+error: no message for sess:fm-t1; nothing was sent
+exit=1
+--- what the stand-in received:
+(no input received)

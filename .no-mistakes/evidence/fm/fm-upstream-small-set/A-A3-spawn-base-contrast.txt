@@ -1,0 +1,19 @@
+# A3 contrast, BASE commit c1dfd4b: same live setup (/tmp/fmA3-base.OLPQtI), claude worker
+tmux server: /tmp/fmA3-base.OLPQtI/tmuxtmp/tmux-1001/default,3875427,0
+--- fm-spawn.sh a3-live-claude /tmp/fmA3-base.OLPQtI/project --mode no-mistakes --yolo off
+warning: /tmp/fmA3-base.OLPQtI/home/data/a3-live-claude/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+spawned a3-live-claude harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-a3-live-claude worktree=/tmp/fmA3-base.OLPQtI/wt
+spawn exit=0
+
+## argv the worker received at the base commit
+argc=4
+arg=[--dangerously-skip-permissions]
+arg=[--name]
+arg=[fm-a3-live-claude]
+arg=[⁣FIRSTMATE_OP: v1 launch-brief: You are a crewmate.
+# Task
+Fix the xylophone-marmot exporter. Rule from the captain: never run pkill -f chrome-devtools.]
+
+$ pgrep -af xylophone-marmot   (base worker's command line carries the brief text, so a search by any word in it hits the worker)
+3880229 /bin/bash /tmp/fmA3-base.OLPQtI/panebin/claude --dangerously-skip-permissions --name fm-a3-live-claude ⁣FIRSTMATE_OP: v1 launch-brief: You are a crewmate. # Task Fix the xylophone-marmot exporter. Rule from the captain: never run pkill -f chrome-devtools.
+(exit=0)

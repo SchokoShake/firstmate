@@ -1,0 +1,117 @@
+# home /tmp/fmB.CpXoyl/home at e8b9a97; one task in flight, no watcher (so fm-guard also prints its watcher banner, filtered out here)
+
+=== A. this session (3589363, a Claude ancestor of this shell) holds the home ===
+    queue rows (seq<TAB>kind<TAB>key...):
+      seq=1 kind=check key=ci.check.sh
+      seq=2 kind=signal key=task.status
+      seq=3 kind=heartbeat key=heartbeat
+-- A1. nothing shown yet: guard must call them pending
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    ●  After draining queued wakes, watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- A2. drain shows them: WAKE_ACK_REQUIRED and no 'queued wakes pending' on the same output
+$  FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh   # .lock=3589363
+    exit=0
+    stdout (rows shown):
+      1797971416	1	check	ci.check.sh	check: ci failed
+      1797971416	2	signal	task.status	signal: /tmp/fmB.CpXoyl/home/state/task.status
+      1797971416	3	heartbeat	heartbeat	heartbeat
+    stderr, wake-related lines:
+      WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3864784.1797971416.WTzJNI
+    state/.wake-presented: 3 3589363
+-- A3. guard after the drain: NOTICE 'already shown ... not acknowledged yet', not 'pending'
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    NOTICE: the queued wakes already shown to you are not acknowledged yet - finish handling them, then run their WAKE_ACK_REQUIRED command; if you never saw them, run bin/fm-wake-handle.sh.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- A4. a new row arrives after the presentation: guard must call it pending
+    queue rows (seq<TAB>kind<TAB>key...):
+      seq=1 kind=check key=ci.check.sh
+      seq=2 kind=signal key=task.status
+      seq=3 kind=heartbeat key=heartbeat
+      seq=4 kind=check key=deploy.check.sh
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- A5. drain again, then run the printed acknowledgement
+$  FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh   # .lock=3589363
+    exit=0
+    stdout (rows shown):
+      1797971416	1	check	ci.check.sh	check: ci failed
+      1797971416	2	signal	task.status	signal: /tmp/fmB.CpXoyl/home/state/task.status
+      1797971416	3	heartbeat	heartbeat	heartbeat
+      1797971417	4	check	deploy.check.sh	check: deploy done
+    stderr, wake-related lines:
+      WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 4 --recovery-generation 3864784.1797971416.WTzJNI
+    state/.wake-presented: 4 3589363
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh --ack-through 4 --recovery-generation 3864784.1797971416.WTzJNI
+    exit=0
+    queue rows (seq<TAB>kind<TAB>key...):
+      (empty)
+-- A6. queue empty: guard says nothing about wakes
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+
+=== B. second window: another live session holds the home; this shell drains ===
+    other session stand-in pid 3868068 (claude)
+    queue rows (seq<TAB>kind<TAB>key...):
+      seq=1 kind=check key=one
+      seq=2 kind=check key=two
+$  FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh   # .lock=3868068
+    exit=0
+    stdout (rows shown):
+      1797971418	1	check	one	check: one
+      1797971418	2	check	two	check: two
+    stderr, wake-related lines:
+      WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3868994.1797971418.b7PVFS
+    state/.wake-presented: <absent>
+-- B1. guard in this (second) window: rows still pending
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3868068
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- B2. the home's owner is now this session (lock rewritten to 3589363); it never saw the second window's drain: pending
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+
+=== C. the away daemon drains inside the owning session (FM_WAKE_DRAIN_BY_DAEMON=1) ===
+$ FM_WAKE_DRAIN_BY_DAEMON=1 FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh   # .lock=3589363
+    exit=0
+    stdout (rows shown):
+      1797971418	1	check	one	check: one
+    stderr, wake-related lines:
+      WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 3870741.1797971418.pppF42
+    state/.wake-presented: <absent>
+-- C1. guard: the session itself saw nothing, so pending
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-guard.sh   # .lock=3589363
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+# stand-in 3868068 stopped
+
+===== base (c1dfd4b), for comparison: part A (same commands) =====
+=== A. this session (3589363, a Claude ancestor of this shell) holds the home ===
+    queue rows (seq<TAB>kind<TAB>key...):
+      seq=1 kind=check key=ci.check.sh
+      seq=2 kind=signal key=task.status
+      seq=3 kind=heartbeat key=heartbeat
+-- A1. nothing shown yet: guard must call them pending
+$ FM_HOME=/tmp/fmB.CpXoyl/base bin/fm-guard.sh   # .lock=3589363
+    ●  After draining queued wakes, watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- A2. drain shows them: WAKE_ACK_REQUIRED and no 'queued wakes pending' on the same output
+$  FM_HOME=/tmp/fmB.CpXoyl/base bin/fm-wake-drain.sh   # .lock=3589363
+    exit=0
+    stdout (rows shown):
+      1797971425	1	check	ci.check.sh	check: ci failed
+      1797971425	2	signal	task.status	signal: /tmp/fmB.CpXoyl/base/state/task.status
+      1797971425	3	heartbeat	heartbeat	heartbeat
+    stderr, wake-related lines:
+      WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3886921.1797971425.m13FvI
+      WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    state/.wake-presented: <absent>
+-- A3. guard after the drain: NOTICE 'already shown ... not acknowledged yet', not 'pending'
+$ FM_HOME=/tmp/fmB.CpXoyl/base bin/fm-guard.sh   # .lock=3589363
+    WARNING: queued wakes pending - handle them with bin/fm-wake-handle.sh before anything else.
+    (lines above are fm-guard's wake-queue lines; none printed = silent about wakes)
+-- A4. a new row arrives after the presentation: guard must call it pending

@@ -1,0 +1,25 @@
+# Real fm-crew-state.sh; 'no-mistakes axi status' and tmux are stand-ins serving the run shape no-mistakes v1.106.1 printed (step rows review,push,pr,ci).
+
+## run passed, PR still open   (status=completed outcome=passed error='' ci-step=completed)
+HEAD: state: done · source: run-step · run passed: validation finished, PR merge state not checked
+BASE: state: done · source: run-step · run passed: PR merged/closed
+
+## daemon stopped while waiting on CI (all steps before ci done)   (status=failed outcome=failed error=daemon shutting down ci-step=failed)
+HEAD: state: blocked · source: run-step · CI monitoring interrupted: PR still open, check its CI and merge state
+BASE: state: failed · source: run-step · run failed
+
+## daemon crashed while waiting on CI   (status=failed outcome=failed error=daemon crashed during execution ci-step=failed)
+HEAD: state: blocked · source: run-step · CI monitoring interrupted: PR still open, check its CI and merge state
+BASE: state: failed · source: run-step · run failed
+
+## run cancelled in its ci step by a new push   (status=cancelled outcome=cancelled error="cancelled: superseded by new push" ci-step=failed)
+HEAD: state: unknown · source: pane · run cancelled, not validated · harness state unavailable (unknown missing)
+BASE: state: failed · source: run-step · run cancelled
+
+## ADVERSARIAL: a real CI failure   (status=failed outcome=failed error=ci: checks failed ci-step=failed)
+HEAD: state: failed · source: run-step · run failed
+BASE: state: failed · source: run-step · run failed
+
+## ADVERSARIAL: daemon stopped before the ci step ran   (status=failed outcome=failed error=daemon shutting down ci-step=pending)
+HEAD: state: failed · source: run-step · run failed
+BASE: state: failed · source: run-step · run failed

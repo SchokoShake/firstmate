@@ -1,0 +1,14 @@
+$ FM_HOME=<throwaway> bin/fm-send.sh t1 --key Escape   # HEAD: a key still goes through
+exit=0
+--- pane still alive:
+current_command=claude dead=0
+
+# BEFORE the change: same pane, the base commit c1dfd4b fm-send.sh
+$ FM_HOME=<throwaway> <base>/bin/fm-send.sh t1 "carry on"
+error: text not submitted to sess:fm-t1 (delivery unconfirmed; verdict=unknown; tried meta=/tmp/fm-test-send/run.J8R4/home/state/t1.meta; backend=from-meta)
+exit=1
+--- what the stand-in received:
+GOT-LINE:carry on
+EXITED via Exit Claude Code
+--- is the worker window still there?
+no server running on /tmp/tmux-1001/fmtest-send-3755366-5288

@@ -1,0 +1,5 @@
+# NOT LIVE: tests/fm-backend-herdr.test.sh at HEAD with its stand-in herdr CLI (the intent forbids driving a live Herdr server). exit status and the account-chooser case:
+exit=0
+ok lines: 183
+not ok lines: 0
+ok - fm_backend_herdr_send_text_submit: a message that opens Claude's account chooser is never followed by a second Enter

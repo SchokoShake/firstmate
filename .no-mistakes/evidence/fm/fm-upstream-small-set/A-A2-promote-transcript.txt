@@ -1,0 +1,85 @@
+# A2 transcript: promote a scout in place, throwaway home /tmp/fmA2-home.QJZpmc
+
+$ FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-brief.sh a2-promo some-proj --scout
+scaffolded: /tmp/fmA2-home.QJZpmc/data/a2-promo/brief.md (scout; replace {TASK})
+exit=0
+
+$ FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-brief.sh a2-nm some-proj --scout
+scaffolded: /tmp/fmA2-home.QJZpmc/data/a2-nm/brief.md (scout; replace {TASK})
+exit=0
+
+== scout brief before promotion (task section + scout-only rules) ==
+5:# Task
+7:Investigate why the zanzibar-quokka parser drops trailing commas.
+12:# Herdr lifecycle declaration - NOT ENABLED
+17:# Setup
+23:# Rules
+24:1. Never push to any remote and never open a PR.
+41:4. Stay inside this worktree; the only files you may write outside it are the report and the status file below.
+63:# Definition of done
+
+$ FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-promote.sh a2-promo --mode direct-PR --yolo off
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  2 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+promoted a2-promo to ship mode=direct-PR yolo=off (teardown protection restored, ship rules written to /tmp/fmA2-home.QJZpmc/data/a2-promo/brief.md)
+next: add what to implement, in the captain's words, to the # Task section of /tmp/fmA2-home.QJZpmc/data/a2-promo/brief.md, then tell the worker:
+  FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-send.sh fm-a2-promo 'This task now ships. Your instructions were rewritten: read /tmp/fmA2-home.QJZpmc/data/a2-promo/brief.md again and follow it from Setup on.'
+exit=0
+
+== files in data/a2-promo ==
+brief.md
+brief.scout.md
+
+== meta after ==
+project=/tmp/nowhere/some-proj
+window=fm:fm-a2-promo
+harness=claude
+kind=ship
+mode=direct-PR
+yolo=off
+
+== promoted brief: headings, task text, scout rules, promoted setup, rule 4, contract ==
+2:If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+3:Never address anyone as "captain".
+5:# Task
+7:Investigate why the zanzibar-quokka parser drops trailing commas.
+12:# Herdr lifecycle declaration - NOT ENABLED
+17:# Setup
+18:You investigated this task as a scout in this disposable git worktree of some-proj, and now you ship the change.
+19:Your findings are in `/tmp/fmA2-home.QJZpmc/data/a2-promo/report.md`, and the rules below replace the scout ones.
+25:1. First action: look through your scratch state with `git status` and `git log`, go back to a clean, current default branch, and create your branch: `git checkout -b fm/a2-promo`.
+28:# Rules
+46:4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in `/tmp/fm-a2-promo/`, and write nowhere else apart from the status file below.
+72:# Colleagues' work
+79:# Project memory
+86:# Decisions in your PR
+103:# Definition of done
+104:Delivery contract: mode=direct-PR
+{TASK} slots left: 0
+
+== brief.scout.md identical to the pre-promotion scout brief? ==
+1
+
+$ FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-promote.sh a2-nm --mode no-mistakes --yolo on --ci-absent 'bash tests/x.test.sh'
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+promoted a2-nm to ship mode=no-mistakes yolo=on (teardown protection restored, ship rules written to /tmp/fmA2-home.QJZpmc/data/a2-nm/brief.md)
+next: add what to implement, in the captain's words, to the # Task section of /tmp/fmA2-home.QJZpmc/data/a2-nm/brief.md, then tell the worker:
+  FM_HOME=/tmp/fmA2-home.QJZpmc bin/fm-send.sh fm-a2-nm 'This task now ships. Your instructions were rewritten: read /tmp/fmA2-home.QJZpmc/data/a2-nm/brief.md again and follow it from Setup on.'
+exit=0
+== meta after ==
+project=/tmp/nowhere/some-proj
+window=fm:fm-a2-nm
+harness=claude
+kind=ship
+mode=no-mistakes
+yolo=on
+== promoted no-mistakes brief: contract, ci-absent evidence, task text ==
+7:Investigate why the zanzibar-quokka parser drops trailing commas.
+18:You investigated this task as a scout in this disposable git worktree of some-proj, and now you ship the change.
+108:Delivery contract: mode=no-mistakes
+114:bash tests/x.test.sh

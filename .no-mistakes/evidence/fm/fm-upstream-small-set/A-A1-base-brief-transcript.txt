@@ -1,0 +1,11 @@
+# A1 baseline: base commit c1dfd4b bin/fm-brief.sh in throwaway home /tmp/fmA1b-home.tEoSAM
+scaffolded: /tmp/fmA1b-home.tEoSAM/data/base-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+scaffolded: /tmp/fmA1b-home.tEoSAM/data/base-lookout/brief.md (ship, mode=direct-PR, Lookout review; replace {TASK})
+exit=0
+== base-dpr
+42:4. Stay inside this worktree; modify nothing outside it.
+== base-lookout
+42:4. Stay inside this worktree; modify nothing outside it.
+103:2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is a new directory outside this worktree, for example from `mktemp -d`; that directory is the one exception to staying inside this worktree, so the run's logs are never committed.
+112:4. Rerun your own tests and lint, then commit and push the fixes; if a fix changed a decision, make the PR's `## Decisions` section match.

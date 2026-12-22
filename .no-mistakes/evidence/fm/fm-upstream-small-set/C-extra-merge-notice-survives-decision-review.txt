@@ -1,0 +1,32 @@
+===== HEAD =====
+$ fm-decision-hold.sh complete sample-pr --none     # task meta already records pr=...
+exit=0 
+--- state/sample-pr.meta after:
+window=firstmate:fm-sample-pr
+worktree=<home>/projects/missing
+project=<home>/projects/sample
+harness=codex
+kind=scout
+mode=scout
+decisions_reviewed=1
+decision_keys=
+pr=https://github.com/sample/sample/pull/7
+--- the merge watch's PR-record reader (fm_pr_metadata_identity_parse, bin/fm-pr-lib.sh at HEAD):
+parse exit=0
+
+===== BASE =====
+$ fm-decision-hold.sh complete sample-pr --none     # task meta already records pr=...
+exit=0 
+--- state/sample-pr.meta after:
+window=firstmate:fm-sample-pr
+worktree=<home>/projects/missing
+project=<home>/projects/sample
+harness=codex
+kind=scout
+mode=scout
+pr=https://github.com/sample/sample/pull/7
+decisions_reviewed=1
+decision_keys=
+--- the merge watch's PR-record reader (fm_pr_metadata_identity_parse, bin/fm-pr-lib.sh at HEAD):
+parse exit=1
+

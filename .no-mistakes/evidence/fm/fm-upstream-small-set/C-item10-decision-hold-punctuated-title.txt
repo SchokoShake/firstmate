@@ -1,0 +1,47 @@
+# Real tasks-axi (0.2.6) on a throwaway home's data/backlog.md; real fm-decision-hold.sh.
+
+===== HEAD ({run-worktree}/bin) =====
+$ fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: north or south' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: north or south' --reason 'captain choice still pending' --repo sample
+exit=0 
+$ fm-decision-hold.sh hold sample-q choice-2 --title 'North, south, or neither' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-2 --title 'North, south, or neither' --reason 'captain choice still pending' --repo sample
+exit=0 
+$ fm-decision-hold.sh hold sample-q choice-3 --title 'Call it "north"' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-3 --title 'Call it "north"' --reason 'captain choice still pending' --repo sample
+exit=0 
+$ (adversarial: a different question under an existing key) fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: east or west' ...
+exit=1 fm-decision-hold: existing captain hold sample-q-decision-choice-1 has a different title
+--- backlog after:
+4:- [ ] sample-q-decision-choice-1 - Which route: north or south (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice still pending) (hold-kind: captain) (hold-until: 2026-12-29)
+6:  Decision key: choice-1
+8:- [ ] sample-q-decision-choice-2 - North, south, or neither (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice still pending) (hold-kind: captain) (hold-until: 2026-12-29)
+10:  Decision key: choice-2
+12:- [ ] sample-q-decision-choice-3 - Call it "north" (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice still pending) (hold-kind: captain) (hold-until: 2026-12-29)
+14:  Decision key: choice-3
+
+===== BASE (/tmp/fm-test-send/run.J8R4/base/bin) =====
+$ fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: north or south' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: north or south' --reason 'captain choice still pending' --repo sample
+exit=1 fm-decision-hold: existing captain hold sample-q-decision-choice-1 has a different title
+$ fm-decision-hold.sh hold sample-q choice-2 --title 'North, south, or neither' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-2 --title 'North, south, or neither' --reason 'captain choice still pending' --repo sample
+exit=1 fm-decision-hold: existing captain hold sample-q-decision-choice-2 has a different title
+$ fm-decision-hold.sh hold sample-q choice-3 --title 'Call it "north"' --reason 'captain choice pending' --repo sample
+exit=0 
+$ (asked again) fm-decision-hold.sh hold sample-q choice-3 --title 'Call it "north"' --reason 'captain choice still pending' --repo sample
+exit=1 fm-decision-hold: existing captain hold sample-q-decision-choice-3 has a different title
+$ (adversarial: a different question under an existing key) fm-decision-hold.sh hold sample-q choice-1 --title 'Which route: east or west' ...
+exit=1 fm-decision-hold: existing captain hold sample-q-decision-choice-1 has a different title
+--- backlog after:
+4:- [ ] sample-q-decision-choice-1 - Which route: north or south (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice pending) (hold-kind: captain) (hold-until: 2026-12-29)
+6:  Decision key: choice-1
+8:- [ ] sample-q-decision-choice-2 - North, south, or neither (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice pending) (hold-kind: captain) (hold-until: 2026-12-29)
+10:  Decision key: choice-2
+12:- [ ] sample-q-decision-choice-3 - Call it "north" (repo: sample) (kind: captain) (since 2026-12-22) (hold: captain choice pending) (hold-kind: captain) (hold-until: 2026-12-29)
+14:  Decision key: choice-3

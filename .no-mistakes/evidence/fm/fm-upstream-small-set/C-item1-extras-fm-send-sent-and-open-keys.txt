@@ -1,0 +1,16 @@
+# Same private tmux server; the stand-in "claude" now shows an empty composer and records each submitted line.
+$ FM_HOME=<throwaway> bin/fm-send.sh t1 "carry on"     # HEAD, normal composer
+sent to sess:fm-t1
+exit=0
+--- what the stand-in received:
+GOT-LINE:carry on
+
+$ FM_HOME=<throwaway> bin/fm-send.sh t1 --resolve-key mistyped "blue"     # HEAD, wrong key
+error: --resolve-key 'mistyped': no open decision or blocker with that key in /tmp/fm-test-send/run.J8R4/home/state/t1.status (already closed, mistyped, or transferred). Open keys: real-key . Resend without that key or with the right one; nothing was sent.
+exit=1
+--- what the stand-in received (still only the first line):
+GOT-LINE:carry on
+
+# BEFORE (base c1dfd4b) the same wrong key:
+error: --resolve-key 'mistyped': no open decision or blocker with that key in /tmp/fm-test-send/run.J8R4/home/state/t1.status (already closed, mistyped, or transferred). Re-check the OPEN DECISIONS listing, then resend without that key or with the right one; nothing was sent.
+exit=1

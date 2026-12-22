@@ -1,0 +1,91 @@
+# stand-in away daemon pid (sleep started by this script): 3757650
+# home: /tmp/fmB.CpXoyl/home (git clone of the change at e8b9a97); state: task1.meta in flight, no watcher lock
+# state/.afk present, .supervise-daemon.lock/pid=3757650 (alive), fresh .last-watcher-beat
+## case: away + live daemon + fresh beacon (expect allow, exit 0)  (guard args: --claude)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    
+    exit=0
+## case: away + live daemon + STALE beacon (expect block, exit 2)  (guard args: --claude)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 220138132s ago).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  Away mode owns watcher supervision; load /afk and ensure the daemon is running instead of starting normal supervision directly.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+## case: NOT away (no state/.afk) + live daemon + fresh beacon (expect block, exit 2)  (guard args: --claude)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+## case: away + DEAD daemon pid 999999 + fresh beacon (expect block, exit 2)  (guard args: --claude)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh --claude
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+    ●  Away mode owns watcher supervision; load /afk and ensure the daemon is running instead of starting normal supervision directly.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+## case: away + live daemon + fresh beacon (expect allow, exit 0)  (guard args: <none>)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh 
+    
+    exit=0
+## case: away + live daemon + STALE beacon (expect block, exit 2)  (guard args: <none>)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh 
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 220138133s ago).
+    ●  Away mode owns watcher supervision; load /afk and ensure the daemon is running instead of starting normal supervision directly.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+## case: NOT away (no state/.afk) + live daemon + fresh beacon (expect block, exit 2)  (guard args: <none>)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh 
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+## case: away + DEAD daemon pid 999999 + fresh beacon (expect block, exit 2)  (guard args: <none>)
+$ printf '{"stop_hook_active":false,"session_id":"b1"}' | FM_HOME=/tmp/fmB.CpXoyl/home FM_CLAUDE_AUTOARM_SYNC_WAIT_MS=0 bin/fm-turnend-guard.sh 
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    ●  Away mode owns watcher supervision; load /afk and ensure the daemon is running instead of starting normal supervision directly.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    exit=2
+# stand-in daemon 3757650 stopped
+
+===== base (c1dfd4b), for comparison: same away-mode cases =====
+# stand-in away daemon pid (sleep started by this script): 3814839
+## case: away + live daemon + fresh beacon (expect allow, exit 0)  (guard args: --claude)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: away + live daemon + STALE beacon (expect block, exit 2)  (guard args: --claude)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: NOT away (no state/.afk) + live daemon + fresh beacon (expect block, exit 2)  (guard args: --claude)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: away + DEAD daemon pid 999999 + fresh beacon (expect block, exit 2)  (guard args: --claude)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: away + live daemon + fresh beacon (expect allow, exit 0)  (guard args: <none>)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: away + live daemon + STALE beacon (expect block, exit 2)  (guard args: <none>)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: NOT away (no state/.afk) + live daemon + fresh beacon (expect block, exit 2)  (guard args: <none>)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+## case: away + DEAD daemon pid 999999 + fresh beacon (expect block, exit 2)  (guard args: <none>)
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    exit=2
+# stand-in daemon 3814839 stopped

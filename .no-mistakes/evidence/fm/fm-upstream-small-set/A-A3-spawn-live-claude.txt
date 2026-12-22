@@ -1,0 +1,44 @@
+# A3 live: real bin/fm-spawn.sh launched a claude worker into a real tmux server (private socket /tmp/fmA3-live.MZqiWg/tmuxtmp), fake claude records its argv
+
+## driver log
+tmux server: /tmp/fmA3-live.MZqiWg/tmuxtmp/tmux-1001/default,3847406,0
+--- fm-spawn.sh a3-live-claude /tmp/fmA3-live.MZqiWg/project --mode no-mistakes --yolo off
+warning: /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+spawned a3-live-claude harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-a3-live-claude worktree=/tmp/fmA3-live.MZqiWg/wt
+spawn exit=0
+
+## brief on disk (/tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md)
+You are a crewmate.
+# Task
+Fix the xylophone-marmot exporter. Rule from the captain: never run pkill -f chrome-devtools.
+
+## argv the worker process received (recorded by the fake claude)
+argc=4
+arg=[--dangerously-skip-permissions]
+arg=[--name]
+arg=[fm-a3-live-claude]
+arg=[⁣FIRSTMATE_OP: v1 launch-brief: Read the brief at /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md and follow it exactly.]
+
+## worker pane (tmux capture-pane)
+bash-5.2$ cd -- '/tmp/fmA3-live.MZqiWg/wt'
+bash-5.2$ export GOTMPDIR=/tmp/fm-a3-live-claude/gotmp
+bash-5.2$ env -u CURSOR_AGENT -u CURSOR_INVOKED_AS CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions --name 'fm-a3-live-claude' "$(print
+f %s 'Read the brief at /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md and follow it exactly.' | '{run-worktree}/bin/fm-operational
+-input.sh' encode launch-brief)"
+fake claude up
+
+## worker process tree in that pane
+pane_pid=3847683
+    PID COMMAND
+3850542 /bin/bash /tmp/fmA3-live.MZqiWg/panebin/claude --dangerously-skip-permissions --name fm-a3-live-claude ⁣FIRSTMATE_OP: v1 launch-brief: Read the brief at /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md and follow it exactly.
+/proc/3850542/cmdline:
+/bin/bash /tmp/fmA3-live.MZqiWg/panebin/claude --dangerously-skip-permissions --name fm-a3-live-claude ⁣FIRSTMATE_OP: v1 launch-brief: Read the brief at /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md and follow it exactly. 
+
+## read-only pattern searches by words that are only in the brief's text
+$ pgrep -af xylophone-marmot
+(exit=1 ; 1 = no process matched)
+$ pgrep -af chrome-devtools
+(matches other than the operator's own chrome-devtools-axi tools listed above, if any)
+$ pgrep -af 'Read the brief at /tmp/fmA3-live.MZqiWg'
+3850542 /bin/bash /tmp/fmA3-live.MZqiWg/panebin/claude --dangerously-skip-permissions --name fm-a3-live-claude ⁣FIRSTMATE_OP: v1 launch-brief: Read the brief at /tmp/fmA3-live.MZqiWg/home/data/a3-live-claude/brief.md and follow it exactly.
+(exit=0)

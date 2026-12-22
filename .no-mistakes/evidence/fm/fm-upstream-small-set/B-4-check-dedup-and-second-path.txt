@@ -1,0 +1,83 @@
+===== change (e8b9a97) =====
+# home /tmp/fmB.CpXoyl/home at e8b9a97
+=== B4a. drain dedup: two different reports of one check, a repeated report, two heartbeats ===
+    queued rows:
+      seq=1 kind=check key=ci.check.sh payload=check: ci failed
+      seq=2 kind=heartbeat key=heartbeat payload=heartbeat
+      seq=3 kind=check key=ci.check.sh payload=check: ci passed
+      seq=4 kind=heartbeat key=heartbeat payload=heartbeat
+      seq=5 kind=check key=ci.check.sh payload=check: ci passed
+$ FM_HOME=/tmp/fmB.CpXoyl/home bin/fm-wake-drain.sh
+      shown: seq=1 kind=check key=ci.check.sh payload=check: ci failed
+      shown: seq=4 kind=heartbeat key=heartbeat payload=heartbeat
+      shown: seq=5 kind=check key=ci.check.sh payload=check: ci passed
+
+=== B4b. a live watcher recorded under the home's real path; fm-guard run through a symlinked second path ===
+    watcher stand-in pid 3925310; lock fm-home=/tmp/fmB.CpXoyl/home watcher-path=/tmp/fmB.CpXoyl/home/bin/fm-watch.sh
+$ FM_HOME=/tmp/fmB.CpXoyl/home /tmp/fmB.CpXoyl/home/bin/fm-guard.sh
+    exit=0
+    (no output: watcher recognised as live)
+$ FM_HOME=/tmp/fmB.CpXoyl/home-second-path /tmp/fmB.CpXoyl/home-second-path/bin/fm-guard.sh
+    exit=0
+    (no output: watcher recognised as live)
+# watcher stand-in 3925310 stopped
+
+===== base (c1dfd4b), for comparison =====
+# home /tmp/fmB.CpXoyl/base at c1dfd4b
+=== B4a. drain dedup: two different reports of one check, a repeated report, two heartbeats ===
+    queued rows:
+      seq=1 kind=check key=ci.check.sh payload=check: ci failed
+      seq=2 kind=heartbeat key=heartbeat payload=heartbeat
+      seq=3 kind=check key=ci.check.sh payload=check: ci passed
+      seq=4 kind=heartbeat key=heartbeat payload=heartbeat
+      seq=5 kind=check key=ci.check.sh payload=check: ci passed
+$ FM_HOME=/tmp/fmB.CpXoyl/base bin/fm-wake-drain.sh
+      shown: seq=5 kind=check key=ci.check.sh payload=check: ci passed
+      shown: seq=4 kind=heartbeat key=heartbeat payload=heartbeat
+
+=== B4b. a live watcher recorded under the home's real path; fm-guard run through a symlinked second path ===
+    watcher stand-in pid 3926798; lock fm-home=/tmp/fmB.CpXoyl/base watcher-path=/tmp/fmB.CpXoyl/base/bin/fm-watch.sh
+$ FM_HOME=/tmp/fmB.CpXoyl/base /tmp/fmB.CpXoyl/base/bin/fm-guard.sh
+    exit=0
+    (no output: watcher recognised as live)
+$ FM_HOME=/tmp/fmB.CpXoyl/base-second-path /tmp/fmB.CpXoyl/base-second-path/bin/fm-guard.sh
+    exit=0
+    (no output: watcher recognised as live)
+# watcher stand-in 3926798 stopped
+
+=== B4c. same second-path case on the PID-strict check the turn-end guard uses (fm-guard's verdict accepts a fresh beacon alone under Claude, so it is silent on base too) ===
+===== change (e8b9a97) =====
+# home /tmp/fmB.CpXoyl/home at e8b9a97; second path /tmp/fmB.CpXoyl/home-second-path -> /tmp/fmB.CpXoyl/home
+    live watcher stand-in pid 3977576; lock fm-home=/tmp/fmB.CpXoyl/home watcher-path=/tmp/fmB.CpXoyl/home/bin/fm-watch.sh; fresh beacon; one task in flight
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/home /tmp/fmB.CpXoyl/home/bin/fm-turnend-guard.sh 
+    exit=0
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/home /tmp/fmB.CpXoyl/home/bin/fm-turnend-guard.sh --claude
+    exit=0
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/home-second-path /tmp/fmB.CpXoyl/home-second-path/bin/fm-turnend-guard.sh 
+    exit=0
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/home-second-path /tmp/fmB.CpXoyl/home-second-path/bin/fm-turnend-guard.sh --claude
+    exit=0
+# watcher stand-in 3977576 stopped
+===== base (c1dfd4b) =====
+# home /tmp/fmB.CpXoyl/base at c1dfd4b; second path /tmp/fmB.CpXoyl/base-second-path -> /tmp/fmB.CpXoyl/base
+    live watcher stand-in pid 3978766; lock fm-home=/tmp/fmB.CpXoyl/base watcher-path=/tmp/fmB.CpXoyl/base/bin/fm-watch.sh; fresh beacon; one task in flight
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/base /tmp/fmB.CpXoyl/base/bin/fm-turnend-guard.sh 
+    exit=0
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/base /tmp/fmB.CpXoyl/base/bin/fm-turnend-guard.sh --claude
+    exit=0
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/base-second-path /tmp/fmB.CpXoyl/base-second-path/bin/fm-turnend-guard.sh 
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    exit=2
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/base-second-path /tmp/fmB.CpXoyl/base-second-path/bin/fm-turnend-guard.sh --claude
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    exit=2
+# watcher stand-in 3978766 stopped
+
+=== B4d. adversarial: the lock names a DIFFERENT existing directory (/tmp/fmB.CpXoyl/other); turn-end guard via the second path must still not trust it (change e8b9a97) ===
+$ printf '{"stop_hook_active":false}' | FM_HOME=/tmp/fmB.CpXoyl/home-second-path /tmp/fmB.CpXoyl/home-second-path/bin/fm-turnend-guard.sh   # lock fm-home=/tmp/fmB.CpXoyl/other
+    ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 0s ago).
+    exit=2
+# watcher stand-in 4050039 stopped

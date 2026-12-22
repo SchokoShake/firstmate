@@ -1,0 +1,44 @@
+# A1 transcript: bin/fm-brief.sh in throwaway home /tmp/fmA1-home.71SGro
+
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh a1-ship-dpr some-proj --mode direct-PR
+scaffolded: /tmp/fmA1-home.71SGro/data/a1-ship-dpr/brief.md (ship, mode=direct-PR; replace {TASK})
+exit=0
+
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh a1-ship-nm some-proj --mode no-mistakes
+scaffolded: /tmp/fmA1-home.71SGro/data/a1-ship-nm/brief.md (ship, mode=no-mistakes; replace {TASK})
+exit=0
+
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh a1-lookout some-proj --mode direct-PR --lookout-review
+scaffolded: /tmp/fmA1-home.71SGro/data/a1-lookout/brief.md (ship, mode=direct-PR, Lookout review; replace {TASK})
+exit=0
+
+$ FM_HOME=/tmp/fmA1-home.71SGro bin/fm-brief.sh a1-scout some-proj --scout
+scaffolded: /tmp/fmA1-home.71SGro/data/a1-scout/brief.md (scout; replace {TASK})
+exit=0
+
+== a1-ship-dpr: lines matching role rule / captain / rule 4 / clean / lookout dir ==
+2:If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+3:Never address anyone as "captain".
+44:4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in `/tmp/fm-a1-ship-dpr/`, and write nowhere else apart from the status file below.
+45:   Leave the worktree clean before you report done: a pipeline commits every untracked file it finds.
+
+== a1-ship-nm: lines matching role rule / captain / rule 4 / clean / lookout dir ==
+2:If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+3:Never address anyone as "captain".
+45:4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in `/tmp/fm-a1-ship-nm/`, and write nowhere else apart from the status file below.
+46:   Leave the worktree clean before you report done: a pipeline commits every untracked file it finds.
+135:4. Once ownership is settled, validate exactly once against that final head, so no obsolete or intermediate head is ever treated as authoritative.
+
+== a1-lookout: lines matching role rule / captain / rule 4 / clean / lookout dir ==
+2:If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+3:Never address anyone as "captain".
+44:4. Edit project files only inside this worktree. Keep scratch work, proof files and test copies outside it, in `/tmp/fm-a1-lookout/`, and write nowhere else apart from the status file below.
+45:   Leave the worktree clean before you report done: a pipeline commits every untracked file it finds.
+106:2. Run it exactly once, from this worktree, as a background command: `lookout inline-review <owner>/<repo>#<n> --out <dir>`, where `<dir>` is `/tmp/fm-a1-lookout/lookout`, a new directory outside this worktree; you may write there whatever your other rules say, so the run's logs are never committed.
+115:4. Rerun your own tests and lint, then commit and push the fixes; if a fix changed a decision, make the PR's `## Decisions` section match.
+
+== a1-scout: lines matching role rule / captain / rule 4 / clean / lookout dir ==
+2:If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+3:Never address anyone as "captain".
+24:1. Never push to any remote and never open a PR.
+41:4. Stay inside this worktree; the only files you may write outside it are the report and the status file below.

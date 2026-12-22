@@ -1,0 +1,49 @@
+# A4: window_to_task / fm_meta_get timing, base c1dfd4b vs this commit, 42 throwaway metas in /tmp/fmA4-state.QcwdQZ (bash 5.2.21(1)-release, 24 cpus)
+## run 1: BASE (/tmp/fmA-base.1eHKyd)
+window_to_task: 3 loops x 43 windows: 4.948398043 s
+fm_meta_get: 3 loops x 2 keys x 42 metas: .156394164 s
+## run 1: THIS COMMIT ({run-worktree})
+window_to_task: 3 loops x 43 windows: .085780382 s
+fm_meta_get: 3 loops x 2 keys x 42 metas: .009051690 s
+## run 2: BASE (/tmp/fmA-base.1eHKyd)
+window_to_task: 3 loops x 43 windows: 4.900535914 s
+fm_meta_get: 3 loops x 2 keys x 42 metas: .165992694 s
+## run 2: THIS COMMIT ({run-worktree})
+window_to_task: 3 loops x 43 windows: .084619206 s
+fm_meta_get: 3 loops x 2 keys x 42 metas: .009138141 s
+
+## forks per lookup (strace -f -c -e trace=clone,clone3,fork,vfork,execve on 1 loop)
+-- /tmp/fmA-base.1eHKyd
+window_to_task: 1 loops x 43 windows: 5.015566465 s
+fm_meta_get: 1 loops x 2 keys x 42 metas: .169205419 s
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 58.16    0.445205          36     12070           execve
+ 41.84    0.320258          19     16026           clone
+------ ----------- ----------- --------- --------- ----------------
+100.00    0.765463          27     28096           total
+-- {run-worktree}
+window_to_task: 1 loops x 43 windows: .298277671 s
+fm_meta_get: 1 loops x 2 keys x 42 metas: .032710446 s
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 85.54    0.008027          41       192           clone
+ 14.46    0.001357          84        16           execve
+------ ----------- ----------- --------- --------- ----------------
+100.00    0.009384          45       208           total
+
+## outputs identical between base and this commit?
+IDENTICAL
+
+## this commit's lookup results (selected)
+firstmate:fm-task-1 -> task-1
+firstmate:fm-task-40 -> task-40
+w9:dup-final -> zz-dup
+herdr:term-no-newline -> zz-nonl
+firstmate:fm-unknown -> unknown
+zz-dup.meta window=[w9:dup-final] terminal=[] missing=[]
+zz-nonl.meta window=[] terminal=[herdr:term-no-newline] missing=[]
+
+## superseded duplicate value (w9:dup-old, an earlier window= line in zz-dup.meta) must not resolve
+/tmp/fmA-base.1eHKyd: [dup-old]
+{run-worktree}: [dup-old]

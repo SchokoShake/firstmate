@@ -1,0 +1,31 @@
+# A3 live, codex worker (this commit): real fm-spawn.sh + real tmux on private socket /tmp/fmA3-codex.aoIpAp/tmuxtmp
+tmux server: /tmp/fmA3-codex.aoIpAp/tmuxtmp/tmux-1001/default,3869724,0
+--- fm-spawn.sh a3-live-codex /tmp/fmA3-codex.aoIpAp/project --mode no-mistakes --yolo off
+warning: /tmp/fmA3-codex.aoIpAp/home/data/a3-live-codex/brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+spawned a3-live-codex harness=codex kind=ship mode=no-mistakes yolo=off window=firstmate:fm-a3-live-codex worktree=/tmp/fmA3-codex.aoIpAp/wt
+spawn exit=0
+
+## argv the codex worker received
+argc=6
+arg=[--dangerously-bypass-approvals-and-sandbox]
+arg=[--disable]
+arg=[hooks]
+arg=[-c]
+arg=[notify=["bash","-c","touch '/tmp/fmA3-codex.aoIpAp/home/state/a3-live-codex.turn-ended'; if command -v agent-presence >/dev/null 2>/dev/null; then agent-presence beat --state waiting >/dev/null 2>/dev/null || true; fi"]]
+arg=[⁣FIRSTMATE_OP: v1 launch-brief: Read the brief at /tmp/fmA3-codex.aoIpAp/home/data/a3-live-codex/brief.md and follow it exactly.]
+
+$ pgrep -af xylophone-marmot
+3880229 /bin/bash /tmp/fmA3-base.OLPQtI/panebin/claude --dangerously-skip-permissions --name fm-a3-live-claude ⁣FIRSTMATE_OP: v1 launch-brief: You are a crewmate. # Task Fix the xylophone-marmot exporter. Rule from the captain: never run pkill -f chrome-devtools.
+(exit=0)
+
+## NOTE: the pgrep hit above is the BASE-commit contrast worker (/tmp/fmA3-base.OLPQtI), which was running at the same time. Re-run after stopping only that private tmux server:
+$ TMUX_TMPDIR=/tmp/fmA3-base.OLPQtI/tmuxtmp tmux kill-server
+this commit's workers still running:
+firstmate:bash pane_pid=3847416
+firstmate:fm-a3-live-claude pane_pid=3847683
+firstmate:bash pane_pid=3869729
+firstmate:fm-a3-live-codex pane_pid=3869985
+$ pgrep -af xylophone-marmot
+(exit=1 ; 1 = nothing matched)
+$ pgrep -af 'never run pkill'
+(exit=1)

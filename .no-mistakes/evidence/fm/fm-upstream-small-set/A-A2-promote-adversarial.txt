@@ -1,0 +1,22 @@
+# A2 adversarial: throwaway home /tmp/fmA2x-home.yzNlW8
+
+$ FM_HOME=/tmp/fmA2x-home.yzNlW8 bin/fm-promote.sh a2-nobrief --mode direct-PR --yolo off   (no data/a2-nobrief/brief.md)
+error: --promote needs the scout brief it rewrites as a ship brief; there is none at /tmp/fmA2x-home.yzNlW8/data/a2-nobrief/brief.md
+error: the ship rules could not be written, so a2-nobrief stays a scout task
+exit=1
+meta after:
+kind=scout
+project=/tmp/nowhere/some-proj
+data dir exists? no
+
+$ FM_HOME=/tmp/fmA2x-home.yzNlW8 bin/fm-promote.sh a2-notask --mode local-only --yolo off   (brief.md has no # Task section)
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+error: /tmp/fmA2x-home.yzNlW8/data/a2-notask/brief.md has no # Task section to keep
+error: the ship rules could not be written, so a2-notask stays a scout task
+exit=1
+meta after:
+kind=scout
+project=/tmp/nowhere/some-proj
+brief.md after:
+some hand-written brief without a task heading
+brief.md
