@@ -27,8 +27,9 @@
 # requires ALL of: GitHub reports the PR MERGED; its merge commit is an ancestor of the
 # freshly fetched origin/<base>, whichever branch the PR merged into, so a base origin no
 # longer has never counts; no local commit since its merge-base with the merged head
-# matches a PR commit only once whitespace is ignored, because that edit is local work
-# the PR never carried; and the merged PR head is not a strict ancestor of the local HEAD,
+# changes the same lines as a PR commit with only whitespace differing (context lines
+# a rebase may have touched do not count), because that edit is local work the PR
+# never carried; and the merged PR head is not a strict ancestor of the local HEAD,
 # because commits STACKED ON the merged head are local work no PR carried. A rebased
 # head is a diverged sibling of the local branch and never trips that guard, which is
 # exactly what separates the two cases.
@@ -927,19 +928,20 @@ ensure_commit_object() {
   git -C "$WT" cat-file -e "$commit^{commit}" 2>/dev/null
 }
 
+# Args: commit [patch-id-mode] [context-lines]
 patch_id_for_commit() {
-  local commit=$1 mode=${2:---verbatim}
-  git -C "$WT" show --pretty=medium --no-ext-diff "$commit" 2>/dev/null \
+  local commit=$1 mode=${2:---verbatim} context=${3:-}
+  git -C "$WT" show --pretty=medium --no-ext-diff ${context:+"-U$context"} "$commit" 2>/dev/null \
     | git patch-id "$mode" 2>/dev/null \
     | awk 'NR == 1 { print $1 }'
 }
 
-# Args: revision-range [patch-id-mode]
+# Args: revision-range [patch-id-mode] [context-lines]
 patch_ids_in_range() {
-  local range=$1 mode=${2:---verbatim} commit
+  local range=$1 mode=${2:---verbatim} context=${3:-} commit
   git -C "$WT" log --format=%H "$range" -- 2>/dev/null \
     | while IFS= read -r commit; do
-        patch_id_for_commit "$commit" "$mode"
+        patch_id_for_commit "$commit" "$mode" "$context"
       done \
     | sed '/^$/d' \
     | sort -u
@@ -1010,18 +1012,18 @@ report_local_patches_not_in_pr_head() {
 }
 
 no_local_patch_differs_from_pr_only_in_whitespace() {
-  local pr_head=$1 base local_commits exact loose commit id
+  local pr_head=$1 base local_commits exact loose='' commit id
   base=$(git -C "$WT" merge-base HEAD "$pr_head" 2>/dev/null) || return 1
   local_commits=$(git -C "$WT" log --format=%H "$base..HEAD" -- 2>/dev/null) || return 1
-  exact=$(patch_ids_in_range "$base..$pr_head") || return 1
-  loose=$(patch_ids_in_range "$base..$pr_head" --stable) || return 1
+  exact=$(patch_ids_in_range "$base..$pr_head" --verbatim 0) || return 1
   while IFS= read -r commit; do
     [ -n "$commit" ] || continue
-    id=$(patch_id_for_commit "$commit")
+    id=$(patch_id_for_commit "$commit" --verbatim 0)
     if [ -n "$id" ] && printf '%s\n' "$exact" | grep -qxF "$id"; then
       continue
     fi
-    id=$(patch_id_for_commit "$commit" --stable)
+    [ -n "$loose" ] || loose=$(patch_ids_in_range "$base..$pr_head" --stable 0) || return 1
+    id=$(patch_id_for_commit "$commit" --stable 0)
     if [ -n "$id" ] && printf '%s\n' "$loose" | grep -qxF "$id"; then
       return 1
     fi

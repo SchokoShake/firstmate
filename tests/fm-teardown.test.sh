@@ -2889,9 +2889,10 @@ SH
 # worktree branch is left exactly where the crew had it - a diverged sibling of the
 # merged head - which is what defeats remote-reachability, PR-head containment AND the
 # content fallback all at once. The squash lands on [base], created from main when it
-# is another branch. Echoes "<pr head sha>\t<merge commit sha>".
+# is another branch; [fixed_content] adds a review fix rewriting <file> after the
+# rebased work. Echoes "<pr head sha>\t<merge commit sha>".
 simulate_pipeline_rebase_and_merge() {
-  local case_dir=$1 file=$2 merged_content=$3 base=${4:-main} tmp pr_head merge_commit
+  local case_dir=$1 file=$2 merged_content=$3 base=${4:-main} fixed_content=${5:-} tmp pr_head merge_commit
   tmp="$case_dir/_pipeline"
   # The whole build is stdout-silenced, because this function's stdout IS its return
   # value and `git merge --squash` prints an unsuppressable note there.
@@ -2907,6 +2908,10 @@ simulate_pipeline_rebase_and_merge() {
     printf '%s\n' "$merged_content" > "$tmp/$file"
     git -C "$tmp" add -- "$file"
     git -C "$tmp" commit -q -m "rebased task work"
+    if [ -n "$fixed_content" ]; then
+      printf '%s\n' "$fixed_content" > "$tmp/$file"
+      git -C "$tmp" commit -q -am "no-mistakes review fix"
+    fi
     printf '%s\n' documented > "$tmp/docs.txt"
     git -C "$tmp" add -- docs.txt
     git -C "$tmp" commit -q -m "no-mistakes document fix"
@@ -2976,6 +2981,30 @@ test_pipeline_rebased_pr_merged_into_other_branch_allows() {
   expect_code 0 "$rc" "merged-into-integration: teardown should accept a merge origin's integration branch holds"
   assert_grep "merged into integration" "$case_dir/stderr" "merged-into-integration: teardown did not name the branch"
   pass "a PR squash-merged into a branch other than the default counts as landed when origin holds the merge"
+}
+
+# Another PR trims trailing whitespace inside the local commit's context before the
+# pipeline rebases it unchanged, and a review fix then rewrites the inserted line, so
+# neither PR-head containment nor the content check can accept the branch.
+test_pipeline_rebase_over_context_whitespace_allows() {
+  local case_dir rc=0 facts
+  case_dir=$(make_case rebased-context-whitespace)
+  write_meta "$case_dir" no-mistakes ship
+  land_on_origin_main "$case_dir" notes.txt $'one\ntwo  \nthree\nfour'
+  git -C "$case_dir/project" fetch -q origin
+  git -C "$case_dir/wt" reset -q --hard refs/remotes/origin/main
+  wt_commit_file "$case_dir" notes.txt $'one\ntwo  \nthree\ninserted\nfour' "insert a line"
+  append_pr_meta_url "$case_dir"
+  land_on_origin_main "$case_dir" notes.txt $'one\ntwo\nthree\nfour'
+  facts=$(simulate_pipeline_rebase_and_merge "$case_dir" notes.txt $'one\ntwo\nthree\ninserted\nfour' \
+    main $'one\ntwo\nthree\ninserted, reviewed\nfour')
+  add_gh_pr_merged_into_base "$case_dir" main "${facts%%$'\t'*}" "${facts#*$'\t'}"
+
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 0 "$rc" "rebased-context-whitespace: teardown should accept a commit the rebase carried over unchanged"
+  assert_grep "merged into main" "$case_dir/stderr" "rebased-context-whitespace: the merged-into-base proof did not accept it"
+  pass "a rebase that only changed the whitespace of a context line still counts as landed"
 }
 
 test_pr_merged_into_branch_missing_on_origin_refuses() {
@@ -3201,6 +3230,7 @@ test_process_exit_during_identity_lookup_does_not_refuse
 test_run_abort_precedes_process_reap_precedes_worktree_removal
 test_pipeline_rebased_pr_merged_into_default_allows
 test_pipeline_rebased_pr_merged_into_other_branch_allows
+test_pipeline_rebase_over_context_whitespace_allows
 test_pr_merged_into_branch_missing_on_origin_refuses
 test_merge_commit_absent_from_default_branch_refuses
 test_merged_pr_without_merge_commit_refuses
