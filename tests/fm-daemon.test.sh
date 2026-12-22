@@ -782,16 +782,40 @@ test_busy_guard_defers_when_supervisor_busy() {
   fakebin="$dir/fakebin"
   sent="$dir/sent.log"; : > "$sent"
   capture="$dir/pane.txt"
-  printf 'esc to interrupt\n' > "$capture"
+  printf '✶ Wandering… (8s · thinking)\n❯ \n' > "$capture"
   escalate_add "$state" "done: PR 1"
   afk_enter "$state"
-  if PATH="$fakebin:$PATH" FM_FAKE_TMUX_PANE_ALIVE=1 FM_FAKE_TMUX_SENT="$sent" \
-    FM_FAKE_TMUX_CAPTURE="$capture" FM_ESCALATE_BATCH_SECS=0 escalate_flush "$state"; then
+  if (
+    # shellcheck disable=SC2329 # Called by pane_is_busy.
+    sleep() { printf '✶ Wandering… (11s · thinking)\n❯ \n' > "$capture"; }
+    PATH="$fakebin:$PATH" FM_FAKE_TMUX_PANE_ALIVE=1 FM_FAKE_TMUX_SENT="$sent" FM_FAKE_TMUX_CURSOR_Y=1 \
+      FM_FAKE_TMUX_CAPTURE="$capture" FM_ESCALATE_BATCH_SECS=0 escalate_flush "$state"
+  ); then
     fail "escalate_flush should defer when supervisor pane busy"
   fi
   [ -s "$sent" ] && fail "daemon injected into a busy pane"
   [ -s "$state/.subsuper-escalations" ] || fail "buffer not preserved when deferred"
   pass "busy-guard defers injection when supervisor pane is busy"
+}
+
+test_busy_guard_ignores_an_echoed_worker_timer() {
+  local dir state fakebin sent capture
+  dir=$(make_supercase busy-guard-echo)
+  state="$dir/state"
+  fakebin="$dir/fakebin"
+  sent="$dir/sent.log"; : > "$sent"
+  capture="$dir/pane.txt"
+  printf '     ✶ Wandering… (1h 17m 54s · thinking)\n● Captain, shipshape.\n❯ \n' > "$capture"
+  escalate_add "$state" "done: PR 1"
+  afk_enter "$state"
+  (
+    # shellcheck disable=SC2329 # Called by pane_is_busy.
+    sleep() { :; }
+    PATH="$fakebin:$PATH" FM_FAKE_TMUX_PANE_ALIVE=1 FM_FAKE_TMUX_SENT="$sent" FM_FAKE_TMUX_CURSOR_Y=2 \
+      FM_FAKE_TMUX_CAPTURE="$capture" FM_ESCALATE_BATCH_SECS=0 escalate_flush "$state"
+  ) || fail "a worker's timer on the idle supervisor screen held the message back"
+  assert_grep "done: PR 1" "$sent" "the message was not typed into the idle supervisor pane"
+  pass "busy-guard delivers when the only timer on screen is a worker's, standing still"
 }
 
 test_marker_detection() {
@@ -1706,10 +1730,28 @@ test_pane_is_busy_herdr_native_busy_state() {
   (
     fm_backend_busy_state() { [ "$1" = herdr ] && [ "$2" = "default:w1:p2" ] || fail "unexpected busy_state args: $1 $2"; printf 'busy'; }
     fm_backend_capture() { fail "capture should not be consulted when busy_state is conclusive"; }
-    FM_STATE_OVERRIDE="$dir/state" FM_DAEMON_PRIMARY_HARNESS=claude pane_is_busy "default:w1:p2" herdr \
+    FM_STATE_OVERRIDE="$dir/state" FM_DAEMON_PRIMARY_HARNESS=opencode pane_is_busy "default:w1:p2" herdr \
       || fail "pane_is_busy should report busy from herdr's native busy_state"
   ) || fail "herdr native-busy pane_is_busy subshell failed"
   pass "pane_is_busy: herdr native busy_state='busy' short-circuits without a capture fallback"
+}
+
+# The worker line wraps after the ellipsis here, which Herdr's rule still reads as
+# working while the rendered signature no longer matches.
+test_pane_is_busy_herdr_native_busy_needs_a_moving_claude_screen() {
+  (
+    screen=$'     ✶ Wandering…\n     (1h 17m 54s · thinking)\n❯ '
+    fm_backend_busy_state() { printf 'busy'; }
+    fm_backend_capture() { printf '%s' "$screen"; }
+    sleep() { :; }
+    if FM_DAEMON_PRIMARY_HARNESS=claude pane_is_busy "default:w1:p2" herdr; then
+      fail "a still Claude screen should not read busy from herdr's native state alone"
+    fi
+    sleep() { screen=$'✶ Wandering… (11s · thinking)\n❯ '; }
+    FM_DAEMON_PRIMARY_HARNESS=claude pane_is_busy "default:w1:p2" herdr \
+      || fail "a moving Claude screen should keep herdr's native busy verdict"
+  ) || fail "herdr native-busy Claude recheck subshell failed"
+  pass "pane_is_busy: herdr's native busy holds a Claude primary only while its screen moves"
 }
 
 test_primary_busy_guard_is_harness_scoped() {
@@ -1903,6 +1945,7 @@ test_signal_escalate_marks_seen_no_catchall_refire
 test_collapse_newlines_pure
 test_afk_absent_daemon_does_not_inject
 test_busy_guard_defers_when_supervisor_busy
+test_busy_guard_ignores_an_echoed_worker_timer
 test_marker_detection
 test_afk_turn_exemption
 test_should_exit_afk_when_afk_inactive
@@ -1954,6 +1997,7 @@ test_fm_send_exits_nonzero_on_unproven_submit
 test_discover_supervisor_backend_precedence
 test_discover_supervisor_target_herdr
 test_pane_is_busy_herdr_native_busy_state
+test_pane_is_busy_herdr_native_busy_needs_a_moving_claude_screen
 test_primary_busy_guard_is_harness_scoped
 test_pane_is_busy_defaults_to_tmux_when_backend_omitted
 test_pane_input_pending_herdr_dispatch
