@@ -7,14 +7,15 @@
 # REFUSES if the worktree holds work that has not LANDED, because cleanup
 # hard-resets/removes the worktree and kills its processes. Work has landed when it is
 # reachable from any remote-tracking branch (a fork counts as a remote, so
-# upstream-contribution PRs pushed to a fork satisfy this in any mode), OR - for a
+# upstream-contribution PRs pushed to a fork satisfy this in any mode; the
+# no-mistakes remote is a mirror on this machine and never counts), OR - for a
 # normal ship task whose commits are not so reachable - when its PR is merged and
 # GitHub reports a PR head that contains the current local work, or its content is
 # already present in the up-to-date default branch. This recognizes the common
 # squash-merge-then-delete-branch flow, where the branch's own commits live nowhere
 # on a remote yet the change is fully in main.
 # A merged PR that the local work is NOT contained in also counts as landed when it
-# merged INTO THE DEFAULT BRANCH. This is the normal post-merge teardown of a
+# merged INTO A BRANCH ORIGIN HOLDS. This is the normal post-merge teardown of a
 # no-mistakes ship task, where the other clauses all fail at once: the pipeline pushes
 # to the gate remote, whose ref is pruned on merge (remote-reachability); it rebases
 # the branch server-side and pushes its own review/document fix commits, so the merged
@@ -22,11 +23,10 @@
 # hold for any task that took a fix round (PR-head containment); and the local branch
 # still sits on its spawn-time base, so everything that merged in between reads as
 # branch-only divergence (content-in-default). Once the pipeline owns the branch, local
-# ancestry is the wrong question - the PR having merged into the default branch is the
-# authoritative signal. It requires ALL of: GitHub reports the PR MERGED; its base ref
-# is this clone's default branch, so a PR merged into an integration branch nobody cuts
-# from never counts; its merge commit is an ancestor of the freshly fetched
-# origin/<default>; and the merged PR head is not a strict ancestor of the local HEAD,
+# ancestry is the wrong question - the PR having merged is the authoritative signal. It
+# requires ALL of: GitHub reports the PR MERGED; its merge commit is an ancestor of the
+# freshly fetched origin/<base>, whichever branch the PR merged into, so a base origin no
+# longer has never counts; and the merged PR head is not a strict ancestor of the local HEAD,
 # because commits STACKED ON the merged head are local work no PR carried. A rebased
 # head is a diverged sibling of the local branch and never trips that guard, which is
 # exactly what separates the two cases.
@@ -46,7 +46,9 @@
 # by itself causes a false refusal of landed work.
 # A gh lookup error falls back to the content check; if that is also inconclusive,
 # teardown refuses rather than risk discarding unlanded work.
-# Uncommitted changes are never landed.
+# Uncommitted changes are never landed, untracked files that git config hides included.
+# All of this is proved once up front and again right before the first deletion, after
+# the run, processes, and Herdr pane below are gone, so work written meanwhile refuses.
 # local-only projects additionally accept work merged into the local default
 # branch (firstmate performs that merge after configured approval) as a fallback
 # for the common case where there is no remote at all.
@@ -162,7 +164,7 @@
 # removal so the operator can see what happened.
 #
 # Pre-teardown cleanup sequence (runs once every landed/discard-work safety
-# refusal above has already passed, and BEFORE any worktree return, branch
+# refusal above has passed a first time, and BEFORE any worktree return, branch
 # delete, or backend kill below - a still-active run or a leaked process may
 # own live work in that worktree):
 #   Fix 1 - conclude the task's own no-mistakes run. A ship task's worktree can
@@ -924,7 +926,7 @@ ensure_commit_object() {
 patch_id_for_commit() {
   local commit=$1
   git -C "$WT" show --pretty=medium --no-ext-diff "$commit" 2>/dev/null \
-    | git patch-id --stable 2>/dev/null \
+    | git patch-id --verbatim 2>/dev/null \
     | awk 'NR == 1 { print $1 }'
 }
 
@@ -941,7 +943,7 @@ unpushed_patches_are_in_pr_head() {
       | sort -u
   ) || return 1
   [ -n "$pr_patch_ids" ] || return 1
-  unpushed=$(git -C "$WT" log --format=%H HEAD --not --remotes -- 2>/dev/null) || return 1
+  unpushed=$(git -C "$WT" log --format=%H HEAD --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
   [ -n "$unpushed" ] || return 1
   while IFS= read -r commit; do
     [ -n "$commit" ] || continue
@@ -971,12 +973,12 @@ resolve_pr_target() {
   printf '%s' "$target"
 }
 
-# The clone's default-branch ref to compare against, freshly fetched from origin so no
+# The clone's ref for a branch to compare against, freshly fetched from origin so no
 # clause trusts a stale ref. Echoes the ref name. When the clone HAS an origin the fetch
 # must succeed: a fetch failure returns non-zero rather than falling back to anything
 # older. Passing "local-fallback" additionally accepts a local refs/heads/<name>, but
-# ONLY when the clone has no origin at all. Args: default-branch-name [local-fallback]
-fetched_default_ref() {
+# ONLY when the clone has no origin at all. Args: branch-name [local-fallback]
+fetched_branch_ref() {
   local name=$1 allow_local=${2:-}
   [ -n "$name" ] || return 1
   if git -C "$WT" remote get-url origin >/dev/null 2>&1; then
@@ -989,7 +991,7 @@ fetched_default_ref() {
   printf '%s\n' "refs/heads/$name"
 }
 
-# Corroborating evidence for the operator on the merged-into-default path, printed and
+# Corroborating evidence for the operator on the merged-into-base path, printed and
 # never gated on; the script header owns why.
 report_local_patches_not_in_pr_head() {
   local pr_head=$1 extra
@@ -999,13 +1001,13 @@ report_local_patches_not_in_pr_head() {
   printf '%s\n' "$extra" | sed 's/^/  /' >&2
 }
 
-# Did the worktree's PR merge INTO THE DEFAULT BRANCH? The authoritative post-merge
+# Did the worktree's PR merge into a branch origin holds? The authoritative post-merge
 # signal for a ship task whose branch the pipeline rebased server-side, where local
 # ancestry can never hold. Returns non-zero when any required fact is missing or
 # unprovable, so the caller falls back to the content check and then refuses.
 # The script header owns the full clause.
-pr_merged_into_default() {
-  local branch=$1 target view state base merge_commit head name ref current
+pr_merged_into_base() {
+  local branch=$1 target view state base merge_commit head ref current
   target=$(resolve_pr_target "$branch") || return 1
   view=$(cd "$WT" && gh pr view "$target" \
     --json state,baseRefName,mergeCommit,headRefOid \
@@ -1025,11 +1027,8 @@ EOF
     *) return 1 ;;
   esac
 
-  name=$(default_branch) || return 1
-  [ -n "$base" ] && [ "$base" = "$name" ] || return 1
-
   [ -n "$merge_commit" ] || return 1
-  ref=$(fetched_default_ref "$name") || return 1
+  ref=$(fetched_branch_ref "$base") || return 1
   git -C "$WT" merge-base --is-ancestor "$merge_commit" "$ref" 2>/dev/null || return 1
 
   [ -n "$head" ] || return 1
@@ -1040,7 +1039,7 @@ EOF
   fi
 
   report_local_patches_not_in_pr_head "$head"
-  echo "teardown: PR $target merged into $name (merge commit ${merge_commit:0:7}); treating the worktree's pre-rebase branch as landed" >&2
+  echo "teardown: PR $target merged into $base (merge commit ${merge_commit:0:7}); treating the worktree's pre-rebase branch as landed" >&2
   return 0
 }
 
@@ -1072,7 +1071,7 @@ pr_is_merged() {
 content_in_default() {
   local name ref default_tree merged_tree
   name=$(default_branch) || return 1
-  ref=$(fetched_default_ref "$name" local-fallback) || return 1
+  ref=$(fetched_branch_ref "$name" local-fallback) || return 1
   default_tree=$(git -C "$WT" rev-parse --quiet --verify "$ref^{tree}" 2>/dev/null) || return 1
   [ -n "$default_tree" ] || return 1
   merged_tree=$(git -C "$WT" merge-tree --write-tree "$ref" HEAD 2>/dev/null) || return 1
@@ -1082,14 +1081,14 @@ content_in_default() {
 
 # Has the worktree's committed work actually LANDED, though its commits are not
 # reachable from any remote-tracking branch? True when a merged PR proves the
-# current local work is contained in the PR head, OR that PR merged into the default
-# branch (the post-rebase path), OR the content is already in the default branch
+# current local work is contained in the PR head, OR that PR merged into a branch
+# origin holds (the post-rebase path), OR the content is already in the default branch
 # (fallback, which also covers the no-PR and gh-error paths). False only for genuinely
 # unlanded work. The script header owns the full definition of each clause.
 work_is_landed() {
   local branch=$1
   pr_is_merged "$branch" && return 0
-  pr_merged_into_default "$branch" && return 0
+  pr_merged_into_base "$branch" && return 0
   content_in_default
 }
 
@@ -1335,15 +1334,17 @@ teardown_treehouse_return() {
   return 1
 }
 
+# The commit the first passing proof covered; later proofs only accept that one or pushed work.
+TEARDOWN_PROVEN_HEAD=
 validate_worktree_teardown_safety() {
-  local dirty_raw dirty unpushed_raw unpushed DEFAULT unmerged_raw unmerged branch
+  local dirty_raw dirty head unpushed_raw unpushed DEFAULT unmerged_raw unmerged branch
   [ -d "$WT" ] || return 0
   [ "$FORCE" != "--force" ] || return 0
   case "$KIND" in
     secondmate|scout) return 0 ;;
   esac
 
-  if ! dirty_raw=$(git -C "$WT" status --porcelain 2>/dev/null); then
+  if ! dirty_raw=$(git -C "$WT" status --porcelain --untracked-files=all 2>/dev/null); then
     if worktree_safety_blocked_by_lock "uncommitted changes"; then
       return "$TEARDOWN_WORKTREE_SAFETY_LOCK_BLOCKED"
     fi
@@ -1353,7 +1354,8 @@ validate_worktree_teardown_safety() {
   fi
   dirty=$(printf '%s\n' "$dirty_raw" | grep -vE '^\?\? (\.claude/|\.fm-(grok|kimi)-turnend$)' | head -1 || true)
 
-  if ! unpushed_raw=$(git -C "$WT" log --oneline HEAD --not --remotes -- 2>/dev/null); then
+  if ! head=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) \
+    || ! unpushed_raw=$(git -C "$WT" log --oneline "$head" --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null); then
     if worktree_safety_blocked_by_lock "commits not on a remote"; then
       return "$TEARDOWN_WORKTREE_SAFETY_LOCK_BLOCKED"
     fi
@@ -1386,6 +1388,14 @@ validate_worktree_teardown_safety() {
     echo "uncommitted changes present" >&2
     echo "Commit them (or get the captain's explicit OK to discard, then --force)." >&2
     return 1
+  elif [ -n "$unpushed" ] && [ -n "$TEARDOWN_PROVEN_HEAD" ]; then
+    # A merged PR would vouch for a commit added since the first proof without holding it.
+    if [ "$head" != "$TEARDOWN_PROVEN_HEAD" ]; then
+      echo "REFUSED: worktree $WT gained commits while cleanup ran." >&2
+      printf 'unpushed commits:\n%s\n' "$unpushed" >&2
+      echo "Push them before rerunning, because a rerun may count them as part of the merged PR." >&2
+      return 1
+    fi
   elif [ -n "$unpushed" ]; then
     branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
     if [ -z "$branch" ]; then
@@ -1399,6 +1409,7 @@ validate_worktree_teardown_safety() {
       return 1
     fi
   fi
+  TEARDOWN_PROVEN_HEAD=$head
 }
 
 # Fix 1 (see script header): does the active-or-most-recent no-mistakes run in
@@ -3027,6 +3038,8 @@ if [ "$BACKEND" = herdr ]; then
     exit 1
   fi
 fi
+# The worker may have written since the first proof, so prove the stopped copy again.
+validate_worktree_teardown_safety || exit 1
 # Best-effort: drop the local task branch so the shared repo does not accumulate refs.
 if [ "$BACKEND" = orca ] && [ "$KIND" != secondmate ]; then
   if [ "$ORCA_PATH_MATCH_VERIFIED" != 1 ]; then
