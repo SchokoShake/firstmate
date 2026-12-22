@@ -3377,6 +3377,13 @@ test_busy_declared_wait_reported_once_never_as_wedge() {
   grep -F "possible wedge" "$dir/watch.out" >/dev/null \
     || fail "a re-engaged turn under an older declared wait was not escalated as a wedge: $(cat "$dir/watch.out")"
 
+  printf 'captain-held [key=release]: tracked by holding-decision-release\n' >> "$state/holding.status"
+  prime_status_seen "$state" "$state/holding.status"
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" wake "a busy turn under firstmate's captain-held line" 'steered 2s' "${waiting[@]}"
+  grep -F "possible wedge" "$dir/watch.out" >/dev/null \
+    || fail "a busy turn under firstmate's captain-held line was not escalated as a wedge: $(cat "$dir/watch.out")"
+
   printf 'working: the release build passed\n' >> "$state/holding.status"
   prime_status_seen "$state" "$state/holding.status"
   repeat_round "$dir" "$window" wake "a hung busy pane whose declared wait ended" 'waiting 3s' \

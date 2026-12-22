@@ -1310,7 +1310,7 @@ EOF
     # reused below so a busy verdict is consistent within one cycle.
     if window_is_busy "$w" "$tail40"; then
       busy_now=0
-      if ! afk_present && status_is_paused_or_captain_held "$last" && busy_turn_over_age "$task" \
+      if ! afk_present && status_is_paused "$last" && busy_turn_over_age "$task" \
         && status_turn_open "$task"; then
         # Still inside the turn that declared its wait, so not a wedge. A recheck
         # shown during this turn survives its busy polls; an older one is dropped.
