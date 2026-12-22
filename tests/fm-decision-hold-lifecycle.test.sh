@@ -977,6 +977,28 @@ test_captain_holds_carry_a_default_deadline() {
 
 # AGENTS.md section 10's other captain hold: a main-side thread with no
 # investigation behind it.
+# tasks-axi prints a title with a colon, a comma, or a quote in quotes.
+test_a_question_with_punctuation_can_be_asked_again() {
+  local home id title n=0
+  home=$(make_home punctuated-title)
+  id=sample-punctuated-review
+  mkdir -p "$home/data/$id"
+  write_origin_meta "$home" "$id"
+  printf '# Sample review\n' > "$home/data/$id/report.md"
+  for title in 'Which route: north or south' 'North, south, or neither' 'Call it "north"' 'Keep C:\new "as is"'; do
+    n=$((n + 1))
+    run_decisions "$home" hold "$id" "choice-$n" --title "$title" --reason "captain choice pending" \
+      --repo sample >/dev/null || fail "could not ask: $title"
+    run_decisions "$home" hold "$id" "choice-$n" --title "$title" --reason "captain choice still pending" \
+      --repo sample >/dev/null || fail "could not ask again: $title"
+  done
+  if run_decisions "$home" hold "$id" choice-1 --title "Which route: east or west" --reason "captain choice pending" \
+    --repo sample >/dev/null 2>&1; then
+    fail "another question took over an existing one"
+  fi
+  pass "a question whose title has punctuation can be asked again, and still not replaced by another"
+}
+
 test_main_side_captain_hold_uses_the_same_default() {
   local home row
   home=$(make_home main-side-hold)
@@ -1440,6 +1462,7 @@ test_terminal_single_owner_status_decision_does_not_block_empty_inventory
 test_secondmate_hold_stays_in_authoritative_home
 test_resolve_matches_quoted_blocked_by_edges
 test_captain_holds_carry_a_default_deadline
+test_a_question_with_punctuation_can_be_asked_again
 test_main_side_captain_hold_uses_the_same_default
 test_lapsed_hold_is_demoted_not_deleted
 test_existing_holds_without_a_deadline_are_untouched
