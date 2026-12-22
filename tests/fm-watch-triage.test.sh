@@ -3369,12 +3369,20 @@ test_busy_declared_wait_reported_once_never_as_wedge() {
   age_file 600 "$state/.paused-resurfaced-$key"
   repeat_round "$dir" "$window" quiet "an unchanged busy declared wait" 'waiting 2s' "${waiting[@]}"
 
+  : > "$state/holding.turn-ended"
+  age_file 300 "$state/holding.turn-ended"
+  prime_turnend_seen "$state/holding.turn-ended"
+  echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+  repeat_round "$dir" "$window" wake "a re-engaged turn under an older declared wait" 'steered 1s' "${waiting[@]}"
+  grep -F "possible wedge" "$dir/watch.out" >/dev/null \
+    || fail "a re-engaged turn under an older declared wait was not escalated as a wedge: $(cat "$dir/watch.out")"
+
   printf 'working: the release build passed\n' >> "$state/holding.status"
   prime_status_seen "$state" "$state/holding.status"
   repeat_round "$dir" "$window" wake "a hung busy pane whose declared wait ended" 'waiting 3s' \
     "${waiting[@]}" FM_STALE_ESCALATE_SECS=1
   grep -F "possible wedge" "$dir/watch.out" >/dev/null || fail "the wedge bound did not return once the wait ended"
-  pass "a busy worker inside a wait it declared is reported once, never as a wedge, and the wedge bound returns with the wait's end"
+  pass "a busy worker inside the turn that declared its wait is reported once, never as a wedge, and the wedge bound returns with a later turn or the wait's end"
 }
 
 test_unabsorbed_declared_wait_reported_once_per_state() {
@@ -3398,6 +3406,7 @@ test_unabsorbed_declared_wait_reported_once_per_state() {
 
 test_exited_agent_reported_once() {
   local dir state key window case_name status first="test:fm-exited"
+  local parked='FM_FAKE_CREW_STATE=state: parked · source: run-step · parked at review'
   for case_name in working failed busy; do
     dir=$(make_case "exited-$case_name"); state="$dir/state"; window=$first
     key=$(printf '%s' "$window" | tr ':/.' '___')
@@ -3420,13 +3429,17 @@ test_exited_agent_reported_once() {
     repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) past the wedge threshold" 'shell 80 columns' "${gone[@]}"
     echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" quiet "the same exited worker ($case_name) on a redrawn screen" 'shell 120 columns' "${gone[@]}"
+    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" wake "an exited worker ($case_name) whose run parked at a gate" 'shell 120 columns' "${gone[@]}" "$parked"
+    echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
+    repeat_round "$dir" "$window" quiet "the same parked exit ($case_name) on a redrawn screen" 'shell 90 columns' "${gone[@]}" "$parked"
     # A relaunched worker that exits too is a new event.
     printf 'window=%s\nkind=ship\nharness=pi\nspawn_gen=s2\n' "$window" > "$state/exited.meta"
     touch -t 200001010000 "$state/exited.meta"
     echo $(( $(date +%s) - 500 )) > "$state/.stale-since-$key"
     repeat_round "$dir" "$window" wake "a relaunched worker's own exit ($case_name)" 'shell 100 columns' "${gone[@]}"
   done
-  pass "a worker whose agent exited is reported once, across redrawn screens and the wedge threshold, until it is relaunched"
+  pass "a worker whose agent exited is reported once per current state, across redrawn screens and the wedge threshold, until it is relaunched"
 }
 
 test_signal_reason_is_actionable_classifier

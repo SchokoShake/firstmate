@@ -46,9 +46,10 @@
 #                          inspection only - never an automatic interrupt,
 #                          signal, or restart of the worker or its tool process.
 #                          Two cases are never a wedge: a busy worker past that
-#                          bound whose last line declares a wait takes the pause
-#                          cadence, and a worker whose agent has provably exited
-#                          is reported once per launch (gone_agent_facts).
+#                          bound still inside the turn whose last line declares a
+#                          wait takes the pause cadence, and a worker whose agent
+#                          has provably exited is reported once per launch and
+#                          current state (gone_agent_facts).
 #   check: <script>: <out> authenticated check output, always actionable
 #   check: process-event result captured: <keys>
 #                          a durably captured process-to-event result is queued
@@ -334,9 +335,10 @@ wedge_progress_proven() {  # <window> <escalation-count-file>
 # Repeat-poll wedge-timer bookkeeping for an already-classified stale hash
 # absorbed as provably-working - repairs a missing/corrupt timer (self-heals a
 # watcher restart between recording the hash and recording the timer), or
-# escalates once STALE_ESCALATE_SECS have elapsed. Never re-reads the crew
-# state (the costly check already ran once, at classification time). Shared by
-# both places a hash can be absorbed this way: the plain non-terminal path,
+# escalates once STALE_ESCALATE_SECS have elapsed. Re-reads the crew state only
+# for a window whose agent is provably gone (the costly check already ran once,
+# at classification time). Shared by both places a hash can be absorbed this
+# way: the plain non-terminal path,
 # and the stale_is_terminal-overridden path (a captain-relevant status-log
 # line that an active run/busy pane outranked). In away mode a check reads no
 # worktree and drops the progress baseline, so the first check after away mode
@@ -385,18 +387,23 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
   esac
 }
 
-# One line identifying the exit of <task>'s agent, or nothing unless it is
-# provably gone. The screen is left out: a dead pane redraws on a resize.
-gone_agent_facts() {  # <window> <task>
-  local win=$1 task=$2 agent
+# One line identifying the exit of <task>'s agent and the current state after
+# it, or nothing unless the agent is provably gone. The screen is left out: a
+# dead pane redraws on a resize. [verdict] is a current-state line the caller
+# already read.
+gone_agent_facts() {  # <window> <task> [verdict]
+  local win=$1 task=$2 agent verdict
   agent=$(fm_task_agent_state "$STATE/$task.meta" "$(window_backend "$win")" "$win" 2>/dev/null)
   case "$agent" in dead|missing) ;; *) return 0 ;; esac
-  printf '%s launch=%s status=%s turn=%s' "$agent" "$(fm_meta_get "$STATE/$task.meta" spawn_gen)" \
-    "$(status_worker_digest "$STATE/$task.status")" "$(task_turn_mark "$STATE" "$task")"
+  if [ "$#" -ge 3 ]; then verdict=$3; else verdict=$(crew_state_line "$task"); fi
+  printf '%s launch=%s status=%s turn=%s state=%s' "$agent" "$(fm_meta_get "$STATE/$task.meta" spawn_gen)" \
+    "$(status_worker_digest "$STATE/$task.status")" "$(task_turn_mark "$STATE" "$task")" "$verdict"
 }
 
+# An exit whose current state could not be read is never already reported.
 gone_agent_reported() {  # <window-key> <gone-agent-facts>
-  [ -n "$2" ] && [ "$2" = "$(cat "$STATE/.gone-reported-$1" 2>/dev/null)" ]
+  case "$2" in ''|*' state=') return 1 ;; esac
+  [ "$2" = "$(cat "$STATE/.gone-reported-$1" 2>/dev/null)" ]
 }
 
 # Record the exit a just-enqueued wake reported, or drop the last one when the
@@ -421,6 +428,17 @@ busy_turn_over_age() {  # <task>
   f="$STATE/$task.turn-ended"
   [ -e "$f" ] || f="$STATE/$task.meta"
   [ "$(age_of "$f")" -ge "$BUSY_TURN_MAX_SECS" ]
+}
+
+# 0 while the turn that wrote <task>'s last status line is still open: no turn
+# has ended since the spawn, or that line is the log's newest and was written
+# after the last turn end. A later firstmate note moves the log's mtime, so a
+# log that ends in one proves nothing.
+status_turn_open() {  # <task>
+  local f="$STATE/$1.status" turn
+  turn=$(stat_mtime "$STATE/$1.turn-ended") || return 0
+  [ "$(grep -v '^[[:space:]]*$' "$f" 2>/dev/null | tail -1)" = "$(last_status_line "$f")" ] || return 1
+  [ "$(stat_mtime "$f" || echo 0)" -gt "$turn" ]
 }
 
 # Absorb a stale pane under a declared external-wait pause (paused:) or a
@@ -1292,9 +1310,10 @@ EOF
     # reused below so a busy verdict is consistent within one cycle.
     if window_is_busy "$w" "$tail40"; then
       busy_now=0
-      if ! afk_present && status_is_paused_or_captain_held "$last" && busy_turn_over_age "$task"; then
-        # Blocked inside a wait it declared, so not a wedge. A recheck shown
-        # during this turn survives its busy polls; an older one is dropped.
+      if ! afk_present && status_is_paused_or_captain_held "$last" && busy_turn_over_age "$task" \
+        && status_turn_open "$task"; then
+        # Still inside the turn that declared its wait, so not a wedge. A recheck
+        # shown during this turn survives its busy polls; an older one is dropped.
         if grep -qx 'pane=busy' "$STATE/.paused-presented-$key" 2>/dev/null; then
           task_reengaged "$STATE" "$task" ""
         else
@@ -1355,7 +1374,7 @@ EOF
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
               triage_log "absorbed stale ($(crew_state_field "$crew_line" state), unchanged since its last surfaced wake): $w"
-            elif gone=$(gone_agent_facts "$w" "$task") && gone_agent_reported "$key" "$gone"; then
+            elif gone=$(gone_agent_facts "$w" "$task" "$crew_line") && gone_agent_reported "$key" "$gone"; then
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
               triage_log "absorbed stale (agent gone, already reported): $w"
