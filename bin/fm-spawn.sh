@@ -1395,11 +1395,13 @@ launch_template() {
     # CLAUDE_CODE_DISABLE_AGENT_VIEW=1 keeps `←` and /bg from silently moving it
     # into a background session; both are per-agent (see the harness-adapters skill).
     claude) printf '%s' 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_DISABLE_AGENT_VIEW=1 claude --dangerously-skip-permissions __MODELFLAG____EFFORTFLAG__--name __AGENTNAME__ "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
+    # --disable hooks keeps a worker off codex's "Hooks need review" prompt; a
+    # secondmate needs the project hooks its own supervision runs on.
     codex)
       if [ "$kind" = secondmate ]; then
         printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
       else
-        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox -c "notify=[\"bash\",\"-c\",\"touch __TURNEND__; __PRESENCEWAITING__\"]" "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
+        printf '%s' 'codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox --disable hooks -c "notify=[\"bash\",\"-c\",\"touch __TURNEND__; __PRESENCEWAITING__\"]" "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
       fi
       ;;
     opencode) printf '%s' 'OPENCODE_CONFIG_CONTENT='\''{"permission":{"*":"allow"}}'\'' opencode __MODELFLAG__--prompt "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
@@ -2890,7 +2892,7 @@ if [ "$KIND" != secondmate ]; then
         j_record=",{\"type\":\"command\",\"command\":\"$j_record\"}"
       fi
       cat > "$WT/.claude/settings.local.json" <<EOF
-{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"$j_submit"}$j_record]}],"Stop":[{"hooks":[{"type":"command","command":"$j_stop"}$j_record]}],"StopFailure":[{"hooks":[{"type":"command","command":"$j_stopfail"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"$j_sessionend"}]}]}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"$j_submit"}$j_record]}],"Stop":[{"hooks":[{"type":"command","command":"$j_stop"}$j_record]}],"StopFailure":[{"hooks":[{"type":"command","command":"$j_stopfail"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"$j_sessionend"}]}]}}
 EOF
       exclude_path '.claude/settings.local.json'
       ;;

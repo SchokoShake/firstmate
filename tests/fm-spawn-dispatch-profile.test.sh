@@ -470,6 +470,41 @@ test_codex_threads_model_and_effort() {
   pass "codex receives --model and model_reasoning_effort profile flags"
 }
 
+test_codex_workers_skip_the_hook_review_and_secondmates_keep_hooks() {
+  local rec id sm out launch
+  id=codex-hooks-ship-z19
+  rec=$(make_spawn_case codex-hooks-ship codex "$id")
+  read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+  expect_code 0 $? "codex ship spawn should succeed"$'\n'"$out"
+  launch=$(cat "$LAUNCH_LOG")
+  assert_contains "$launch" " --disable hooks " "a codex worker would stop at the hook review prompt"
+
+  id=codex-hooks-secondmate-z19
+  rec=$(make_spawn_case codex-hooks-secondmate codex "$id")
+  read_case_record "$rec"
+  sm="$CASE_DIR/secondmate-home"
+  make_seeded_secondmate_home "$sm" "$id"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$sm" --secondmate)
+  expect_code 0 $? "codex secondmate spawn should succeed"$'\n'"$out"
+  launch=$(cat "$LAUNCH_LOG")
+  assert_contains "$launch" "codex " "codex secondmate spawn did not launch codex"
+  assert_not_contains "$launch" "--disable hooks" "a codex secondmate lost the hooks its supervision runs on"
+  pass "codex workers launch with hooks disabled; a codex secondmate keeps them"
+}
+
+test_claude_worker_settings_switch_the_signature_off() {
+  local rec id out
+  id=claude-signature-z20
+  rec=$(make_spawn_case claude-signature claude "$id")
+  read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+  expect_code 0 $? "claude spawn should succeed"$'\n'"$out"
+  jq -e '.attribution == {commit: "", pr: "", sessionUrl: false}' "$WT_DIR/.claude/settings.local.json" >/dev/null \
+    || fail "a claude worker's settings leave Claude Code's commit and PR signature on"
+  pass "a claude worker's settings switch Claude Code's commit and PR signature off"
+}
+
 test_codex_omits_invalid_max_effort() {
   local rec id out status launch
   id=profile-codex-max-z4
@@ -1039,6 +1074,8 @@ test_active_dispatch_profile_allows_positional_harness
 test_active_dispatch_profile_allows_raw_launch_command
 test_claude_threads_model_and_effort
 test_codex_threads_model_and_effort
+test_codex_workers_skip_the_hook_review_and_secondmates_keep_hooks
+test_claude_worker_settings_switch_the_signature_off
 test_codex_omits_invalid_max_effort
 test_grok_threads_model_and_reasoning_effort
 test_grok_omits_invalid_max_reasoning_effort
