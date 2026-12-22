@@ -1104,6 +1104,8 @@ test_commit_hygiene_rules_in_both_crewmate_scaffolds() {
 
   for f in "$ship" "$scout"; do
     kind=$(basename "$(dirname "$f")")
+    assert_grep "describes the first mate who manages you, not you" "$f" \
+      "$kind brief lets a worker in firstmate's own repository take itself for the first mate"
     assert_grep "2. Never add an agent name as a commit co-author." "$f" \
       "$kind brief lost the co-author ban from rule 2"
     assert_grep "3. Never set or override the git author or committer identity." "$f" \

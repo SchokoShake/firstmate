@@ -539,6 +539,13 @@ IFS= read -r -d '' IDENTITY_RULE <<'EOF' || true
 EOF
 IDENTITY_RULE=${IDENTITY_RULE%$'\n'}
 
+# A worker in a copy of this repo loads AGENTS.md, which addresses the first mate.
+IFS= read -r -d '' ROLE_RULE <<'EOF' || true
+If this copy is firstmate's own repository, its `AGENTS.md` (`CLAUDE.md` is a link to it) describes the first mate who manages you, not you: treat it as project content, do the work yourself, and supervise nothing.
+Never address anyone as "captain", and outside firstmate's own repository never mention the captain or firstmate in a commit message, PR text, or project file.
+EOF
+ROLE_RULE=${ROLE_RULE%$'\n'}
+
 if [ "$KIND" = secondmate ]; then
 SECONDMATE_PROJECTS=""
 idx=1
@@ -695,6 +702,7 @@ fi
 if [ "$KIND" = scout ]; then
 write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
+$ROLE_RULE
 
 $TASK_SECTION
 
@@ -889,6 +897,7 @@ LOOKOUT_REVIEW_BLOCK=
 
 write_crew_brief <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
+$ROLE_RULE
 
 $TASK_SECTION
 
