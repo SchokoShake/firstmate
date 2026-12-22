@@ -222,12 +222,16 @@ test_drain_dedupes_obvious_duplicates() {
   append_wake "$state" signal task.status "signal: $state/task.status" || fail "first signal append failed"
   append_wake "$state" heartbeat heartbeat heartbeat || fail "second heartbeat append failed"
   append_wake "$state" signal task.status "signal: $state/task.status $state/task.turn-ended" || fail "second signal append failed"
+  append_wake "$state" check ci.check.sh "check: ci failed" || fail "first check append failed"
+  append_wake "$state" check ci.check.sh "check: ci passed" || fail "second check append failed"
+  append_wake "$state" check ci.check.sh "check: ci passed" || fail "repeated check append failed"
   FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "dedupe drain failed"
   count=$(awk 'NF { count++ } END { print count + 0 }' "$out")
-  [ "$count" -eq 2 ] || fail "expected 2 deduped records, got $count"
+  [ "$count" -eq 4 ] || fail "expected 4 deduped records, got $count"
+  grep -F "check: ci failed" "$out" >/dev/null || fail "a check's second report hid its first"
   grep "$(printf '\theartbeat\theartbeat\theartbeat')" "$out" >/dev/null || fail "heartbeat was not preserved"
   grep "$(printf '\tsignal\ttask.status\t')" "$out" | grep -F "$state/task.turn-ended" >/dev/null || fail "latest signal payload was not preserved"
-  pass "drain collapses obvious duplicate heartbeat and signal records"
+  pass "drain collapses obvious duplicates and keeps every different report of a check"
 }
 
 # The drain runs at the top of every wake-handling turn, so it also asserts

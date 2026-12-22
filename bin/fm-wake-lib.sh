@@ -113,8 +113,9 @@ fm_watcher_lock_matches_pid() {
   lock_home=$(cat "$lockdir/fm-home" 2>/dev/null || true)
   lock_path=$(cat "$lockdir/watcher-path" 2>/dev/null || true)
   lock_identity=$(cat "$lockdir/pid-identity" 2>/dev/null || true)
-  [ "$lock_home" = "$home" ] || return 1
-  [ "$lock_path" = "$watch_path" ] || return 1
+  # -ef too: the same home can be reached by a second path.
+  [ "$lock_home" = "$home" ] || [ "$lock_home" -ef "$home" ] || return 1
+  [ "$lock_path" = "$watch_path" ] || [ "$lock_path" -ef "$watch_path" ] || return 1
   [ -n "$lock_identity" ] || return 1
   current_identity=$(fm_pid_identity "$pid") || return 1
   [ "$current_identity" = "$lock_identity" ] || return 1
@@ -1077,6 +1078,11 @@ fm_wake_print_deduped() {
       dedupe = $3 SUBSEP $4
       if ($3 == "heartbeat") {
         dedupe = "heartbeat"
+      }
+      # Two different reports of one check are two events, and the acknowledgement
+      # also consumes a row that was collapsed away unread.
+      if ($3 == "check") {
+        dedupe = dedupe SUBSEP $5
       }
       if (!(dedupe in seen)) {
         order[++count] = dedupe
