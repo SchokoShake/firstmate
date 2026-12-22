@@ -281,7 +281,7 @@ Claude fires no hook when a turn is interrupted, so a Claude busy record older t
 Codex has no busy record at all, and its native state follows the whole turn too, long silent commands and helper agents included, so a native `working` reads busy and a native `idle` or `done` reads idle.
 A command Codex left running in the background after its turn ended does not keep it busy.
 For every other harness a native `busy` is evidence of activity and a native `idle` never proves a worker stopped (`bin/fm-busy-lib.sh`).
-[Runtime backend verification](verification/runtime-backends.md#claude-worker-state) records the verified versions, and `tests/fm-crew-state-herdr-live-e2e.test.sh` refreshes them.
+Runtime backend verification records the verified [Claude](verification/runtime-backends.md#claude-worker-state) and [Codex](verification/runtime-backends.md#codex-worker-state) versions, and `tests/fm-crew-state-herdr-live-e2e.test.sh` refreshes them.
 A human-blocked permission dialog has no busy banner and still surfaces.
 
 ## Composer and injection safety

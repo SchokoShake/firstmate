@@ -3044,9 +3044,10 @@ EOF
       # installed binary: a pane worker's turns are not observable through
       # the app-server protocol, and its lifecycle hooks did not fire for a
       # firstmate-launched worker. Codex therefore classifies unknown with
-      # an explicit reason rather than falling back to idle, and no busy
-      # wiring is installed. The turn-end NOTIFICATION marker still rides
-      # the launch command via -c notify=[...] and __TURNEND__, and so does
+      # an explicit reason rather than falling back to idle, except from
+      # Herdr's native state, and no busy wiring is installed. The turn-end
+      # NOTIFICATION marker still rides the launch command via
+      # -c notify=[...] and __TURNEND__, and so does
       # the presence beat: codex has no turn-START event to observe, so it
       # beats "waiting" at every turn end and never "working" or "end".
       ;;
