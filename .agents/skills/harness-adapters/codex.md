@@ -22,6 +22,10 @@ Directory trust dialog on first run per repo root: "Do you trust the contents of
 Accept with Enter.
 The decision persists for the repo, so later worktrees of the same project skip it.
 
+Hook trust prompt: "Hooks need review" appears whenever the machine's or the project's `hooks.json` holds a hook Codex has no recorded trust for, and the session waits there.
+Crewmate and scout launches pass `--disable hooks`, so no hook runs and the prompt never appears, while the `notify` turn-end program still fires (verified 2026-12-22, codex-cli 0.179.0).
+A secondmate keeps its hooks, so it can still stop there; Escape continues without running them.
+
 Resume after exit with `codex resume <session-id>`.
 The session id is printed on quit.
 

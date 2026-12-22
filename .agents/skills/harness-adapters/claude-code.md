@@ -45,6 +45,8 @@ The name traces the agent to its task in `claude agents --json`, `/resume`, and 
 The switch removes the agent view from worker windows: otherwise `←` on an empty prompt or `/bg` moves the worker into a background session behind firstmate's back, and firstmate's next message would land in the agent view and start a new session in the worker's local copy.
 `disableAgentView` in a settings file is the documented alternative; `leftArrowOpensAgents` is global-config only, and firstmate never changes the captain's global config.
 
+Claude Code's own commit and PR signature is switched off by the `attribution` setting, in the `.claude/settings.local.json` `bin/fm-spawn.sh` writes for every crewmate and scout and in this repo's `.claude/settings.json` for secondmates (verified 2026-12-22, Claude Code 2.1.355).
+
 **Agent-view pilot workers (verified 2026-10-30, Claude Code 2.1.314).**
 A home whose `config/agent-view-workers` says `on` launches new claude crewmates and scouts on tmux as Claude Code background sessions; [`docs/tmux-backend.md`](../../../docs/tmux-backend.md#agent-view-pilot) owns their behavior, [`docs/agent-control.md`](../../../docs/agent-control.md#agent-view-pilot-workers) their verbs, and `stuck-crewmate-recovery` their recovery, including a record whose `agent_view_id=` still says `pending`.
 There is no trust dialog to accept: an untrusted workspace makes the spawn refuse, quoting Claude Code's reason.
