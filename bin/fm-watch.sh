@@ -1081,7 +1081,7 @@ EOF
           continue
         fi
       fi
-      # A published fastlane review leaves the poll armed and repeats on every
+      # A published review leaves the poll armed and repeats on every
       # beat, so each review wakes firstmate once (bin/fm-pr-lib.sh
       # fm_pr_review_pick).
       review_line=
@@ -1093,7 +1093,7 @@ EOF
         reason="check: $c: $out"
         fm_wake_append check "$c" "$reason" || exit 1
         if [ -n "$review_line" ] && ! fm_pr_review_record_surfaced "$STATE" "$id" "$review_line"; then
-          triage_log "fastlane review for $id could not be recorded as surfaced; it may wake again"
+          triage_log "review for $id could not be recorded as surfaced; it may wake again"
         fi
         terminal=
         if [ "$is_pr_poll" -eq 1 ]; then

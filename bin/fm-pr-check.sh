@@ -15,7 +15,7 @@
 # printed. pr=, pr_head=, pr_base=, the merge poll, and the backlog link then
 # follow the top PR, because a stack merges bottom-up, so the top PR merging
 # means every layer has landed. pr_stack= records every layer bottom to top, so
-# the same poll also reports a fastlane review published on any layer
+# the same poll also reports a review published on any layer
 # (bin/fm-pr-poll.sh). A task whose brief carries the stacked-chain
 # contract line from bin/fm-brief.sh --stack is refused with a single PR URL,
 # unless that URL is the pr= already recorded, which the first record proved:

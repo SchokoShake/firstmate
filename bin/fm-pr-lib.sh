@@ -17,9 +17,9 @@
 # The receipt binds the terminal observation to the canonical registration and
 # lets a restart finish fixed-path removal without executing state-file bytes.
 #
-# A published fastlane review is the poll's one non-terminal result and leaves
-# the poll armed; fm_pr_review_pick owns which review wakes firstmate and the
-# record that keeps each review to one wake.
+# A published review (kinds: bin/fm-pr-poll.sh) is the poll's one non-terminal
+# result and leaves the poll armed; fm_pr_review_pick owns which review wakes
+# firstmate and the record that keeps each review to one wake.
 
 FM_PR_PROVIDER=
 FM_PR_URL=
@@ -319,44 +319,38 @@ fm_pr_regular_destination_on_device_or_absent() {
   [ ! -e "$path" ] || [ "$(fm_pr_file_device "$path")" = "$device" ]
 }
 
-# fm_pr_review_key <poll-line> - the "<pr-url>#pullrequestreview-<id>" field.
-fm_pr_review_key() {
-  local key=${1#fastlane-review }
-  printf '%s\n' "${key%% *}"
-}
-
 # fm_pr_review_pick <state> <task-id> <pr-url> <poll-output>
-# Choose the one fastlane-review poll line, if any, that wakes firstmate.
-# Returns 1 when the output is not fastlane-review lines. Otherwise returns 0
+# Choose the one review poll line, if any, that wakes firstmate.
+# Returns 1 when the output is not review lines. Otherwise returns 0
 # with FM_PR_REVIEW_LINE set to the first line, bottom layer first, whose review
 # state/<id>.pr-review-surfaced does not hold yet, or empty when it holds every
 # one; only a line naming a PR in the tracked PR's repository counts.
 # The watcher records the picked line right after queueing its wake
-# (fm_pr_review_record_surfaced), and the record keeps one line per PR, the
-# last review surfaced on it, so each review wakes firstmate once and a newer
-# review on the same PR wakes it once more. An absent, unreadable, or
+# (fm_pr_review_record_surfaced), and the record keeps one line per PR and kind,
+# the last such review surfaced, so each review wakes firstmate once and a newer
+# one of its kind on the same PR wakes it once more. An absent, unreadable, or
 # non-regular record reads as empty: a doubtful record costs one repeated wake,
 # never a missed review.
 FM_PR_REVIEW_LINE=
 fm_pr_review_pick() {
-  local state=$1 id=$2 url=$3 out=$4 prefix line key file recorded
+  local state=$1 id=$2 url=$3 out=$4 prefix line file recorded
   FM_PR_REVIEW_LINE=
   case "$out" in
-    "fastlane-review "*) ;;
+    "fastlane-review "*|"review-remarks "*) ;;
     *) return 1 ;;
   esac
   fm_pr_task_id_valid "$id" || return 1
-  prefix="fastlane-review ${url%/pull/*}/pull/"
+  prefix="${url%/pull/*}/pull/"
   file="$state/$id.pr-review-surfaced"
   while IFS= read -r line; do
     case "$line" in
-      "$prefix"[1-9]*"#pullrequestreview-"[1-9]*" by "*) ;;
+      "fastlane-review $prefix"[1-9]*"#pullrequestreview-"[1-9]*" by "*) ;;
+      "review-remarks $prefix"[1-9]*"#pullrequestreview-"[1-9]*" by "*) ;;
       *) continue ;;
     esac
-    key=$(fm_pr_review_key "$line")
     if [ -f "$file" ] && [ ! -L "$file" ]; then
       while IFS= read -r recorded; do
-        [ "$(fm_pr_review_key "$recorded")" != "$key" ] || continue 2
+        [ "${recorded%% by *}" != "${line%% by *}" ] || continue 2
       done 2>/dev/null < "$file"
     fi
     # Consumed by bin/fm-watch.sh.
@@ -392,13 +386,13 @@ fm_pr_activity_fingerprint() {  # <pr-url>
 
 # fm_pr_review_record_surfaced <state> <task-id> <poll-line>
 # Record the line just queued, replacing the line of an older review of the same
-# PR, as a private single-link file written atomically. Teardown removes it with
-# the task.
+# PR and kind, as a private single-link file written atomically. Teardown removes
+# it with the task.
 fm_pr_review_record_surfaced() {
-  local state=$1 id=$2 line=$3 file tmp pr recorded recorded_pr
+  local state=$1 id=$2 line=$3 file tmp recorded
   fm_pr_task_id_valid "$id" || return 1
   case "$line" in
-    "fastlane-review "*'#pullrequestreview-'*) ;;
+    "fastlane-review "*'#pullrequestreview-'*|"review-remarks "*'#pullrequestreview-'*) ;;
     *) return 1 ;;
   esac
   case "$line" in
@@ -407,18 +401,15 @@ fm_pr_review_record_surfaced() {
   [ -d "$state" ] && [ ! -L "$state" ] || return 1
   file="$state/$id.pr-review-surfaced"
   fm_pr_regular_destination_or_absent "$file" || return 1
-  pr=$(fm_pr_review_key "$line")
-  pr=${pr%%#*}
   tmp=$(umask 077 && mktemp "$state/.fm-pr-review-surfaced.XXXXXX") || return 1
   if {
     if [ -f "$file" ]; then
       while IFS= read -r recorded; do
         case "$recorded" in
-          "fastlane-review "*) ;;
+          "fastlane-review "*|"review-remarks "*) ;;
           *) continue ;;
         esac
-        recorded_pr=$(fm_pr_review_key "$recorded")
-        [ "${recorded_pr%%#*}" = "$pr" ] || printf '%s\n' "$recorded"
+        [ "${recorded%%#*}" = "${line%%#*}" ] || printf '%s\n' "$recorded"
       done < "$file"
     fi
     printf '%s\n' "$line"

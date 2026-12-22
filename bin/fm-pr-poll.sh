@@ -4,20 +4,26 @@
 # "closed-unmerged <url> by <login> at <time>" line for a GitHub PR closed
 # without merging. Both lines are terminal: the watcher retires the poll after
 # queueing either one.
-# An open GitHub PR with a published Lookout fastlane review (a submitted,
-# undismissed review whose body has a line starting "<!-- lookout-fastlane:")
-# emits one non-terminal line naming that PR's newest such review, on every run:
-# "fastlane-review <pr-url>#pullrequestreview-<id> by <login> at <time>".
+# An open GitHub PR with a published review emits one non-terminal line per kind
+# of review, naming that PR's newest one of the kind, on every run:
+# "<kind> <pr-url>#pullrequestreview-<id> by <login> at <time>".
+#   fastlane-review  a Lookout fastlane review: its body has a line starting
+#                    "<!-- lookout-fastlane:"
+#   review-remarks   any other review that has text or opens a new thread
+# GitHub files every plain thread reply as a review with neither, so replies stay
+# silent, whoever wrote them: the captain and the workers share one login, so the
+# author cannot tell them apart. A pending review is the reader's own unsent
+# draft and a dismissed one was withdrawn, so neither counts.
 # Newest means the latest submission time, with GitHub's list order breaking a
 # tie. A task recorded as a native stack also has the lower layers' numbers
-# passed after the top PR's, and each layer with a fastlane review gets its own
-# line, bottom to top. The watcher queues each distinct review once
-# (bin/fm-pr-lib.sh fm_pr_review_pick) and keeps the poll armed.
+# passed after the top PR's, and each layer gets its own lines, bottom to top.
+# The watcher queues each distinct review once (bin/fm-pr-lib.sh
+# fm_pr_review_pick) and keeps the poll armed.
 # Only the review id is load-bearing; a login or time GitHub omits or supplies
 # in an unexpected shape reads "unknown".
-# Every other case stays silent: an open PR without a fastlane review, an
-# unmerged GitLab merge request, and every error, so a failed lookup can never
-# be read as a terminal outcome.
+# Every other case stays silent: an open PR without such a review, an unmerged
+# GitLab merge request, and every error, so a failed lookup can never be read as
+# a terminal outcome.
 # The provider-tagged identity is data in the sidecar and is never
 # interpolated into this source: these bytes are identical for every task.
 # Each provider is read through its own standard CLI, gh for GitHub and glab
@@ -76,44 +82,63 @@ case "$number" in
   *[!0-9]*) exit 0 ;;
 esac
 
-# fastlane_review_line <pr-url> <reviews-api-path>
-# Print the line for the PR's newest published fastlane review, or nothing. A
-# pending review is the reader's own unsent draft and a dismissed one was
-# withdrawn, so neither counts. Each review is read as one line of three
-# fields, submission time first so a stable sort orders them, with whitespace
-# inside a field masked. A failed read prints nothing and is retried on the
-# next beat.
-fastlane_review_line() {
-  local pr_url=$1 api=$2 found review rest login at base
-  found=$(gh api --hostname "$host" --paginate "$api" \
-    --jq '.[] | select(.state != "PENDING" and .state != "DISMISSED" and ((.body // "") | test("(^|\n)<!-- lookout-fastlane:")))
-      | [(.submitted_at // "0"), .id, (.user.login // "")] | map(tostring | gsub("\\s"; "?")) | join(" ")' \
+# The newest 100 reviews are enough: older ones were reported on earlier beats.
+# shellcheck disable=SC2016 # GraphQL variables, not shell expansions.
+REVIEWS_QUERY='query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(last: 100) {
+        nodes {
+          fullDatabaseId body submittedAt state author { login }
+          comments(first: 100) { nodes { replyTo { id } } }
+        }
+      }
+    }
+  }
+}'
+
+# review_lines <pr-number>
+# Print the PR's review lines, or nothing. Each review is read as one line of
+# four fields, its kind and submission time first so a stable sort orders them,
+# with whitespace inside a field masked. A failed read prints nothing and is
+# retried on the next beat.
+review_lines() {
+  local reviewed=$1 found kind newest at review login
+  # shellcheck disable=SC2016 # jq variables, not shell expansions.
+  found=$(gh api graphql --hostname "$host" -f query="$REVIEWS_QUERY" \
+    -f owner="$owner" -f name="$repo" -F number="$reviewed" \
+    --jq '.data.repository.pullRequest.reviews.nodes[]
+      | select(.state != "PENDING" and .state != "DISMISSED")
+      | (.body // "") as $body
+      | (if $body | test("(^|\n)<!-- lookout-fastlane:") then "fastlane-review"
+         elif ($body | test("\\S")) or any(.comments.nodes[]; .replyTo == null) then "review-remarks"
+         else empty end) as $kind
+      | [$kind, (.submittedAt // "0"), .fullDatabaseId, (.author.login // "")]
+      | map(tostring | gsub("\\s"; "?")) | join(" ")' \
     2>/dev/null) || return 0
-  [ -n "$found" ] || return 0
-  found=$(printf '%s\n' "$found" | sort -s -k1,1 | tail -1)
-  at=${found%% *}
-  rest=${found#* }
-  review=${rest%% *}
-  login=${rest#* }
-  case "$review" in
-    [1-9]*) ;;
-    *) return 0 ;;
-  esac
-  case "$review" in
-    *[!0-9]*) return 0 ;;
-  esac
-  [ "${#review}" -le 20 ] || return 0
-  # A GitHub App reviews as "<name>[bot]"; only that suffix may extend a login.
-  base=${login%\[bot\]}
-  [ "${#base}" -ge 1 ] && [ "${#base}" -le 39 ] || login=unknown
-  case "$base" in
-    *[!A-Za-z0-9-]*) login=unknown ;;
-  esac
-  case "$at" in
-    [0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z) ;;
-    *) at=unknown ;;
-  esac
-  printf 'fastlane-review %s#pullrequestreview-%s by %s at %s\n' "$pr_url" "$review" "$login" "$at"
+  for kind in fastlane-review review-remarks; do
+    newest=$(printf '%s\n' "$found" | grep "^$kind " | sort -s -k2,2 | tail -1)
+    [ -n "$newest" ] || continue
+    IFS=' ' read -r _ at review login <<< "$newest"
+    case "$review" in
+      [1-9]*) ;;
+      *) continue ;;
+    esac
+    case "$review" in
+      *[!0-9]*) continue ;;
+    esac
+    [ "${#review}" -le 20 ] || continue
+    [ "${#login}" -ge 1 ] && [ "${#login}" -le 39 ] || login=unknown
+    case "$login" in
+      *[!A-Za-z0-9-]*) login=unknown ;;
+    esac
+    case "$at" in
+      [0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z) ;;
+      *) at=unknown ;;
+    esac
+    printf '%s https://github.com/%s/%s/pull/%s#pullrequestreview-%s by %s at %s\n' \
+      "$kind" "$owner" "$repo" "$reviewed" "$review" "$login" "$at"
+  done
 }
 
 # Every component is revalidated here rather than trusted from the sidecar, and
@@ -139,8 +164,7 @@ case "$provider" in
       # $layers holds only the validated numbers above, split on purpose.
       # shellcheck disable=SC2086
       for reviewed in $layers "$number"; do
-        fastlane_review_line "https://github.com/$owner/$repo/pull/$reviewed" \
-          "repos/$owner/$repo/pulls/$reviewed/reviews?per_page=100"
+        review_lines "$reviewed"
       done
       exit 0
     fi
