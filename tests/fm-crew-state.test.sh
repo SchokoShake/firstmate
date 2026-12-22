@@ -886,6 +886,7 @@ test_terminal_passed() {
   local out; out=$(run_crew_state "$d" feat-d)
   assert_contains "$out" "state: done" "passed run -> done"
   assert_contains "$out" "source: run-step" "passed -> run-step source"
+  assert_not_contains "$out" "merged/closed" "a passed run says nothing about its PR, which may still be open"
   pass "terminal passed run is authoritative"
 }
 
@@ -900,6 +901,57 @@ test_terminal_failed() {
   assert_contains "$out" "state: failed" "failed run -> failed"
   assert_contains "$out" "source: run-step" "failed -> run-step source"
   pass "terminal failed run is authoritative"
+}
+
+# As no-mistakes v1.106.1 printed runs 01M8V5BX... and 01M8RECJ...: every step
+# done, then the wait for CI ended by a stopping daemon or by a new push.
+run_ended_in_ci() {  # <branch> <failed|cancelled> <error> [<ci-status>]
+  cat <<EOF
+run:
+  id: "01RUN"
+  branch: $1
+  status: $2
+  head: "${FM_FAKE_RUN_HEAD:-abc1234}"
+  pr: "https://github.com/o/r/pull/1"
+  steps[4]{step,status,findings,duration_ms}:
+    review,completed,0,0
+    push,completed,0,0
+    pr,completed,0,0
+    ci,${4:-failed},0,0
+outcome: $2
+error: $3
+EOF
+}
+
+test_run_that_ended_without_a_verdict_is_not_failed() {
+  local d error out gen
+  reset_fakes
+  d=$(new_case no-verdict)
+  make_repo_on_branch "$d/wt" fm/feat-nv
+  make_fakebin "$d" >/dev/null
+  fm_write_meta "$d/state/feat-nv.meta" "window=fm:fm-feat-nv" "worktree=$d/wt" "kind=ship" "harness=claude"
+  for error in "daemon shutting down" "daemon crashed during execution"; do
+    FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv failed "$error")"
+    out=$(run_crew_state "$d" feat-nv)
+    assert_contains "$out" "state: blocked" "a stopped daemon was reported as a failed validation ($error)"
+    assert_contains "$out" "check its CI and merge state" "nobody is told to look at the unwatched PR ($error)"
+  done
+  FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv failed "daemon shutting down" pending)"
+  assert_contains "$(run_crew_state "$d" feat-nv)" "state: failed" "a run stopped before its ci step passed as validated"
+  FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv failed "ci: checks failed")"
+  assert_contains "$(run_crew_state "$d" feat-nv)" "state: failed" "a real ci failure was excused"
+
+  FM_FAKE_AXI_STATUS="$(run_ended_in_ci fm/feat-nv cancelled '"cancelled: superseded by new push"')"
+  FM_FAKE_BUSY=1
+  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$d/state" feat-nv)
+  "$ROOT/bin/fm-busy-event.sh" apply "$d/state" feat-nv busy --gen "$gen" \
+    --source claude-hook --event user-prompt-submit
+  assert_contains "$(run_crew_state "$d" feat-nv)" "state: working" "a worker that replaced its run was reported as failed"
+  arm_idle_record "$d/state" feat-nv
+  FM_FAKE_BUSY=0
+  printf 'done: PR https://github.com/o/r/pull/1 checks green\n' > "$d/state/feat-nv.status"
+  assert_contains "$(run_crew_state "$d" feat-nv)" "state: done" "a cancelled run hid the worker's own report"
+  pass "a cancelled run and a daemon that stopped during ci are not failed validations"
 }
 
 # Newer no-mistakes result words must never read as unknown.
@@ -1709,6 +1761,7 @@ test_top_level_fixing_ci_running_after_green_stays_working
 test_top_level_fixing_done_log_stays_working
 test_terminal_passed
 test_terminal_failed
+test_run_that_ended_without_a_verdict_is_not_failed
 test_terminal_newer_outcomes
 test_terminal_ci_skipped_claims_no_merge_or_green
 test_terminal_ci_monitor_interrupted

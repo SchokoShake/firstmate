@@ -37,14 +37,17 @@
 #      committed after the run's submission, or a rewritten local branch,
 #      invalidates attribution.
 #      bin/fm-nm-run-lib.sh's fm_nm_status_run_matches_worktree owns that rule.
-#      A newest run that does not match leaves this crew with no run.
+#      A newest run that does not match leaves this crew with no run. So does a
+#      cancelled one, which is no verdict on the code: its worker aborted it, or a
+#      new push replaced it, and what the worker is doing says more.
 #      The run-step is AUTHORITATIVE: running/fixing -> working, ci -> working,
 #      awaiting_approval/fix_review -> parked (with gate findings), terminal
 #      passed/passed-with-override/passed-with-skips/checks-passed -> done
-#      (with a skipped ci step its detail claims neither a merge nor green
-#      checks, since nothing monitored either),
-#      failed/cancelled -> failed, ci-monitor-interrupted (daemon restart left
-#      the PR open and unmonitored) -> blocked. EXCEPT: while
+#      (its detail never claims a merge, which only the PR can tell, and with a
+#      skipped ci step no green checks either),
+#      failed -> failed, ci-monitor-interrupted (daemon restart left the PR open
+#      and unmonitored) -> blocked, and so is a run recorded as failed because
+#      the daemon stopped during its ci step. EXCEPT: while
 #      the active step is ci, `axi status` alone cannot tell "still waiting on
 #      checks" from "checks green, waiting on merge" (see nm_ci_checks_state) -
 #      a ci-step log-tail check distinguishes passed checks from a terminal
@@ -263,6 +266,12 @@ nm_ci_step_skipped() {
   printf '%s\n' "$RUN_OUT" | grep -Eq '^[[:space:]]*ci,[[:space:]]*"?skipped"?[[:space:]]*,'
 }
 
+# Every step before ci passed, or ci would not have run.
+nm_daemon_stopped_in_ci() {
+  case "$(strip_quotes "$(nm_field error)")" in "daemon shutting down"*|"daemon crashed"*) ;; *) return 1 ;; esac
+  printf '%s\n' "$RUN_OUT" | grep -Eq '^[[:space:]]*ci,[[:space:]]*"?failed"?[[:space:]]*,'
+}
+
 nm_ci_step_status() {
   local row rest
   row=$(printf '%s\n' "$RUN_OUT" | grep -E '^[[:space:]]*ci,[[:space:]]*"?(running|fixing)"?[[:space:]]*,' | head -1)
@@ -337,6 +346,8 @@ if [ "$KIND" = ship ] && [ -n "$CREW_BRANCH" ] && command -v no-mistakes >/dev/n
   RUN_OUT=$(nm_run axi status)
   run_branch=$(strip_quotes "$(nm_field branch)")
   if [ -n "$run_branch" ] && [ "$run_branch" = "$CREW_BRANCH" ] \
+    && [ "$(strip_quotes "$(nm_field status)")" != cancelled ] \
+    && [ "$(strip_quotes "$(nm_field outcome)")" != cancelled ] \
     && fm_nm_status_run_matches_worktree "$WT" "$RUN_OUT"; then
     HAVE_RUN=1
   fi
@@ -353,6 +364,7 @@ if [ "$HAVE_RUN" = 1 ]; then
   status=$(strip_quotes "$(nm_field status)")
   RUN_STATUS=$status
   outcome=$(strip_quotes "$(nm_field outcome)")
+  ! nm_daemon_stopped_in_ci || outcome=ci-monitor-interrupted
   awaiting=$(printf '%s\n' "$RUN_OUT" | grep -E '^[[:space:]]*awaiting_agent:' | head -1 || true)
   gate_status=$(nm_gate_status)
   has_gate=0
@@ -361,10 +373,9 @@ if [ "$HAVE_RUN" = 1 ]; then
   if [ -n "$outcome" ]; then
     case "$outcome" in
       passed|passed-with-override|passed-with-skips)
-                     RUN_STATE="done"; RUN_DETAIL="run $outcome: PR merged/closed" ;;
+                     RUN_STATE="done"; RUN_DETAIL="run $outcome: validation finished, PR merge state not checked" ;;
       checks-passed) RUN_STATE="done"; RUN_DETAIL="checks green: PR ready for review" ;;
       failed)        RUN_STATE=failed; RUN_DETAIL="run failed" ;;
-      cancelled)     RUN_STATE=failed; RUN_DETAIL="run cancelled" ;;
       # A daemon restart stopped CI monitoring of a still-open PR: the pipeline
       # no longer rebases or fixes it, so firstmate must check the PR itself.
       ci-monitor-interrupted)
@@ -396,7 +407,6 @@ if [ "$HAVE_RUN" = 1 ]; then
       running|fixing) RUN_STATE=working; RUN_DETAIL="validating ($status)" ;;
       completed)      RUN_STATE="done"; RUN_DETAIL="run completed" ;;
       failed)         RUN_STATE=failed;  RUN_DETAIL="run failed" ;;
-      cancelled)      RUN_STATE=failed;  RUN_DETAIL="run cancelled" ;;
       "")             RUN_STATE=working; RUN_DETAIL="run active" ;;
       *)              RUN_STATE=working; RUN_DETAIL="run active ($status)" ;;
     esac

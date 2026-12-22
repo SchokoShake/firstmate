@@ -332,7 +332,7 @@ On the first branch the newest run's head was not on the worktree HEAD's history
 state: unknown · source: none · no backend target recorded
 ```
 
-On the second branch the worktree HEAD is both an ancestor of the newest run's head and the submitted head its provenance names, so that run was attributed:
+On the second branch the worktree HEAD is both an ancestor of the newest run's head and the submitted head its provenance names, so that run was attributed (the reader words the detail differently today and no longer claims a merge):
 
 ```text
 state: done · source: run-step · run passed: PR merged/closed
