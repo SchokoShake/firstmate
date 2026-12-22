@@ -48,9 +48,10 @@
 #      the active step is ci, `axi status` alone cannot tell "still waiting on
 #      checks" from "checks green, waiting on merge" (see nm_ci_checks_state) -
 #      a ci-step log-tail check distinguishes passed checks from a terminal
-#      no-checks report. Both are done, only a pass is green. A no-checks report
-#      or a skipped ci step with an open needs-decision log is parked on that
-#      decision instead.
+#      no-checks report. Both are done, only a pass is green. A no-checks report,
+#      checks not yet registered, or a skipped ci step with an open
+#      needs-decision log is parked on that decision instead, and a skipped ci
+#      step with a blocked log stays blocked.
 #   3. Reconcile the status log: if its last line says needs-decision/blocked but
 #      the run-step shows the run moved on, the log is deterministically stale and
 #      is flagged superseded. A genuinely parked run plus a needs-decision log
@@ -314,7 +315,8 @@ nm_ci_checks_state() {
   case "$marker" in
     *"checks passed"*) printf 'green' ;;
     *"no CI checks reported - still monitoring"*) printf 'absent' ;;
-    *"no CI checks reported yet"*|*"checks failed"*|*"issues detected"*|*"CI checks running"*|*"base branch advanced"*"re-arming CI monitor timeout"*) printf 'not-ready' ;;
+    *"no CI checks reported yet"*) printf 'pending-none' ;;
+    *"checks failed"*|*"issues detected"*|*"CI checks running"*|*"base branch advanced"*"re-arming CI monitor timeout"*) printf 'not-ready' ;;
     *) printf 'unknown' ;;
   esac
 }
@@ -427,25 +429,25 @@ if [ "$HAVE_RUN" = 1 ]; then
     elif [ "$CI_STEP_STATUS" = fixing ]; then
       CI_LOG_STATE=not-ready
     fi
-    if [ "$CI_LOG_STATE" != not-ready ]; then
-      emit "done" status-log "$(status_line_note "$LOG_LINE")${SEP}run still monitoring PR"
-    fi
+    case "$CI_LOG_STATE" in
+      not-ready|pending-none) ;;
+      *) emit "done" status-log "$(status_line_note "$LOG_LINE")${SEP}run still monitoring PR" ;;
+    esac
   fi
-
-  case "$CI_LOG_STATE" in
-    absent|skipped)
-      if [ "$LOG_VERB" = needs-decision ]; then
-        RUN_STATE=parked
-        RUN_DETAIL="$RUN_DETAIL, awaiting decision: $(status_line_note "$LOG_LINE")"
-      fi
-      ;;
-  esac
 
   # Reconcile the status log. A needs-decision/blocked log line that the run-step
   # has moved past (anything but a genuinely parked run) is deterministically
   # stale: the gate resolved and the run resumed or finished.
-  case "$LOG_VERB" in
-    needs-decision|blocked)
+  case "$CI_LOG_STATE:$LOG_VERB" in
+    absent:needs-decision|pending-none:needs-decision|skipped:needs-decision)
+      RUN_STATE=parked
+      RUN_DETAIL="$RUN_DETAIL, awaiting decision: $(status_line_note "$LOG_LINE")"
+      ;;
+    skipped:blocked)
+      RUN_STATE=blocked
+      RUN_DETAIL="$RUN_DETAIL, blocked: $(status_line_note "$LOG_LINE")"
+      ;;
+    *:needs-decision|*:blocked)
       if [ "$RUN_STATE" != parked ]; then
         if [ "$RUN_STATE" = working ]; then
           RUN_DETAIL="$RUN_DETAIL${SEP}status-log superseded by active run"

@@ -748,6 +748,28 @@ EOF
   pass "pending no-checks ci-monitor marker stays working"
 }
 
+# While checks have yet to register, an open decision about them is the current
+# state, and without one a stale ready line still cannot claim the PR is ready.
+test_ci_checks_registration_wait_keeps_decision_open() {
+  reset_fakes
+  local d; d=$(new_case ci-registration-wait)
+  make_repo_on_branch "$d/wt" fm/feat-ciregwait
+  make_fakebin "$d" >/dev/null
+  fm_write_meta "$d/state/feat-ciregwait.meta" "window=fm:fm-feat-ciregwait" "worktree=$d/wt" "kind=ship"
+  printf 'needs-decision: CI checks did not register for PR https://github.com/o/r/pull/2\n' > "$d/state/feat-ciregwait.status"
+  FM_FAKE_AXI_STATUS="$(run_ci_monitoring fm/feat-ciregwait)"
+  FM_FAKE_CI_LOGS="no CI checks reported yet, waiting for checks to register..."
+  local out; out=$(run_crew_state "$d" feat-ciregwait)
+  assert_contains "$out" "state: parked" "an open decision while checks have yet to register must read as waiting on it"
+  assert_contains "$out" "did not register" "the parked detail must carry the worker's decision"
+  assert_not_contains "$out" "superseded" "an open decision while checks have yet to register was flagged stale"
+  printf 'done: PR https://github.com/o/r/pull/2 checks green\n' > "$d/state/feat-ciregwait.status"
+  out=$(run_crew_state "$d" feat-ciregwait)
+  assert_contains "$out" "state: working" "a stale ready line must not override checks that have yet to register"
+  assert_not_contains "$out" "state: done" "checks that have yet to register must not read as ready"
+  pass "checks registration wait keeps an open decision and ignores a stale ready line"
+}
+
 test_ci_monitoring_still_waiting_stays_working() {
   reset_fakes
   local d; d=$(new_case ci-waiting)
@@ -922,6 +944,11 @@ test_terminal_ci_skipped_claims_no_merge_or_green() {
     assert_contains "$out" "state: parked" "an open decision after a skipped-CI run must read as waiting on it"
     assert_contains "$out" "local verification failed" "the parked detail must carry the worker's decision"
     assert_not_contains "$out" "superseded" "an open decision after a skipped-CI run was flagged stale"
+    printf 'blocked: local verification failed on the final PR head\n' > "$d/state/feat-ciskip-$n.status"
+    out=$(run_crew_state "$d" "feat-ciskip-$n")
+    assert_contains "$out" "state: blocked" "a local-verification blocker after a skipped-CI run must read as blocked"
+    assert_contains "$out" "local verification failed" "the blocked detail must carry the worker's report"
+    assert_not_contains "$out" "superseded" "a blocker after a skipped-CI run was flagged stale"
   done
   pass "terminal run with a skipped ci step claims no merge or green checks"
 }
@@ -1673,6 +1700,7 @@ test_ci_no_checks_open_decision_stays_parked
 test_ci_ready_partial_skip_log_beats_monitoring_run
 test_ci_monitoring_green_then_rearm_stays_working
 test_ci_monitoring_no_checks_yet_stays_working
+test_ci_checks_registration_wait_keeps_decision_open
 test_ci_monitoring_still_waiting_stays_working
 test_ci_monitoring_green_then_new_issue_stays_working
 test_ci_ready_done_log_relapse_stays_working
