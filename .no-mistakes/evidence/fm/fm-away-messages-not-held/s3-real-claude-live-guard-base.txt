@@ -1,0 +1,53 @@
+ok - claude 2.1.355 (Claude Code): a running turn reads busy while its command prints nothing
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-claude-busy-guard.jj5t7y/project
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ Run ./peek.sh once in the foreground with the Bash tool, then reply with one word: Done.
+
+● Bash(./peek.sh)
+  ⎿  ✶ Wandering… (1h 17m 54s · thinking)
+     peek complete
+  ⎿  Allowed by auto mode
+
+● Done.
+
+✻ Crunched for 15s · done 14:41
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+not ok - claude 2.1.355 (Claude Code): a worker's timer on the idle screen held the message back
+exit=1

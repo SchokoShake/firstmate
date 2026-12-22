@@ -1,0 +1,19 @@
+[base +1s] daemon pid 2307662 up (primary harness=claude, screen=claude-echo)
+[base +1s] worker status written: done: PR https://example.test/pr/100
+[base +1s] supervisor screen:
+    | > Status of the fleet?
+    | ● Worker fm-c1 reports, verbatim from its pane:
+    |      ✶ Wandering… (1h 17m 54s · thinking)
+    | ● Captain, shipshape.
+    | ❯
+[base +26s] RESULT held back for 25s
+[base +26s] daemon log (inject lines, counted):
+          1 daemon starting (pid 2307662); target=%0; target_source=FM_SUPERVISOR_TARGET; backend=tmux; backend_source=FM_SUPERVISOR_BACKEND; afk=on; inject_skip='heartbeat'; stale_escalate=999999s; batch=0s
+         23 inject deferred: supervisor pane busy (agent mid-turn)
+[base +26s] supervisor screen:
+    | > Status of the fleet?
+    | ● Worker fm-c1 reports, verbatim from its pane:
+    |      ✶ Wandering… (1h 17m 54s · thinking)
+    | ● Captain, shipshape.
+    | ❯
+[base +26s] submissions logged by the supervisor pane: 0

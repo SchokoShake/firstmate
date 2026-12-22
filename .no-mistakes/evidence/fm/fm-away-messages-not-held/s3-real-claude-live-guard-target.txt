@@ -1,0 +1,3 @@
+ok - claude 2.1.355 (Claude Code): a running turn reads busy while its command prints nothing
+ok - claude 2.1.355 (Claude Code): a message is delivered past a worker's timer on the idle screen
+exit=0

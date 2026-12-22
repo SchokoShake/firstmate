@@ -1,0 +1,6 @@
+[base +1s] daemon pid 2935349 up (primary harness=claude, screen=claude-turn)
+[base +1s] worker status written: done: PR https://example.test/pr/100
+[base +7s] daemon is deferring on the busy pane
+[base +8s] RESULT daemon exited (status 0) 593ms after SIGTERM
+[base +8s] submissions logged by the supervisor pane: 0
+exit=0

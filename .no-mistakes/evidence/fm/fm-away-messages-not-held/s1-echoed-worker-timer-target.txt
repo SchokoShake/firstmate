@@ -1,0 +1,18 @@
+[target +2s] daemon pid 2237033 up (primary harness=claude, screen=claude-echo)
+[target +2s] worker status written: done: PR https://example.test/pr/100
+[target +2s] supervisor screen:
+    | > Status of the fleet?
+    | ● Worker fm-c1 reports, verbatim from its pane:
+    |      ✶ Wandering… (1h 17m 54s · thinking)
+    | ● Captain, shipshape.
+    | ❯
+[target +8s] RESULT delivered: ⁣FIRSTMATE_OP: v1 away-supervisor: Supervisor escalate (1 event(s)): fake-c1.status: don
+[target +8s] daemon log (inject lines, counted):
+          1 daemon starting (pid 2237033); target=%0; target_source=FM_SUPERVISOR_TARGET; backend=tmux; backend_source=FM_SUPERVISOR_BACKEND; afk=on; inject_skip='heartbeat'; stale_escalate=999999s; batch=0s
+[target +8s] supervisor screen:
+    | > Status of the fleet?
+    | ● Worker fm-c1 reports, verbatim from its pane:
+    |      ✶ Wandering… (1h 17m 54s · thinking)
+    | ● Captain, shipshape.
+    | ❯
+[target +8s] submissions logged by the supervisor pane: 1

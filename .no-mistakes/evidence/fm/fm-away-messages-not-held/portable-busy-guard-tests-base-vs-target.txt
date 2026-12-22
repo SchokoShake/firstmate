@@ -1,0 +1,13 @@
+===== target: targeted busy-guard tests from tests/fm-daemon.test.sh (target revision of the test file)
+[test_busy_guard_defers_when_supervisor_busy exit=0] ok - busy-guard defers injection when supervisor pane is busy
+[test_busy_guard_ignores_an_echoed_worker_timer exit=0] ok - busy-guard delivers when the only timer on screen is a worker's, standing still
+[test_pane_is_busy_herdr_native_busy_state exit=0] ok - pane_is_busy: herdr native busy_state='busy' short-circuits without a capture fallback
+[test_pane_is_busy_herdr_native_busy_needs_a_moving_claude_screen exit=0] ok - pane_is_busy: herdr's native busy holds a Claude primary only while its screen moves
+[test_primary_busy_guard_is_harness_scoped exit=0] ok - primary busy guard isolates rendered signatures by detected harness
+===== base: targeted busy-guard tests from tests/fm-daemon.test.sh (target revision of the test file)
+[test_busy_guard_defers_when_supervisor_busy exit=0] ok - busy-guard defers injection when supervisor pane is busy
+[test_busy_guard_ignores_an_echoed_worker_timer exit=1] not ok - a worker's timer on the idle supervisor screen held the message back
+[test_pane_is_busy_herdr_native_busy_state exit=0] ok - pane_is_busy: herdr native busy_state='busy' short-circuits without a capture fallback
+[test_pane_is_busy_herdr_native_busy_needs_a_moving_claude_screen exit=1] not ok - a still Claude screen should not read busy from herdr's native state alone
+[test_pane_is_busy_herdr_native_busy_needs_a_moving_claude_screen exit=1] not ok - herdr native-busy Claude recheck subshell failed
+[test_primary_busy_guard_is_harness_scoped exit=0] ok - primary busy guard isolates rendered signatures by detected harness

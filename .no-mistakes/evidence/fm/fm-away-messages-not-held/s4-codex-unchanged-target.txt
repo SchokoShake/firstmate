@@ -1,0 +1,13 @@
+[target +1s] daemon pid 2487257 up (primary harness=codex, screen=codex-still)
+[target +1s] worker status written: done: PR https://example.test/pr/100
+[target +1s] supervisor screen:
+    | • Working on it
+    |   esc to interrupt
+    | ›
+[target +16s] RESULT held back for 15s
+[target +16s] daemon log (inject lines, counted):
+          1 daemon starting (pid 2487257); target=%0; target_source=FM_SUPERVISOR_TARGET; backend=tmux; backend_source=FM_SUPERVISOR_BACKEND; afk=on; inject_skip='heartbeat'; stale_escalate=999999s; batch=0s
+         13 inject deferred: supervisor pane busy (agent mid-turn)
+[target +16s] direct pane_is_busy on the codex pane: busy in 17ms
+[target +16s] submissions logged by the supervisor pane: 0
+exit=0

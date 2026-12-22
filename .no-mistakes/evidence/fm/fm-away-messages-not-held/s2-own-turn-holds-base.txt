@@ -1,0 +1,24 @@
+[base +1s] daemon pid 2487214 up (primary harness=claude, screen=claude-turn)
+[base +1s] worker status written: done: PR https://example.test/pr/100
+[base +1s] supervisor screen:
+    | > Status of the fleet?
+    | ● Running the fleet check…
+    | ✻ Pondering… (1s · ↓ 40 tokens · esc to interrupt)
+    | ❯
+[base +16s] RESULT(phase 1) held back for 15s while firstmate's own turn runs
+[base +16s] daemon log (inject lines, counted):
+          1 daemon starting (pid 2487214); target=%0; target_source=FM_SUPERVISOR_TARGET; backend=tmux; backend_source=FM_SUPERVISOR_BACKEND; afk=on; inject_skip='heartbeat'; stale_escalate=999999s; batch=0s
+         13 inject deferred: supervisor pane busy (agent mid-turn)
+[base +16s] firstmate's turn ends; idle screen keeps the worker's frozen timer
+[base +17s] supervisor screen:
+    | > Status of the fleet?
+    | ● Worker fm-c1 reports, verbatim from its pane:
+    |      ✶ Wandering… (1h 17m 54s · thinking)
+    | ● Captain, shipshape.
+    | ❯
+[base +42s] RESULT(phase 2) held back for 25s after the turn ended
+[base +42s] daemon log (inject lines, counted):
+          1 daemon starting (pid 2487214); target=%0; target_source=FM_SUPERVISOR_TARGET; backend=tmux; backend_source=FM_SUPERVISOR_BACKEND; afk=on; inject_skip='heartbeat'; stale_escalate=999999s; batch=0s
+         38 inject deferred: supervisor pane busy (agent mid-turn)
+[base +42s] submissions logged by the supervisor pane: 0
+exit=1
