@@ -247,6 +247,40 @@ EOF
 # everything else - a stale working: status-log line, a finished/parked/failed run,
 # an unknown/torn-down crew, or an empty id - is NOT provable, so it surfaces. The
 # fake fm-crew-state.sh (FM_CREW_STATE_BIN) returns a canned verdict per case.
+# The monitor runs these for every window against every task record, so with no
+# program on PATH they must still answer: each one they start is paid N squared times.
+test_record_lookups_start_no_programs() {
+  local state="$TMP_ROOT/record-lookups" i got
+  mkdir -p "$state"
+  for i in 1 2 3; do
+    printf 'window=old:%s\nmode=a=b\nwindow=default:w1:p%s\nterminal=term-%s\nyolo=' "$i" "$i" "$i" > "$state/task$i.meta"
+  done
+  got=$(bash -s "$ROOT/bin" "$state" 2>&1 <<'EOF'
+    . "$1/fm-backend.sh"
+    . "$1/fm-classify-lib.sh"
+    state=$2
+    PATH=/nonexistent
+    window_to_task default:w1:p2 "$state"; echo
+    window_to_task term-3 "$state"; echo
+    window_to_task old:1 "$state"; echo
+    fm_backend_meta_for_window term-2 "$state"; echo
+    fm_backend_meta_for_window old:1 "$state" || echo none
+    fm_meta_get "$state/task1.meta" mode
+    fm_meta_get "$state/task1.meta" window
+    echo "[$(fm_meta_get "$state/task1.meta" yolo)$(fm_meta_get "$state/task1.meta" absent)$(fm_meta_get "$state/gone.meta" mode)]"
+EOF
+  )
+  [ "$got" = "task2
+task3
+1
+$state/task2.meta
+none
+a=b
+default:w1:p1
+[]" ] || fail "record lookups without any program gave: $got"
+  pass "record lookups read the task records without starting a program"
+}
+
 test_crew_is_provably_working_classifier() {
   local dir fakebin
   dir=$(make_case provably-working); fakebin="$dir/fakebin"
@@ -3454,6 +3488,7 @@ test_signal_reason_is_actionable_classifier
 test_stale_is_terminal_classifier
 test_scan_captain_relevant_statuses_classifier
 test_classifier_primitives
+test_record_lookups_start_no_programs
 test_crew_is_provably_working_classifier
 test_status_is_paused_classifier
 test_crew_absorb_class_classifier
