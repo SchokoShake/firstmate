@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/qc-live/env/main
+
+
+❯ QC-LS please list the files
+
+● Checking the files.
+
+  Listed 1 directory
+
+● Captain, there are two files here: README and notes.
+
+✻ Churned for 0s · done 15:44
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors
+
+  ⌕ Search installed items…
+
+  ✔ Turned off quiet-chat. Applies when you close this menu.
+
+    Project
+  ❯ ◯ quiet-chat            Plugin  off · skills-dir
+
+    All 12 built-in plugins →
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · f to favorite · / to search · enter to select · esc to close

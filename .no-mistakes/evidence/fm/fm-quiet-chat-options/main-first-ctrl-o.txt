@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/qc-live/env/main
+
+
+❯ QC-LS please list the files
+
+                                                                                                                             03:39 PM claude-opus-5-6
+
+✻ Sautéed for 0s · done 15:39
+
+❯ QC-HELLO say hello
+
+                                                                                                                             03:40 PM claude-opus-5-6
+● Captain, here is my reply to you.
+
+✻ Churned for 0s · done 15:40
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in vi · ? for shortcuts                                          verbose

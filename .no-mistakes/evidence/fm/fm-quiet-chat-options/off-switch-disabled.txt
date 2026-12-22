@@ -1,0 +1,45 @@
+
+  ⎿  Reloaded: 0 plugins · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+❯ QC-LS again with it off
+
+● Checking the files.
+
+● Captain, shipshape.
+
+✻ Cogitated for 0s · done 15:44
+
+❯ /plugin enable quiet-chat@skills-dir
+
+❯ /reload-plugins
+  ⎿  Reloaded: 1 plugin · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+❯ QC-LS once more with it on
+
+● Checking the files.
+
+  Listed 1 directory
+
+● Captain, there are two files here: README and notes.
+
+✻ Crunched for 0s · done 15:46
+
+❯ /plugin disable quiet-chat@skills-dir
+
+❯ /reload-plugins
+  ⎿  Reloaded: 0 plugins · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+❯ QC-LS second check with it off
+
+● Checking the files.
+
+  Listed 1 directory
+
+● Captain, there are two files here: README and notes.
+
+✻ Crunched for 0s · done 15:46
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

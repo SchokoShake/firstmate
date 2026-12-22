@@ -1,0 +1,50 @@
+  ⎿  total 24
+     drwxrwxr-x 5 paul paul 4096 Dec 22 15:27 .
+     drwxrwxr-x 8 paul paul 4096 Dec 22 15:27 ..
+     drwxrwxr-x 3 paul paul 4096 Dec 22 15:27 .agents
+     drwxrwxr-x 2 paul paul 4096 Dec 22 15:27 .claude
+     drwxrwxr-x 9 paul paul 4096 Dec 22 15:27 .git
+     -rw-rw-r-- 1 paul paul    6 Dec 22 15:27 README.md
+
+                                                                                   03:27 PM claude-sonnet-4-5
+
+✻ Worked for 0s · done 3:27 PM
+
+❯ QC2 any news?
+
+                                                                                   03:28 PM claude-sonnet-4-5
+● Captain, the PR is ready.
+
+✻ Brewed for 0s · done 3:28 PM
+
+❯ QC3 and now?
+
+                                                                                   03:28 PM claude-sonnet-4-5
+● Captain, shipshape. Also, PR 42 merged.
+
+✻ Churned for 0s · done 3:28 PM
+
+❯ QC5 start the watch
+
+● Bash(sleep 3; echo watch-finished)
+  ⎿  Running in the background (↓ to manage)
+
+                                                                                   03:28 PM claude-sonnet-4-5
+● Captain, the watch is running.
+
+✻ Worked for 0s · done 3:28 PM
+
+● Stop hook feedback
+
+                                                                                   03:28 PM claude-sonnet-4-5
+
+✻ Brewed for 0s · done 3:28 PM
+
+● Background command "Background watch QCBG" completed (exit code 0)
+
+                                                                                   03:28 PM claude-sonnet-4-5
+
+✻ Sautéed for 0s · done 3:28 PM
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in vi · ? for shortcuts  verbose

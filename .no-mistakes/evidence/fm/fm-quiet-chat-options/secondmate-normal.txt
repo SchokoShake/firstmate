@@ -1,0 +1,45 @@
+
+● Checking the files.
+
+  Listed 1 directory
+
+● Captain, there are two files here: README and notes.
+
+✻ Cogitated for 0s · done 15:43
+
+❯ QC-QUIET any news?
+
+● Captain, shipshape.
+
+✻ Baked for 0s · done 15:43
+
+❯ QC-NEWS and now?
+
+● Captain, shipshape. Also, the PR is ready.
+
+✻ Sautéed for 0s · done 15:43
+
+❯ QC-BG wait in the background
+
+  Ran 1 shell command
+
+● Captain, shipshape.
+
+✻ Sautéed for 0s · done 15:43
+
+● Background command "Wait in background" completed (exit code 0)
+
+● Captain, shipshape.
+
+✻ Brewed for 0s · done 15:44
+
+❯ QC-HELLO say hello
+
+● Captain, here is my reply to you.
+
+✻ Worked for 0s · done 15:44
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

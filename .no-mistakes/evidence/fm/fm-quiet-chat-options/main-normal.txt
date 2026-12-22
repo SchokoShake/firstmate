@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/qc-live/env/main
+
+
+❯ QC-LS please list the files
+
+● Checking the files.
+
+● Captain, there are two files here: README and notes.
+
+❯ QC-QUIET any news?
+
+❯ QC-NEWS and now?
+
+● Captain, shipshape. Also, the PR is ready.
+
+❯ QC-BG wait in the background
+
+❯ QC-HELLO say hello
+
+● Captain, here is my reply to you.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

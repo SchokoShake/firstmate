@@ -1,0 +1,10 @@
+main-normal                  tool-rows=0 timer=0 no-news=0 news=1 fm-text=1 bg-notice=0 perm=0
+worker-normal                tool-rows=2 timer=6 no-news=3 news=1 fm-text=1 bg-notice=1 perm=0
+secondmate-normal            tool-rows=2 timer=6 no-news=3 news=1 fm-text=1 bg-notice=1 perm=0
+main-ctrl-o                  tool-rows=1 timer=6 no-news=0 news=1 fm-text=1 bg-notice=1 perm=0
+main-permission              tool-rows=0 timer=0 no-news=0 news=1 fm-text=1 bg-notice=0 perm=1
+off-switch-disabled          tool-rows=2 timer=3 no-news=1 news=0 fm-text=2 bg-notice=0 perm=0
+off-switch-reenabled         tool-rows=0 timer=0 no-news=0 news=0 fm-text=2 bg-notice=0 perm=0
+reload-before                tool-rows=1 timer=1 no-news=0 news=0 fm-text=1 bg-notice=0 perm=0
+reload-after                 tool-rows=0 timer=0 no-news=0 news=0 fm-text=2 bg-notice=0 perm=0
+main-first-turn-after-start  tool-rows=0 timer=0 no-news=0 news=0 fm-text=1 bg-notice=0 perm=0

@@ -1,0 +1,14 @@
+Testing the mod in /tmp/qc/mut/quiet-chat
+
+hooks/register.test.ts:
+(pass) the main window shows only the news [23.78ms]
+(pass) a worker's window keeps every row [17.27ms]
+(fail) a second mate's window keeps every row [14.24ms]
+  AssertionError: expect(received).toEqual()
+  
+  Expected: [true, true, true, true]
+  Received: [false, false, false, true]
+
+ 2 pass
+ 1 fail
+Ran 3 tests across 1 file. [0.10s]

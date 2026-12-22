@@ -1,0 +1,11 @@
+Testing the mod in {run-worktree}/.agents/skills/quiet-chat
+
+hooks/register.test.ts:
+(pass) the main window shows only the news [33.13ms]
+(pass) a worker's window keeps every row [20.41ms]
+(pass) a second mate's window keeps every row [20.56ms]
+
+ 3 pass
+ 0 fail
+Ran 3 tests across 1 file. [0.13s]
+ok - quiet-chat quiets the main window only

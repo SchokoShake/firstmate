@@ -1,0 +1,45 @@
+
+[38;5;231m●[39m Checking the files.
+
+  [38;5;248mListed [1m1[0m[38;5;248m directory[39m
+
+[38;5;231m●[39m Captain, there are two files here: README and notes.
+
+[38;5;248m✻[39m [38;5;248mBrewed for 0s · done 15:43[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mQC-QUIET any news?[39m
+[49m
+[38;5;231m●[39m Captain, shipshape.
+
+[38;5;248m✻[39m [38;5;248mSautéed for 0s · done 15:43[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mQC-NEWS and now?[39m
+
+[38;5;231m[49m●[39m Captain, shipshape. Also, the PR is ready.
+
+[38;5;248m✻[39m [38;5;248mChurned for 0s · done 15:43[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mQC-BG wait in the background[39m
+
+[49m  [38;5;248mRan [1m1[0m[38;5;248m shell command[39m
+
+[38;5;231m●[39m Captain, shipshape.
+
+[38;5;248m✻[39m [38;5;248mChurned for 0s · done 15:43[39m
+
+[38;5;114m●[39m Background command "Wait in background" completed (exit code 0)
+
+[38;5;231m●[39m Captain, shipshape.
+
+[38;5;248m✻[39m [38;5;248mBrewed for 0s · done 15:44[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mQC-HELLO say hello[39m
+
+[38;5;231m[49m●[39m Captain, here is my reply to you.
+
+[38;5;248m✻[39m [38;5;248mWorked for 0s · done 15:44[39m
+
+[38;5;244m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7m [0m
+[38;5;244m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;248m⏸ manual mode on · ? for shortcuts[39m

@@ -1,0 +1,324 @@
+<!doctype html><html><head><meta charset="utf-8"><title>quiet-chat live check</title><style>
+body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:16px}
+h1{font-size:20px} h2{font-size:15px;margin:0 0 4px} p{margin:2px 0 6px;font-size:12px;color:#aaa} .src{font-size:11px;color:#777}
+section{border:1px solid #333;border-radius:6px;padding:10px;margin-bottom:14px;background:#181818}
+pre{background:#1e1e1e;color:#d4d4d4;font:12px/1.25 "DejaVu Sans Mono",monospace;padding:8px;overflow:hidden;white-space:pre;margin:0}
+</style></head><body><h1>quiet-chat: real Claude Code TUI in tmux, scripted local model API, disposable repos</h1><section><h2>Main firstmate window (quiet-chat on)</h2><p>Captain&#x27;s words and firstmate&#x27;s text only: no Bash rows, no timer lines, no &quot;Captain, shipshape.&quot; replies, no background-task notice.</p><pre>
+<span style="color:#d78787"> ▐</span><span style="color:#d78787;background:#000000">▛███▛█</span>   <span style="font-weight:bold">Claude Code</span> <span style="color:#a8a8a8">v2.1.355</span>
+<span style="color:#d78787">▝▜</span><span style="color:#d78787;background:#000000">█████</span><span style="color:#d78787">█▀</span>  <span style="color:#a8a8a8">Opus 5.6 · API Usage Billing</span>
+<span style="color:#d78787"> ▝▝   ▝▝ </span>  <span style="color:#a8a8a8">/tmp/qc-live/env/main</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS please list the files</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-QUIET any news?</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-NEWS and now?</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, shipshape. Also, the PR is ready.
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-BG wait in the background</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-HELLO say hello</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, here is my reply to you.
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: main-normal.txt / main-normal.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Worker window (git worktree): full view</h2><p>Same scripted turns: tool rows, timer lines, background notice and no-news replies all drawn.</p><pre>
+<span style="color:#ffffff">●</span> Checking the files.
+
+  <span style="color:#a8a8a8">Listed </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> directory</span>
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Brewed for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-QUIET any news?</span><span style="background:#303030">
+</span>
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Sautéed for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-NEWS and now?</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, shipshape. Also, the PR is ready.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Churned for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-BG wait in the background</span><span style="background:#303030">
+
+</span>  <span style="color:#a8a8a8">Ran </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> shell command</span>
+
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Churned for 0s · done 15:43</span>
+
+<span style="color:#87d787">●</span> Background command &quot;Wait in background&quot; completed (exit code 0)
+
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Brewed for 0s · done 15:44</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-HELLO say hello</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, here is my reply to you.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Worked for 0s · done 15:44</span>
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: worker-normal.txt / worker-normal.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Second mate home (.fm-secondmate-home): full view</h2><p>Same scripted turns: full view kept.</p><pre>
+<span style="color:#ffffff">●</span> Checking the files.
+
+  <span style="color:#a8a8a8">Listed </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> directory</span>
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cogitated for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-QUIET any news?</span><span style="background:#303030">
+</span>
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Baked for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-NEWS and now?</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, shipshape. Also, the PR is ready.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Sautéed for 0s · done 15:43</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-BG wait in the background</span><span style="background:#303030">
+
+</span>  <span style="color:#a8a8a8">Ran </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> shell command</span>
+
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Sautéed for 0s · done 15:43</span>
+
+<span style="color:#87d787">●</span> Background command &quot;Wait in background&quot; completed (exit code 0)
+
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Brewed for 0s · done 15:44</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-HELLO say hello</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, here is my reply to you.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Worked for 0s · done 15:44</span>
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: secondmate-normal.txt / secondmate-normal.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Main window, Ctrl+O</h2><p>Detail is back: Bash(...) rows, tool output, timer lines, &quot;Background command ... completed&quot;. The exact no-news reply stays hidden (documented).</p><pre><span style="color:#a8a8a8">  ⎿  </span>notes
+     README
+
+                                                                                                                             <span style="color:#a8a8a8">03:42 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cogitated for 0s · done 15:42</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-QUIET any news?</span><span style="background:#303030">
+
+</span>                                                                                                                             <span style="color:#a8a8a8">03:42 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Sautéed for 0s · done 15:42</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-NEWS and now?</span><span style="background:#303030">
+
+</span>                                                                                                                             <span style="color:#a8a8a8">03:42 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+<span style="color:#ffffff">●</span> Captain, shipshape. Also, the PR is ready.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cooked for 0s · done 15:42</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-BG wait in the background</span><span style="background:#303030">
+
+</span><span style="color:#87d787">●</span> <span style="font-weight:bold">Bash</span>(sleep 2; echo bg-done)
+<span style="color:#a8a8a8">  ⎿  Running in the background (↓ to manage)</span>
+
+                                                                                                                             <span style="color:#a8a8a8">03:42 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Sautéed for 0s · done 15:42</span>
+
+<span style="color:#87d787">●</span> Background command &quot;Wait in background&quot; completed (exit code 0)
+
+                                                                                                                             <span style="color:#a8a8a8">03:42 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cogitated for 0s · done 15:42</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-HELLO say hello</span><span style="background:#303030">
+
+</span>                                                                                                                             <span style="color:#a8a8a8">03:43 PM</span> <span style="color:#a8a8a8">claude-opus-5-6</span>
+<span style="color:#ffffff">●</span> Captain, here is my reply to you.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cooked for 0s · done 15:43</span>
+
+<span style="opacity:.6">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in vi · ? for shortcuts</span>                                          <span style="color:#a8a8a8">verbose</span></pre><p class="src">source: main-ctrl-o.txt / main-ctrl-o.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Main window, permission question</h2><p>The Bash permission dialog for touch is drawn in full.</p><pre>
+<span style="color:#d78787"> ▐</span><span style="color:#d78787;background:#000000">▛███▛█</span>   <span style="font-weight:bold">Claude Code</span> <span style="color:#a8a8a8">v2.1.355</span>
+<span style="color:#d78787">▝▜</span><span style="color:#d78787;background:#000000">█████</span><span style="color:#d78787">█▀</span>  <span style="color:#a8a8a8">Opus 5.6 · API Usage Billing</span>
+<span style="color:#d78787"> ▝▝   ▝▝ </span>  <span style="color:#a8a8a8">/tmp/qc-live/env/main</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS please list the files</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-QUIET any news?</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-NEWS and now?</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, shipshape. Also, the PR is ready.
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-BG wait in the background</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-HELLO say hello</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Captain, here is my reply to you.
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-PERM make a marker file</span><span style="background:#303030">
+
+</span><span style="color:#afd7ff;background:#303030">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span><span style="background:#303030"> </span><span style="color:#afd7ff;background:#303030;font-weight:bold">Bash command</span>
+ <span style="color:#a8a8a8">Create a marker file</span>
+
+<span style="color:#4e4e4e">╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+</span> touch qc-perm-file.txt
+<span style="color:#4e4e4e">╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+</span> Do you want to proceed?
+ <span style="color:#afd7ff">❯</span> <span style="color:#a8a8a8">1. </span><span style="color:#afd7ff">Yes</span>
+   <span style="color:#a8a8a8">2. </span>Yes, and always allow access to <span style="font-weight:bold">/tmp/qc-live/env/main</span> from this project
+   <span style="color:#a8a8a8">3. </span>Yes, and switch to auto mode<span style="color:#a8a8a8"> · auto mode handles these prompts for you</span>
+   <span style="color:#a8a8a8">4. </span>No
+
+ <span style="color:#a8a8a8">tab to amend · esc to cancel</span></pre><p class="src">source: main-permission.txt / main-permission.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Off switch: /plugin disable quiet-chat@skills-dir</h2><p>After closing the menu Claude Code reloads plugins; rows are drawn again, including earlier ones.</p><pre>
+<span style="color:#a8a8a8">  ⎿  </span>Reloaded: 0 plugins · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS again with it off</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, shipshape.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Cogitated for 0s · done 15:44</span>
+
+<span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/plugin enable quiet-chat@skills-dir</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/reload-plugins</span><span style="background:#303030">
+</span><span style="color:#a8a8a8">  ⎿  </span>Reloaded: 1 plugin · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS once more with it on</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+  <span style="color:#a8a8a8">Listed </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> directory</span>
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Crunched for 0s · done 15:46</span>
+
+<span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/plugin disable quiet-chat@skills-dir</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/reload-plugins</span><span style="background:#303030">
+</span><span style="color:#a8a8a8">  ⎿  </span>Reloaded: 0 plugins · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS second check with it off</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+  <span style="color:#a8a8a8">Listed </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> directory</span>
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Crunched for 0s · done 15:46</span>
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: off-switch-disabled.txt / off-switch-disabled.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>On again: /plugin enable quiet-chat@skills-dir</h2><p>Quiet again; the redraw hides the noise of earlier turns too.</p><pre>
+<span style="color:#d78787"> ▐</span><span style="color:#d78787;background:#000000">▛███▛█</span>   <span style="font-weight:bold">Claude Code</span> <span style="color:#a8a8a8">v2.1.355</span>
+<span style="color:#d78787">▝▜</span><span style="color:#d78787;background:#000000">█████</span><span style="color:#d78787">█▀</span>  <span style="color:#a8a8a8">Opus 5.6 · API Usage Billing</span>
+<span style="color:#d78787"> ▝▝   ▝▝ </span>  <span style="color:#a8a8a8">/tmp/qc-live/env/main</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS please list the files</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/plugin disable quiet-chat@skills-dir</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/reload-plugins</span><span style="background:#303030">
+</span><span style="color:#a8a8a8">  ⎿  </span>Reloaded: 0 plugins · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS again with it off</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/plugin enable quiet-chat@skills-dir</span><span style="background:#303030">
+
+</span><span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/reload-plugins</span><span style="background:#303030">
+</span><span style="color:#a8a8a8">  ⎿  </span>Reloaded: 1 plugin · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS once more with it on</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: off-switch-reenabled.txt / off-switch-reenabled.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Open session before the mod existed</h2><p>Full view: the mod is not in the repo yet.</p><pre>
+<span style="color:#d78787"> ▐</span><span style="color:#d78787;background:#000000">▛███▛█</span>   <span style="font-weight:bold">Claude Code</span> <span style="color:#a8a8a8">v2.1.355</span>
+<span style="color:#d78787">▝▜</span><span style="color:#d78787;background:#000000">█████</span><span style="color:#d78787">█▀</span>  <span style="color:#a8a8a8">Opus 5.6 · API Usage Billing</span>
+<span style="color:#d78787"> ▝▝   ▝▝ </span>  <span style="color:#a8a8a8">/tmp/qc-live/env/late</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS before the mod exists</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+  <span style="color:#a8a8a8">Listed </span><span style="color:#a8a8a8;font-weight:bold">1</span><span style="color:#a8a8a8"> directory</span>
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8">✻</span> <span style="color:#a8a8a8">Baked for 0s · done 15:47</span>
+
+                                                                                                                                  <span style="color:#a8a8a8">◐ medium · /effort</span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts · ← for agents</span></pre><p class="src">source: reload-before.txt / reload-before.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section><section><h2>Same session after adding the mod and /reload-plugins</h2><p>&quot;Reloaded: 1 plugin&quot;; the new turn and the redrawn earlier turn are quiet.</p><pre>
+<span style="color:#d78787"> ▐</span><span style="color:#d78787;background:#000000">▛███▛█</span>   <span style="font-weight:bold">Claude Code</span> <span style="color:#a8a8a8">v2.1.355</span>
+<span style="color:#d78787">▝▜</span><span style="color:#d78787;background:#000000">█████</span><span style="color:#d78787">█▀</span>  <span style="color:#a8a8a8">Opus 5.6 · API Usage Billing</span>
+<span style="color:#d78787"> ▝▝   ▝▝ </span>  <span style="color:#a8a8a8">/tmp/qc-live/env/late</span>
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS before the mod exists</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+<span style="color:#a8a8a8;background:#303030">❯</span><span style="background:#303030"> </span><span style="color:#ffffff;background:#303030">/reload-plugins</span><span style="background:#303030">
+</span><span style="color:#a8a8a8">  ⎿  </span>Reloaded: 1 plugin · 0 skills · 6 agents · 0 hooks · 0 plugin MCP servers · 0 plugin LSP servers
+
+<span style="color:#a8a8a8;background:#303030">❯ </span><span style="color:#ffffff;background:#303030">QC-LS after reload-plugins</span><span style="background:#303030">
+
+</span><span style="color:#ffffff">●</span> Checking the files.
+
+<span style="color:#ffffff">●</span> Captain, there are two files here: README and notes.
+
+                                                <span style="color:#a8a8a8">tmux focus-events off · add &#x27;set -g focus-events on&#x27; to ~/.tmux.conf and reattach for focus tracking</span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>❯ <span style="color:#1e1e1e;background:#d4d4d4"> </span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+</span>  <span style="color:#a8a8a8">⏸ manual mode on · ? for shortcuts</span></pre><p class="src">source: reload-after.txt / reload-after.ansi (tmux capture of the real Claude Code 2.1.355 TUI)</p></section></body></html>

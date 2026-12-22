@@ -1,0 +1,28 @@
+# Rows recorded in the main-window session transcript (quiet-chat on). Every hidden row is still recorded.
+user  human QC-LS please list the files
+assistant   [('text', 'Checking the files.')]
+assistant   [('tool_use', 'Bash')]
+user   [('tool_result', 'notes\nREADME')]
+assistant   [('text', 'Captain, there are two files here: README and notes.')]
+system turn_duration  None
+user  human QC-QUIET any news?
+assistant   [('text', 'Captain, shipshape.')]
+system turn_duration  None
+user  human QC-NEWS and now?
+assistant   [('text', 'Captain, shipshape. Also, the PR is ready.')]
+system turn_duration  None
+user  human QC-BG wait in the background
+assistant   [('tool_use', 'Bash')]
+user   [('tool_result', 'Command running in background with ID: bhwat4a3w. Output is being writ')]
+assistant   [('text', 'Captain, shipshape.')]
+system turn_duration  None
+user  task-notification <task-notification> <task-id>bhwat4a3w</task-id> <tool-use-id>toolu_bg</tool-use-id> <output-file>/tmp/claude-1001/-tmp-qc-live-env-main/c0a4fb07-3608-444c-9e3a
+assistant   [('text', 'Captain, shipshape.')]
+system turn_duration  None
+user  human QC-HELLO say hello
+assistant   [('text', 'Captain, here is my reply to you.')]
+system turn_duration  None
+user  human QC-PERM make a marker file
+assistant   [('tool_use', 'Bash')]
+user   [('tool_result', "The user doesn't want to proceed with this tool use. The tool use was ")]
+user   [('text', '[Request interrupted by user for tool use]')]

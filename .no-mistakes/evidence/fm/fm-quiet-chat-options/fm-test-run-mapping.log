@@ -1,0 +1,6 @@
+$ bin/fm-test-run.sh --list --changed --base 316b904 | grep quiet
+25:tests/fm-quiet-chat.test.sh
+$ bin/fm-test-run.sh --check-coverage
+comm: file 2 is not in sorted order
+comm: input is not in sorted order
+exit=0

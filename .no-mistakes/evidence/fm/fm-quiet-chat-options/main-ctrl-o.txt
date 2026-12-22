@@ -1,0 +1,45 @@
+  ⎿  notes
+     README
+
+                                                                                                                             03:42 PM claude-opus-5-6
+● Captain, there are two files here: README and notes.
+
+✻ Cogitated for 0s · done 15:42
+
+❯ QC-QUIET any news?
+
+                                                                                                                             03:42 PM claude-opus-5-6
+
+✻ Sautéed for 0s · done 15:42
+
+❯ QC-NEWS and now?
+
+                                                                                                                             03:42 PM claude-opus-5-6
+● Captain, shipshape. Also, the PR is ready.
+
+✻ Cooked for 0s · done 15:42
+
+❯ QC-BG wait in the background
+
+● Bash(sleep 2; echo bg-done)
+  ⎿  Running in the background (↓ to manage)
+
+                                                                                                                             03:42 PM claude-opus-5-6
+
+✻ Sautéed for 0s · done 15:42
+
+● Background command "Wait in background" completed (exit code 0)
+
+                                                                                                                             03:42 PM claude-opus-5-6
+
+✻ Cogitated for 0s · done 15:42
+
+❯ QC-HELLO say hello
+
+                                                                                                                             03:43 PM claude-opus-5-6
+● Captain, here is my reply to you.
+
+✻ Cooked for 0s · done 15:43
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in vi · ? for shortcuts                                          verbose
