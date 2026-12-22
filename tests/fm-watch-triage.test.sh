@@ -3324,19 +3324,23 @@ test_busy_wedge_check_progress_absorbed_except_in_away_mode() {
   pass "a long busy turn with proven worktree progress is absorbed, while away mode escalates it and the first check after it compares afresh"
 }
 
-# repeat_round <dir> <window> <wake|quiet> <what> <pane-text> [env...]: one watcher
+# repeat_round <dir> <window> <wake|quiet|redrawn> <what> <pane-text> [env...]: one watcher
 # cycle that sees <pane-text> as a settled screen, then acknowledges it.
+# redrawn is quiet, but the first poll sees <pane-text> replace the previous screen.
 repeat_round() {
-  local dir=$1 window=$2 want=$3 what=$4 text=$5 pid
+  local dir=$1 window=$2 want=$3 what=$4 text=$5 seen=$5 polls=30 pid
   shift 5
+  if [ "$want" = redrawn ]; then
+    seen=$(cat "$dir/pane.txt"); want=quiet; polls=60
+  fi
   printf '%s' "$text" > "$dir/pane.txt"
-  prime_stale_hash "$dir/state" "$window" "$text"
+  prime_stale_hash "$dir/state" "$window" "$seen"
   : > "$dir/watch.out"
   run_watch_case "$dir/state" "$dir/fakebin" "$dir/watch.out" "$window" "$dir/pane.txt" "$@"
   pid=$!
   if [ "$want" = wake ]; then
     wait_for_exit "$pid" 40 || fail "$what did not wake firstmate"
-  elif ! wait_live "$pid" 30; then
+  elif ! wait_live "$pid" "$polls"; then
     reap "$pid"; fail "$what woke firstmate: $(cat "$dir/watch.out")"
   else
     reap "$pid"
@@ -3383,7 +3387,9 @@ test_unabsorbed_declared_wait_reported_once_per_state() {
   prime_status_seen "$state" "$state/gatewait.status"
   repeat_round "$dir" "$window" wake "a gate under a declared wait" 'gate 12:00' "$gate" FM_FAKE_TMUX_CURRENT_COMMAND=grok
   age_file 600 "$state/.paused-rechecked-$key"
-  repeat_round "$dir" "$window" quiet "the same gate on a redrawn screen" 'gate 12:20' "$gate" FM_FAKE_TMUX_CURRENT_COMMAND=grok
+  repeat_round "$dir" "$window" redrawn "the same gate on a redrawn screen" 'gate 12:20' "$gate" FM_FAKE_TMUX_CURRENT_COMMAND=grok
+  grep -F "absorbed non-terminal stale (declared wait, unchanged" "$state/.watch-triage.log" >/dev/null \
+    || fail "the redrawn gate never settled into a stale poll: $(cat "$state/.watch-triage.log" 2>/dev/null)"
   age_file 600 "$state/.paused-rechecked-$key"
   repeat_round "$dir" "$window" wake "a run that failed under the same declared wait" 'gate 12:40' \
     'FM_FAKE_CREW_STATE=state: failed · source: run-step · run failed' FM_FAKE_TMUX_CURRENT_COMMAND=grok
