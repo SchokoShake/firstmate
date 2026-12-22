@@ -1,0 +1,43 @@
+===== base: scaffold a no-mistakes ship brief and fill it with sed s/{TASK}/.../g =====
+scaffold exit=0
+{TASK} occurrences before fill: 2
+task text occurrences after the global fill: 2
+--- lines carrying the task text after fill:
+4:Fix the display of the tour list.
+7:**HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `Fix the display of the tour list.` later.
+--- task section as the worker reads it:
+# Task
+Fix the display of the tour list.
+
+# Herdr lifecycle declaration - NOT ENABLED
+**HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `Fix the display of the tour list.` later.
+
+===== head: scaffold a no-mistakes ship brief and fill it with sed s/{TASK}/.../g =====
+scaffold exit=0
+{TASK} occurrences before fill: 1
+task text occurrences after the global fill: 1
+--- lines carrying the task text after fill:
+5:Fix the display of the tour list.
+--- task section as the worker reads it:
+# Task
+## Captain's request and accepted behaviour
+Fix the display of the tour list.
+
+## Firstmate's interpretation
+This section gives firstmate's reading of the request. You may challenge it with a reason.
+
+# Herdr lifecycle declaration - NOT ENABLED
+**HARD SAFETY GATE:** this scaffold cannot inspect the task text added later.
+
+===== head: scout scaffold has the same split =====
+scaffold exit=0
+# Task
+## Captain's request and accepted behaviour
+{TASK}
+
+## Firstmate's interpretation
+This section gives firstmate's reading of the request. You may challenge it with a reason.
+
+===== head: worker standards that reintroduce a second {TASK} slot are refused =====
+error: the scaffold must contain exactly one {TASK} slot; check the worker standards and other inputs
+exit=1 brief written: no

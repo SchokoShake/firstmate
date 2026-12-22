@@ -1,0 +1,59 @@
+--- setup: one worker on a new-format filled brief, one on a legacy saved brief
+
+$ $ROOT/bin/fm-brief.sh n1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/n1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh n1 $LAB/proj --mode no-mistakes --yolo off
+spawned n1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-n1 worktree=$LAB/pool/1/proj
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh g1 $LAB/proj --mode no-mistakes --yolo off
+spawned g1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-g1 worktree=$LAB/pool/2/proj
+[exit 0]
+  observed: record=published  worker launches so far=2  windows=[w0 pane_cmd=bash;fm-n1 pane_cmd=claude;fm-g1 pane_cmd=claude;]
+
+--- 4.1 relaunch a running worker on its new-format saved brief
+
+$ $ROOT/bin/fm-control.sh n1 relaunch --note context window full; continue from the last commit
+relaunched n1 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-n1 worktree=$LAB/pool/1/proj
+[exit 0]
+  observed: record=published  worker launches so far=3  windows=[w0 pane_cmd=bash;fm-n1 pane_cmd=claude;fm-g1 pane_cmd=claude;]
+  CHECK PASS: relaunch succeeded and a replacement worker launched
+  CHECK PASS: the brief kept both sections after the relaunch note
+
+--- 4.2 relaunch a running worker on a legacy saved brief (no launch record)
+
+$ $ROOT/bin/fm-control.sh g1 relaunch --note harness upgrade
+relaunched g1 harness=claude from=claude model=default effort=default backend=tmux endpoint=firstmate:fm-g1 worktree=$LAB/pool/2/proj
+[exit 0]
+  observed: record=published  worker launches so far=4  windows=[w0 pane_cmd=bash;fm-n1 pane_cmd=claude;fm-g1 pane_cmd=claude;]
+  CHECK PASS: legacy relaunch succeeded
+
+--- 4.3 the coordinator breaks the instructions of a running worker, then relaunches it
+  (a journal from the earlier successful relaunch exists: v1 task=n1 phase=complete action=relaunch ts=2026-12-22T13:42:28Z backend=tmux endpoint=firstmate:fm-n1 worktree=/tmp/fm)
+
+$ $ROOT/bin/fm-control.sh n1 relaunch --note x
+error: $LAB/fmhome/data/n1/brief.md: unfilled {TASK}
+error: refusing to relaunch task n1 before anything is stopped, noted or reopened: its instructions at $LAB/fmhome/data/n1/brief.md fail the launch check, so fix them first
+[exit 1]
+  observed: record=published  worker launches so far=4  windows=[w0 pane_cmd=bash;fm-n1 pane_cmd=claude;fm-g1 pane_cmd=claude;]
+  CHECK PASS: unfilled: relaunch refused before stopping anything
+  CHECK PASS: unfilled: the running worker is still running (no stop, no replacement)
+  CHECK PASS: unfilled: durable record untouched
+  CHECK PASS: unfilled: instructions untouched (no note appended)
+  CHECK PASS: unfilled: the transaction journal is unchanged by the refusal
+  (a journal from the earlier successful relaunch exists: v1 task=n1 phase=complete action=relaunch ts=2026-12-22T13:42:28Z backend=tmux endpoint=firstmate:fm-n1 worktree=/tmp/fm)
+
+$ $ROOT/bin/fm-control.sh n1 relaunch --note x
+error: $LAB/fmhome/data/n1/brief.md: missing, duplicate or misplaced request or interpretation section
+error: refusing to relaunch task n1 before anything is stopped, noted or reopened: its instructions at $LAB/fmhome/data/n1/brief.md fail the launch check, so fix them first
+[exit 1]
+  observed: record=published  worker launches so far=4  windows=[w0 pane_cmd=bash;fm-n1 pane_cmd=claude;fm-g1 pane_cmd=claude;]
+  CHECK PASS: duplicate-interpretation: relaunch refused before stopping anything
+  CHECK PASS: duplicate-interpretation: the running worker is still running (no stop, no replacement)
+  CHECK PASS: duplicate-interpretation: durable record untouched
+  CHECK PASS: duplicate-interpretation: instructions untouched (no note appended)
+  CHECK PASS: duplicate-interpretation: the transaction journal is unchanged by the refusal
+
+relaunch checks failed: 0

@@ -1,0 +1,4 @@
+spawned h1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-h1 worktree=/tmp/fmlive-lab.RaGUNW/pool/1/proj
+worker appends exactly what its brief says: done: implementation committed, ready for validation
+$ fm-crew-state.sh h1
+state: done · source: status-log · implementation committed, ready for validation

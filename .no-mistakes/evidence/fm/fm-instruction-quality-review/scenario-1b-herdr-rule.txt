@@ -1,0 +1,9 @@
+fm-brief.sh <id> proj --mode no-mistakes  -> exit=0 {TASK}=1 herdr-heading="# Herdr lifecycle declaration - NOT ENABLED" split=ok
+fm-brief.sh <id> proj --mode no-mistakes --herdr-lab -> exit=0 {TASK}=1 herdr-heading="# Herdr isolation - HARD SAFETY CONTRACT" split=ok
+fm-brief.sh <id> proj --scout  -> exit=0 {TASK}=1 herdr-heading="# Herdr lifecycle declaration - NOT ENABLED" split=ok
+fm-brief.sh <id> proj --scout --herdr-lab -> exit=0 {TASK}=1 herdr-heading="# Herdr isolation - HARD SAFETY CONTRACT" split=ok
+NOT ENABLED gate text (head):
+$LAB/data/h29975/brief.md:# Herdr lifecycle declaration - NOT ENABLED
+$LAB/data/h29975/brief.md-**HARD SAFETY GATE:** this scaffold cannot inspect the task text added later.
+$LAB/data/h29975/brief.md-If the task will start, stop, delete, restart, profile, or otherwise drive Herdr lifecycle behavior, stop and regenerate the brief with `--herdr-lab` before dispatch.
+$LAB/data/h3292/brief.md:# Herdr lifecycle declaration - NOT ENABLED

@@ -1,0 +1,130 @@
+===== base: no-mistakes brief Definition of done (start) =====
+# Definition of done
+Delivery contract: mode=no-mistakes
+The task is complete only when committed on your branch.
+When you believe it is complete, append `done: {summary}` to the status file and stop.
+Firstmate will then instruct you to run /no-mistakes to validate and ship a PR.
+
+You drive no-mistakes by responding to its gates, not by implementing fixes.
+124:After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), append `done: PR {url} checks green` and stop. You are finished.
+
+===== head: no-mistakes brief, CI present =====
+scaffold exit=0
+# Definition of done
+Delivery contract: mode=no-mistakes
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.
+Before starting validation, confirm checks apply to this repository and target branch.
+If CI is absent, uncertain, entirely skipped or unexpectedly fails to register, stop and report `needs-decision:` for firstmate to confirm the gate and local evidence.
+Never infer a skip from an empty check list or wait indefinitely.
+Pending, missing or failed required checks block delivery.
+When /no-mistakes confirms the current PR head passed its checks, report the PR and stop without waiting for merge.
+Use `done: PR {url} checks green` only if all checks ran and passed.
+If only optional checks were skipped, use `done: PR {url} passed {names}, skipped {names}` and never call skipped checks green.
+
+You drive no-mistakes by responding to its gates, not by implementing fixes.
+--- 'done: {summary}' lines: 0
+
+===== head: no-mistakes brief, --ci-absent "Run bin/fm-test-run.sh --changed and the full local suite on the final PR head" =====
+scaffold exit=0
+# Definition of done
+Delivery contract: mode=no-mistakes
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.
+Firstmate confirmed no CI for this repository and target branch.
+Use `--skip=ci` for this run only and verify the final PR head locally as approved below.
+Run bin/fm-test-run.sh --changed and the full local suite on the final PR head
+If the target or checks differ, stop and report `needs-decision:` before proceeding.
+Required checks always block delivery until they pass.
+Once the remaining pipeline passes, the PR is open and local verification passes, append `done: PR {url} CI absent, skipped - local verification passed: {evidence}` and stop.
+
+You drive no-mistakes by responding to its gates, not by implementing fixes.
+--- lines mentioning 'green' anywhere in the no-CI brief: 0
+
+===== head: --ci-absent refusals =====
+error: --ci-absent requires approved local evidence for no-mistakes
+blank evidence exit=1 written=no
+error: --ci-absent requires approved local evidence for no-mistakes
+direct-PR exit=1 written=no
+error: --ci-absent requires approved local evidence for no-mistakes
+local-only exit=1 written=no
+error: --validation-step accepts only --ci-absent <local-evidence>
+--validation-step with --mode exit=1
+
+===== head: promoted scout gets the same handoff =====
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+promoted p1 to ship mode=no-mistakes yolo=off (teardown protection restored)
+next: FM_HOME=/tmp/fmlive-finish.9GeKOO/head bin/fm-send.sh fm-p1 '<ship instructions for mode=no-mistakes: review scratch state with git status and git log; reset to a clean default-branch base; carry over only intended fix changes; create branch fm/p1; search open PRs and remote branches for work by others on the same problem (needs-decision on an overlap, never a competing PR); implement; repeat that search just before delivering; give the PR body the Decisions section that {run-worktree}/bin/fm-brief.sh --pr-decisions --mode no-mistakes prints; follow the handoff printed by {run-worktree}/bin/fm-brief.sh --validation-step>'
+promote exit=0
+$ fm-brief.sh --validation-step
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.
+Before starting validation, confirm checks apply to this repository and target branch.
+If CI is absent, uncertain, entirely skipped or unexpectedly fails to register, stop and report `needs-decision:` for firstmate to confirm the gate and local evidence.
+Never infer a skip from an empty check list or wait indefinitely.
+Pending, missing or failed required checks block delivery.
+When /no-mistakes confirms the current PR head passed its checks, report the PR and stop without waiting for merge.
+Use `done: PR {url} checks green` only if all checks ran and passed.
+If only optional checks were skipped, use `done: PR {url} passed {names}, skipped {names}` and never call skipped checks green.
+exit=0
+$ fm-brief.sh --validation-step --ci-absent 'run local tests'
+After committing, append `done: implementation committed, ready for validation` and stop for firstmate.
+This is an intermediate handoff.
+Firstmate will then instruct you to run /no-mistakes on this branch.
+Firstmate confirmed no CI for this repository and target branch.
+Use `--skip=ci` for this run only and verify the final PR head locally as approved below.
+run local tests
+If the target or checks differ, stop and report `needs-decision:` before proceeding.
+Required checks always block delivery until they pass.
+Once the remaining pipeline passes, the PR is open and local verification passes, append `done: PR {url} CI absent, skipped - local verification passed: {evidence}` and stop.
+exit=0
+
+===== public PR text unchanged: --pr-decisions direct-PR (and stack) base vs head =====
+--pr-decisions --mode direct-PR: identical
+--pr-decisions --mode direct-PR --stack: identical
+--pr-decisions --mode no-mistakes diff base->head (only when to insert):
+17c17
+< When /no-mistakes reports CI green, and before your `done:` line, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+---
+> Before reporting the PR ready, read the body with `gh pr view <PR url> --json body --template '{{.body}}' > <file>`, insert the section directly after its `## What Changed` section (at the top if there is none), and write it back with `gh pr edit <PR url> --body-file <file>`; use plain gh for both, because gh-axi escapes the body.
+
+===== direct-PR and local-only briefs: whole-brief diff base->head =====
+--- direct-PR:
+3a4
+> ## Captain's request and accepted behaviour
+5a7,9
+> ## Firstmate's interpretation
+> This section gives firstmate's reading of the request. You may challenge it with a reason.
+> 
+7c11
+< **HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `{TASK}` later.
+---
+> **HARD SAFETY GATE:** this scaffold cannot inspect the task text added later.
+41c45
+<    `echo "{state}: {one short line}" >> '/tmp/fmlive-finish.9GeKOO/base/state/d-direct-PR.status'`
+---
+>    `echo "{state}: {one short line}" >> '/tmp/fmlive-finish.9GeKOO/head/state/d-direct-PR.status'`
+--- local-only:
+3a4
+> ## Captain's request and accepted behaviour
+5a7,9
+> ## Firstmate's interpretation
+> This section gives firstmate's reading of the request. You may challenge it with a reason.
+> 
+7c11
+< **HARD SAFETY GATE:** this scaffold cannot inspect the task text that replaces `{TASK}` later.
+---
+> **HARD SAFETY GATE:** this scaffold cannot inspect the task text added later.
+41c45
+<    `echo "{state}: {one short line}" >> '/tmp/fmlive-finish.9GeKOO/base/state/d-local-only.status'`
+---
+>    `echo "{state}: {one short line}" >> '/tmp/fmlive-finish.9GeKOO/head/state/d-local-only.status'`

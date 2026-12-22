@@ -1,0 +1,40 @@
+spawned w1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-w1 worktree=/tmp/fmlive-lab.UXZbyA/pool/1/proj
+worker w1 in proj on branch fm/w1 at 0e044b97; window: fm-w1 pane_cmd=claude
+
+--- 6.1 checks never registered: no-mistakes reports 'no CI checks reported - still monitoring'
+  [base] state: done · source: run-step · checks green: PR ready for review (still monitoring for merge/close) 
+  CHECK PASS: base reproduces the bug: absence of checks reported as green
+  [head] state: done · source: run-step · no CI checks reported (still monitoring for merge/close) 
+  CHECK PASS: head: done, names missing checks, never green
+
+--- 6.2 same, worker stopped with needs-decision about CI that did not register
+  [base] state: done · source: run-step · checks green: PR ready for review (still monitoring for merge/close) · status-log superseded (run done) 
+  CHECK PASS: base reproduces the bug: open decision shown as stale/done
+  [head] state: parked · source: run-step · no CI checks reported (still monitoring for merge/close), awaiting decision: CI did not register for PR https://github.com/o/r/pull/2 
+  CHECK PASS: head: parked on the open decision, not superseded
+
+--- 6.3 checks still registering ('no CI checks reported yet') with the same open decision
+  [head] state: parked · source: run-step · validating (running), awaiting decision: CI did not register for PR https://github.com/o/r/pull/2 
+  CHECK PASS: head: parked on the open decision during the wait window
+  [head] state: working · source: run-step · validating (running) 
+  CHECK PASS: head: a stale green line cannot claim ready while checks have not registered
+
+--- 6.4 optional checks skipped: worker reports 'passed lint, test, skipped e2e' while the ci log is unreadable
+  [head] state: done · source: status-log · PR https://github.com/o/r/pull/2 passed lint, test, skipped e2e · run still monitoring PR 
+  CHECK PASS: head: worker's partial-skip report reads done and keeps the skips, never green
+
+--- 6.5 authorized no-CI run (--skip=ci) finished: outcome passed-with-skips, ci step skipped, PR still open
+  [base] state: done · source: run-step · run passed-with-skips: PR merged/closed 
+  CHECK PASS: base reproduces the bug: claims the open PR merged/closed
+  [head] state: done · source: run-step · run passed-with-skips with the ci step skipped: checks and merge state not monitored 
+  CHECK PASS: head: done with ci skipped, claims neither merge nor green
+  [head] state: parked · source: run-step · run passed-with-skips with the ci step skipped: checks and merge state not monitored, awaiting decision: local verification failed on the final PR head 
+  CHECK PASS: head: open decision after the skipped-CI run stays parked
+  [head] state: blocked · source: run-step · run passed-with-skips with the ci step skipped: checks and merge state not monitored, blocked: local verification failed on the final PR head 
+  CHECK PASS: head: local-verification blocker after the skipped-CI run stays blocked
+
+--- 6.6 positive control: checks really passed
+  [head] state: done · source: run-step · checks green: PR ready for review (still monitoring for merge/close) 
+  CHECK PASS: head: real pass still reads checks green
+
+crew-state checks failed: 0

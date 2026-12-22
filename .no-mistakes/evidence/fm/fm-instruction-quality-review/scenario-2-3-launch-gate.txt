@@ -1,0 +1,156 @@
+################ Scenario 2: launch check on fresh briefs ################
+
+--- 2.0 BEFORE (base fm-brief + base fm-spawn): an unfilled scaffold launches a worker on the marker
+
+$ /tmp/fmlive-base/bin/fm-brief.sh b0 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/b0/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ /tmp/fmlive-base/bin/fm-spawn.sh b0 $LAB/proj --mode no-mistakes --yolo off
+spawned b0 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-b0 worktree=$LAB/pool/1/proj
+[exit 0]
+  observed: record=published  worker launches so far=1  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;]
+  CHECK PASS: base reproduces the bug: worker launched on an unfilled brief
+
+--- 2.1 head: unfilled scaffold is refused
+
+$ $ROOT/bin/fm-brief.sh u1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/u1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh u1 $LAB/proj --mode no-mistakes --yolo off
+error: $LAB/fmhome/data/u1/brief.md: unfilled {TASK}
+[exit 1]
+  observed: record=none  worker launches so far=1  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;]
+  CHECK PASS: refusal names the unfilled slot
+  CHECK PASS: no record, no window, no worker
+
+$ $ROOT/bin/fm-spawn.sh u1 $LAB/proj --mode no-mistakes --yolo off --redispatch
+error: $LAB/fmhome/data/u1/brief.md: unfilled {TASK}
+[exit 1]
+  CHECK PASS: --redispatch still refuses an unfilled request
+
+--- 2.2 head: captain request left blank, coordinator notes filled
+
+$ $ROOT/bin/fm-brief.sh e1 proj --scout
+scaffolded: $LAB/fmhome/data/e1/brief.md (scout; replace {TASK})
+[exit 0]
+    | # Task
+    | ## Captain's request and accepted behaviour
+    |    
+    | 
+    | ## Firstmate's interpretation
+    | I think this is a CSS regression in the list view.
+    | This section gives firstmate's reading of the request. You may challenge it with a reason.
+    | 
+    | # Herdr lifecycle declaration - NOT ENABLED
+
+$ $ROOT/bin/fm-spawn.sh e1 $LAB/proj --scout
+error: $LAB/fmhome/data/e1/brief.md: empty request
+[exit 1]
+  observed: record=none  worker launches so far=1  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;]
+  CHECK PASS: blank request refused even with coordinator notes
+
+--- 2.3 head: coordinator deletes the interpretation heading (separation skipped)
+
+$ $ROOT/bin/fm-brief.sh m1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/m1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh m1 $LAB/proj --mode no-mistakes --yolo off
+error: $LAB/fmhome/data/m1/brief.md: missing, duplicate or misplaced request or interpretation section
+[exit 1]
+  observed: record=none  worker launches so far=1  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;]
+  CHECK PASS: missing interpretation section refused
+
+--- 2.4 head: a second request heading pasted in (duplicated task)
+
+$ $ROOT/bin/fm-brief.sh d1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/d1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh d1 $LAB/proj --mode no-mistakes --yolo off
+error: $LAB/fmhome/data/d1/brief.md: missing, duplicate or misplaced request or interpretation section
+[exit 1]
+  observed: record=none  worker launches so far=1  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;]
+  CHECK PASS: duplicate request section refused
+
+--- 2.5 head: properly filled brief launches, worker reads both sections
+
+$ $ROOT/bin/fm-brief.sh ok1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/ok1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-spawn.sh ok1 $LAB/proj --mode no-mistakes --yolo off
+spawned ok1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-ok1 worktree=$LAB/pool/2/proj
+[exit 0]
+  observed: record=published  worker launches so far=2  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;]
+  CHECK PASS: worker launched
+  worker launch prompt: # Task ## Captain's request and accepted behaviour Fix the display of the tour list; the captain accepted hiding empty tours.  ## Firstmate's interpretation This section gives firstmate's reading of the request. You may challenge it with a reason. Likely cause: the list filter drops tours with zero stops.  
+  CHECK PASS: launch record closed after dispatch
+
+################ Scenario 3: reused task id / stale brief ################
+
+--- 3.1 record retired after a dispatch; same-id fresh spawn
+
+$ $ROOT/bin/fm-control.sh ok1 exit
+error: exit-delivered ok1 interrupt=delivered verified=agent-alive cancel=unconfirmed exit-command=delivered agent-state=alive exit=unconfirmed; the agent did not stop within 10s
+[exit 1]
+
+$ $ROOT/bin/fm-spawn.sh ok1 $LAB/proj --mode no-mistakes --yolo off
+error: stale brief or wrong task kind for ok1; use a new task id for new work, or relaunch or --redispatch the recorded task
+[exit 1]
+  observed: record=none  worker launches so far=2  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;]
+  CHECK PASS: used brief is refused as stale
+
+$ $ROOT/bin/fm-spawn.sh ok1 $LAB/proj --mode no-mistakes --yolo off --redispatch
+spawned ok1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-ok1 worktree=$LAB/pool/3/proj
+[exit 0]
+  observed: record=published  worker launches so far=3  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;]
+  CHECK PASS: deliberate --redispatch spawns the recorded task afresh
+
+$ $ROOT/bin/fm-spawn.sh ok1=$LAB/proj --harness claude --mode no-mistakes --yolo off --redispatch
+error: --redispatch is single-task only; redispatch each task explicitly
+[exit 1]
+  CHECK PASS: batch --redispatch refused
+
+--- 3.2 filled, never dispatched; coordinator re-runs the scaffold for the same id without --mode
+
+$ $ROOT/bin/fm-brief.sh r1 proj --mode no-mistakes
+scaffolded: $LAB/fmhome/data/r1/brief.md (ship, mode=no-mistakes; replace {TASK})
+[exit 0]
+
+$ $ROOT/bin/fm-brief.sh r1 proj
+error: $LAB/fmhome/data/r1/brief.md already exists; choose a fresh task id for new work
+[exit 1]
+  CHECK PASS: overwrite refused and saved brief untouched
+
+$ $ROOT/bin/fm-spawn.sh r1 $LAB/proj --mode no-mistakes --yolo off
+error: stale brief or wrong task kind for r1; use a new task id for new work, or relaunch or --redispatch the recorded task
+[exit 1]
+  observed: record=none  worker launches so far=3  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;]
+  CHECK PASS: the old brief is no longer launchable as fresh work
+
+--- 3.3 legacy saved brief (no launch record) of an already completed task
+
+$ $ROOT/bin/fm-spawn.sh c1 $LAB/proj --mode no-mistakes --yolo off
+error: stale brief for completed task c1 in $LAB/fmhome/data/done-archive.md; choose a fresh task id
+[exit 1]
+  observed: record=none  worker launches so far=3  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;]
+  CHECK PASS: completed task id refused
+
+--- 3.4 saved briefs stay valid: legacy hand-written brief and a base-era scaffold filled globally
+
+$ $ROOT/bin/fm-spawn.sh l1 $LAB/proj --mode no-mistakes --yolo off
+spawned l1 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-l1 worktree=$LAB/pool/4/proj
+[exit 0]
+  observed: record=published  worker launches so far=4  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;fm-l1 pane_cmd=claude;]
+  CHECK PASS: legacy brief launches
+
+$ $ROOT/bin/fm-spawn.sh l2 $LAB/proj --mode no-mistakes --yolo off
+spawned l2 harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-l2 worktree=$LAB/pool/5/proj
+[exit 0]
+  observed: record=published  worker launches so far=5  windows=[w0 pane_cmd=bash;fm-b0 pane_cmd=claude;fm-ok1 pane_cmd=claude;fm-l1 pane_cmd=claude;fm-l2 pane_cmd=claude;]
+  CHECK PASS: base-era scaffold (filled) launches
+
+launch-gate checks failed: 0

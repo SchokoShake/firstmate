@@ -1,0 +1,14 @@
+ok - fm-spawn: a ship spawn requires a valid explicit mode and yolo before anything is created
+ok - fm-spawn: scout and secondmate spawns refuse ship delivery flags
+ok - fm-spawn: require a fresh, filled request or a deliberate redispatch while accepting saved briefs
+ok - fm-spawn: the brief's recorded mode and the spawn's explicit mode must agree
+ok - fm-spawn: a rigor downgrade against the registered posture is announced, never blocked
+ok - fm-spawn: a direct-PR brief without the Lookout review on a +lookout-review project is announced, never blocked
+ok - fm-spawn: a scout spawn resolves no delivery posture from the registry
+ok - fm-promote: promotion requires the delivery contract and records it exactly once
+ok - fm-promote: a PR-based promotion points the worker at the PR Decisions section
+ok - fm-promote: a --lookout-review promotion points the worker at the review step, only in direct-PR
+ok - fm-project-mode: the conditional policy is accepted, mapped for mechanical callers, and readable raw
+ok - fm-project-mode: +lookout-review is an independent posture flag read through --lookout-review
+# all fm-task-delivery tests passed
+exit=0 seconds=5
