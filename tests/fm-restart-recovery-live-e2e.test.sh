@@ -18,11 +18,14 @@
 # command, that printed command is run as printed, and the revived worker must
 # answer, under its original session id, with the token in a form its
 # conversation never contained. Any other answer fails.
+# The revived worker's conversation is then compacted, and Claude Code must hand
+# it the reminder to reread its brief that bin/fm-spawn.sh registers. Whether the
+# small model then rereads is never checked, because that is the model's.
 # The private server is killed on any exit, and the run removes the
 # conversation files Claude Code wrote for the scratch worktree.
 #
-# Cost: three short turns on a small model (FM_RESTART_RECOVERY_LIVE_MODEL,
-# default haiku).
+# Cost: three short turns and one compaction on a small model
+# (FM_RESTART_RECOVERY_LIVE_MODEL, default haiku).
 #
 # Opt in with FM_RESTART_RECOVERY_LIVE=1. Run it after every Claude Code update
 # and before refreshing docs/verification/runtime-backends.md "Restart recovery".
@@ -197,6 +200,11 @@ replies() {
     "$(record_get transcript)" 2>/dev/null
 }
 answered() { replies | grep -F -- "$ANSWER" >/dev/null; }
+compaction_reminder() {
+  jq -r 'select(.attachment.hookName? == "SessionStart:compact") | .attachment.content // empty' \
+    "$TRANSCRIPT" 2>/dev/null | grep -F -- "$HOME_DIR/data/$ID/brief.md"
+}
+reminded() { compaction_reminder >/dev/null; }
 server_gone() { ! "$REAL_TMUX" -L "$SOCKET" list-sessions >/dev/null 2>&1; }
 
 explain_stall() {  # <what>
@@ -272,5 +280,12 @@ out=$(fm_env "$ROOT/bin/fm-send.sh" "$ID" "Reply with only the token you were as
   || die "the question could not be sent:"$'\n'"$out"
 wait_for 120 answered || die "the revived worker did not recall the token from its conversation; its replies were:"$'\n'"$(replies)"$'\n'"Screen:"$'\n'"$(screen)"
 pass "claude $VERSION: the revived worker answers from its original conversation $SID"
+
+# --- 4. after a compaction it is told to reread its brief ---------------------------
+
+out=$(fm_env "$ROOT/bin/fm-send.sh" "$ID" "/compact" 2>&1) || die "the compaction could not be requested:"$'\n'"$out"
+wait_for 120 reminded || explain_stall "Claude Code compacted no conversation, or did not hand the worker the reminder to reread its brief"
+echo "# reminder: $(compaction_reminder | sed "s#$HOME_DIR#<home>#g")"
+pass "claude $VERSION: the compacted worker is told to reread its brief"
 
 echo "# all fm-restart-recovery live tests passed"

@@ -32,14 +32,16 @@
 #      (fm_agent_view_settings_json): GOTMPDIR, the prompt-suggestion switch,
 #      TRACEPARENT (the empty string when trace context is off, because a
 #      setting can override a variable but cannot unset one), and
-#      FM_AGENT_VIEW_TASK, the marker every pilot hook is gated on
-#      (fm_agent_view_hook_gate). The agent view itself fires the worktree's
-#      SessionStart and SessionEnd hooks from processes that are not the worker,
-#      without that marker, so an ungated hook would mark the task idle and
-#      retire its presence row behind firstmate's back. The settings survive a
-#      stop and a resume. Every client the pilot types into a worker's window
-#      (fm_agent_view_client_line) drops the window's tmux identity and Cursor
-#      markers, because that client may be the one that starts the service.
+#      FM_AGENT_VIEW_TASK, the marker every pilot busy-state hook is gated on
+#      (fm_agent_view_hook_gate; the compaction reminder checks GOTMPDIR
+#      instead, as an ordinary worker's does). The agent view itself fires the
+#      worktree's SessionStart and SessionEnd hooks from processes that are not
+#      the worker, without that marker, so an ungated hook would mark the task
+#      idle and retire its presence row behind firstmate's back. The settings
+#      survive a stop and a resume. Every client the pilot types into a
+#      worker's window (fm_agent_view_client_line) drops the window's tmux
+#      identity and Cursor markers, because that client may be the one that
+#      starts the service.
 #      The service itself runs in the home directory and its idle pty hosts
 #      under /tmp/cc-daemon-<uid>/; only the pty host running a session takes
 #      that session's working directory. In a worker's worktree, teardown's

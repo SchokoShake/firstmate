@@ -119,7 +119,7 @@ The task record keeps the session id as `agent_view_id=`.
 A pilot worker differs from an ordinary Claude Code worker in five ways:
 
 - Its environment - the Go build temp directory, the trace carrier, prompt suggestions off, and a pilot marker naming the task - rides the session's own settings, because the background service rather than the window's shell starts the session, and the settings survive a stop and resume.
-  Its Claude Code hooks act only when that marker names the task, because the agent view and every viewer fire session hooks of their own.
+  Its Claude Code hooks act only when that environment names the task, because the agent view and every viewer fire session hooks of their own.
 - Exit stops the session with `claude stop <id>`, which keeps the conversation resumable and returns the window to its shell.
 - Liveness, and the proof that no agent still owns the task's local copy, come from `claude agents --json --all` by session id, so a running session reads alive with no viewer attached and a stopped one reads dead whatever its window shows.
 - Every path that types into the window first proves the viewer is showing this worker's own session, and refuses otherwise, because Enter in the agent view starts a new session in the worker's local copy.

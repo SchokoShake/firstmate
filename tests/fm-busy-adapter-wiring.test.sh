@@ -523,6 +523,24 @@ test_claude_hooks_semantic_lifecycle() {
   pass "claude hooks open on UserPromptSubmit and close on Stop, StopFailure, and SessionEnd"
 }
 
+test_claude_compaction_reminder_reaches_only_the_worker() {
+  local rec id=busy-cl-compact out settings cmd gotmp
+  rec=$(make_spawn_case claude-compact claude "$id")
+  read_case_record "$rec"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$id" "$PROJ_DIR")
+  expect_code 0 $? "claude spawn should succeed: $out"
+  settings="$WT_DIR/.claude/settings.local.json"
+  gotmp="$(sed -n 's/^tasktmp=//p' "$HOME_DIR/state/$id.meta")/gotmp"
+  [ "$(jq -r '[.hooks.SessionStart[].matcher] | join(",")' "$settings")" = compact ] \
+    || fail "the reminder must be registered for a compaction only, not for a start or a resume"
+  cmd=$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$settings")
+  out=$(GOTMPDIR="$gotmp" sh -c "$cmd") || fail "the reminder must exit zero"
+  assert_contains "$out" "$HOME_DIR/data/$id/brief.md" "the reminder must name the worker's own brief"
+  out=$(GOTMPDIR='' sh -c "$cmd") || fail "the reminder must exit zero for a session that is not the worker"
+  [ -z "$out" ] || fail "another session in the worktree was told to follow the worker's brief: $out"
+  pass "after a compaction only the worker itself is told to reread its brief"
+}
+
 test_claude_hooks_stale_incarnation_harmless() {
   local rec id=busy-cl-2 out state settings
   rec=$(make_spawn_case claude-stale claude "$id")
@@ -628,6 +646,7 @@ test_kimi_and_grok_install_no_unverified_wiring
 test_opencode_plugin_semantic_lifecycle
 test_opencode_plugin_presence_beat
 test_claude_hooks_semantic_lifecycle
+test_claude_compaction_reminder_reaches_only_the_worker
 test_claude_hooks_stale_incarnation_harmless
 test_claude_hooks_presence_beat
 test_claude_presence_is_optional_and_can_never_fail_a_hook

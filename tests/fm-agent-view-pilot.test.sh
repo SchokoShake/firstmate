@@ -572,7 +572,7 @@ setup_home() {
 # The pilot's session id; the fresh relaunch case replaces it.
 SID=5e6f7a8b
 
-# hooks_answer_only_the_worker: run every claude hook in the worktree's settings
+# hooks_answer_only_the_worker: run every busy-state hook in the worktree's settings
 # as Claude Code runs it. Without the marker, as the agent view's own processes
 # fire them, none may touch the task's busy record or end its turn; with the
 # worker's marker, each one writes the busy record.
@@ -580,8 +580,8 @@ hooks_answer_only_the_worker() {
   local busy="$HOME_DIR/state/$ID.busy-state" turnend="$HOME_DIR/state/$ID.turn-ended" cmd before
   local cmds=()
   while IFS= read -r cmd; do cmds+=("$cmd"); done \
-    < <(jq -r '.hooks[][].hooks[].command' "$WT_DIR/.claude/settings.local.json")
-  [ "${#cmds[@]}" = 4 ] || fail "expected the four claude hooks, found ${#cmds[@]}"
+    < <(jq -r '.hooks | del(.SessionStart) | .[][].hooks[].command' "$WT_DIR/.claude/settings.local.json")
+  [ "${#cmds[@]}" = 4 ] || fail "expected the four busy-state hooks, found ${#cmds[@]}"
   [ -s "$busy" ] || fail "the spawn must arm the task's busy record"
   before=$(cat "$busy")
   for cmd in "${cmds[@]}"; do

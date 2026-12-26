@@ -13,11 +13,11 @@
 #
 # It drives firstmate's own scripts end to end on a private tmux socket and a
 # scratch firstmate home: launch, both halves of the typing guard on the real
-# screens, a steer with delivery confirmation, a pending question answered with
-# a digit through fm-send, the left-arrow detach and its refusal, the /exit and
-# double Ctrl+C detaches, re-attach, interrupt, liveness with and without a
-# viewer, exit, resume by attach with the session's own environment intact, and
-# cleanup. While the session runs it also re-confirms that Claude Code's
+# screens, a steer with delivery confirmation, the reminder after a compaction, a
+# pending question answered with a digit through fm-send, the left-arrow detach
+# and its refusal, the /exit and double Ctrl+C detaches, re-attach, interrupt,
+# liveness with and without a viewer, exit, resume by attach with the session's
+# own environment intact, and cleanup. While the session runs it also re-confirms that Claude Code's
 # background service does not run in the worktree, where teardown's
 # working-directory reaper would kill it.
 # Every session it starts is stopped and removed on any exit, and every claude
@@ -31,7 +31,7 @@
 # refreshes that worktree from the repository's origin, as it does for every
 # pooled worktree, so the run fetches that origin.
 #
-# Cost: five short turns on a small model (FM_AGENT_VIEW_PILOT_LIVE_MODEL,
+# Cost: five short turns and one compaction on a small model (FM_AGENT_VIEW_PILOT_LIVE_MODEL,
 # default haiku), plus the one small summary request the agent view itself
 # makes per turn.
 #
@@ -201,6 +201,11 @@ conversation() {
   claude agents --json --all 2>/dev/null \
     | jq -r --arg id "$SESSION_ID" '.[] | objects | select(.id == $id) | .sessionId // empty' 2>/dev/null
 }
+compaction_reminder() {
+  jq -r 'select(.attachment.hookName? == "SessionStart:compact") | .attachment.content // empty' \
+    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WT" | sed 's/[^A-Za-z0-9]/-/g')/$(conversation).jsonl" 2>/dev/null \
+    | grep -F -- "$HOME_DIR/data/$ID/brief.md" >/dev/null
+}
 steer() {  # <text>
   local out
   rm -f "$HOME_DIR/state/$ID.turn-ended"
@@ -257,6 +262,13 @@ steer "Reply with the single word steered (live-guard steer one)."
 wait_for 180 turn_ended || die "the steered turn never ended; screen:"$'\n'"$(screen)"
 history_has "(live-guard steer one)" || die "the steer is not in the session's conversation; screen:"$'\n'"$(screen)"
 echo "ok - steer: fm-send's verified submit reached the session and a turn ran on it"
+
+# A compaction hands the session the reminder to reread its brief: the hook's
+# own-agent gate reads the GOTMPDIR the session's settings carry.
+out=$(fm_env "$ROOT/bin/fm-send.sh" "$ID" "/compact" 2>&1) || die "the compaction could not be requested: $out"
+wait_for 120 compaction_reminder \
+  || die "Claude Code compacted no conversation, or did not hand the session the reminder to reread its brief; screen:"$'\n'"$(screen)"
+echo "ok - compaction: the compacted session is told to reread its brief"
 
 # 5. A pending question: the worker's own dialog keeps the viewer reading
 #    session, and a single digit through fm-send answers it. The options are
