@@ -47,6 +47,8 @@ The switch removes the agent view from worker windows: otherwise `←` on an emp
 
 Claude Code's own commit and PR signature is switched off by the `attribution` setting, in the `.claude/settings.local.json` `bin/fm-spawn.sh` writes for every crewmate and scout and in this repo's `.claude/settings.json` for secondmates (verified 2026-12-22, Claude Code 2.1.355).
 
+After every compaction Claude Code tells a crewmate or scout to reread its brief and any file a later message told it to follow, with later messages winning over the brief, through a `SessionStart` hook in that same worker file (verified 2026-12-26, Claude Code 2.1.358).
+
 **Agent-view pilot workers (verified 2026-10-30, Claude Code 2.1.314).**
 A home whose `config/agent-view-workers` says `on` launches new claude crewmates and scouts on tmux as Claude Code background sessions; [`docs/tmux-backend.md`](../../../docs/tmux-backend.md#agent-view-pilot) owns their behavior, [`docs/agent-control.md`](../../../docs/agent-control.md#agent-view-pilot-workers) their verbs, and `stuck-crewmate-recovery` their recovery, including a record whose `agent_view_id=` still says `pending`.
 There is no trust dialog to accept: an untrusted workspace makes the spawn refuse, quoting Claude Code's reason.
@@ -59,7 +61,7 @@ The subagent tool presents to the model as `Agent`, and both `Agent` and `Task` 
 `permissions.allow` is a pre-approval list rather than an availability list, so there is no fail-closed positive allowlist.
 
 **Primary-session guard fact (verified 2026-07-04, Claude Code 2.1.201; preserved 2026-07-08, Claude Code 2.1.204; Stop-owned auto-arm revalidated 2026-07-24, Claude Code 2.1.219).**
-This is separate from the per-task crewmate lifecycle hooks above, which live in a task's own `.claude/settings.local.json` and carry that task's busy-state events, its turn-end marker touch, and its presence beat.
+This is separate from the per-task crewmate lifecycle hooks above, which live in a task's own `.claude/settings.local.json` and carry that task's busy-state events, its turn-end marker touch, its presence beat, and its compaction reminder.
 The firstmate PRIMARY's own `.claude/settings.json` registers three Stop hooks: `bin/fm-turnend-guard.sh --claude`, the Stop-owned auto-arm `bin/fm-claude-stop-autoarm.sh` (`asyncRewake: true`, `timeout: 28800`), and the prompt-cache keep-warm `bin/fm-claude-keepwarm.sh` (`asyncRewake: true`, `timeout: 3600`, owned by `docs/configuration.md`), plus the auto-arm again under `StopFailure` with `--turn-failed`, and exiting the guard with status 2 plus stderr reliably forces the model to continue.
 Claude Code's stdin payload to a Stop hook carries a `stop_hook_active` boolean that is `true` when the current stop attempt follows ANY stop-hook-driven continuation, including `asyncRewake` rewakes; the primary guard therefore ignores it in `--claude` mode and uses the cooperative claim/epoch check plus a bounded re-block budget instead, while the codex-mode default still treats it as a one-block loop guard.
 A project-level `.claude/settings.json` only takes effect when Claude Code's project root is that exact directory - it does not walk up from a subdirectory looking for one, so firstmate launches the primary from the repo root.

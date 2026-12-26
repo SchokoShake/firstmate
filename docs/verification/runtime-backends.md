@@ -487,6 +487,22 @@ boot -1 last=2026-10-31T10:46:03+01:00 shutdown.target=3
 
 The journal does not record what ended each boot, so this shows that a stop step cannot be counted on, not which shutdown path skips it.
 
+### Compaction reminder
+
+The reminder a claude worker gets after a compaction (`bin/fm-spawn.sh`) was verified on 2026-12-26 with Claude Code 2.1.358 and tmux 3.4 on Linux.
+It rides Claude Code's `SessionStart` hook with the `compact` source, whose stdout Claude Code adds to the context.
+`tests/fm-busy-adapter-wiring.test.sh` is the portable half.
+The restart-recovery live guard above compacts its revived worker and requires the reminder in the conversation; this is the output of that step:
+
+```text
+# harness claude 2.1.358 (Claude Code)
+# reminder: Your conversation was just compacted, and a summary can drop rules and limits. Before you continue, read your instructions again: <home>/data/<id>/brief.md, and any file a later message told you to follow. Where a later message changed them, the later message wins; if the summary is unclear about one, look it up in the transcript. Then carry on where you were.
+ok - claude 2.1.358 (Claude Code): the compacted worker is told to reread its brief
+```
+
+The agent-view pilot guard checks the same for a background session, which printed `ok - compaction: the compacted session is told to reread its brief`.
+That guard's later left-arrow step fails on Claude Code 2.1.358, with and without the reminder, so nothing after that step is verified on that version.
+
 ## Composer classification matrix
 
 The shared composer classifier (`bin/fm-composer-lib.sh`, `fm_composer_classify_screen`) owns every composer shape fleet-wide; each backend contributes only a capture and a capability descriptor.

@@ -2908,18 +2908,23 @@ if [ "$KIND" != secondmate ]; then
       # The conversation record a revive resumes from (bin/fm-harness-session.sh)
       # is rewritten at both turn edges, as a hook entry of its own so it gets
       # the payload on stdin without taking it from the commands above. Only the
-      # worker's own agent records: it alone carries the GOTMPDIR exported into
-      # this task's pane right before launch, so another session opened in the
-      # same worktree never replaces the conversation a revive would resume. A
-      # pilot worker's conversation is its background session, so it records
-      # none.
+      # worker's own agent records: it alone carries the GOTMPDIR its launch
+      # gave it, so another session opened in the same worktree never replaces
+      # the conversation a revive would resume. A pilot worker's conversation is
+      # its background session, so it records none.
+      own_agent_gate="[ \"\${GOTMPDIR:-}\" = $(shell_quote "$TASK_TMP/gotmp") ] || exit 0; "
       j_record=
       if [ "$AGENT_VIEW" -ne 1 ]; then
-        j_record=$(json_escape "[ \"\${GOTMPDIR:-}\" = $(shell_quote "$TASK_TMP/gotmp") ] || exit 0; $(shell_quote "$FM_ROOT/bin/fm-harness-session.sh") record $(shell_quote "$STATE_REAL") $(shell_quote "$ID") --gen $(shell_quote "$BUSY_GEN") --harness claude >/dev/null 2>&1 || true")
+        j_record=$(json_escape "$own_agent_gate$(shell_quote "$FM_ROOT/bin/fm-harness-session.sh") record $(shell_quote "$STATE_REAL") $(shell_quote "$ID") --gen $(shell_quote "$BUSY_GEN") --harness claude >/dev/null 2>&1 || true")
         j_record=",{\"type\":\"command\",\"command\":\"$j_record\"}"
       fi
+      # Claude Code adds a SessionStart hook's stdout to the context. The
+      # reminder names the brief instead of pasting it, so it stays a few lines
+      # and always leads to the current text. It ranks later messages above the
+      # brief, or a reread would bring back instructions they withdrew.
+      j_compact=$(json_escape "${own_agent_gate}printf '%s\\n' $(shell_quote "Your conversation was just compacted, and a summary can drop rules and limits. Before you continue, read your instructions again: $BRIEF, and any file a later message told you to follow. Where a later message changed them, the later message wins; if the summary is unclear about one, look it up in the transcript. Then carry on where you were.")")
       cat > "$WT/.claude/settings.local.json" <<EOF
-{"attribution":{"commit":"","pr":"","sessionUrl":false},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"$j_submit"}$j_record]}],"Stop":[{"hooks":[{"type":"command","command":"$j_stop"}$j_record]}],"StopFailure":[{"hooks":[{"type":"command","command":"$j_stopfail"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"$j_sessionend"}]}]}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"$j_submit"}$j_record]}],"Stop":[{"hooks":[{"type":"command","command":"$j_stop"}$j_record]}],"StopFailure":[{"hooks":[{"type":"command","command":"$j_stopfail"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"$j_sessionend"}]}],"SessionStart":[{"matcher":"compact","hooks":[{"type":"command","command":"$j_compact"}]}]}}
 EOF
       exclude_path '.claude/settings.local.json'
       ;;
