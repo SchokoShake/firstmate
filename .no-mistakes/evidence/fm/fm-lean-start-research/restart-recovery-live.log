@@ -1,0 +1,13 @@
+# harness claude 2.1.358 (Claude Code)
+# accepted Claude Code's workspace trust prompt for the lab's fresh worktree
+ok - claude 2.1.358 (Claude Code): the worker's own hooks record a resumable conversation 3cdc62eb-e9b0-4e52-b382-f8e475a7d64b in its worktree
+ok - claude 2.1.358 (Claude Code): after the simulated restart session start lists the worker and the bring-back command
+ok - claude 2.1.358 (Claude Code): the revived worker answers from its original conversation 3cdc62eb-e9b0-4e52-b382-f8e475a7d64b
+# reminder: Your conversation was just compacted, and a summary can drop rules and limits. Before you continue, read your instructions again: <home>/data/rrlive302355/brief.md, and any file a later message told you to follow. Where a later message changed them, the later message wins; if the summary is unclear about one, look it up in the transcript. Then carry on where you were.
+ok - claude 2.1.358 (Claude Code): the compacted worker is told to reread its brief
+# all fm-restart-recovery live tests passed
+
+real	0m25.968s
+user	0m2.717s
+sys	0m4.483s
+exit=0

@@ -1,0 +1,17 @@
+# harness claude 2.1.358 (Claude Code)
+ok - launch: claude --bg named the session after its task, and its id was read back, recorded, and listed in the worktree
+# cwd of the service (2.1.358 daemon): <service-cwd>
+# cwd of a service child (claude bg-pty-host): /tmp/cc-daemon-<uid>/<hash>/spare
+# cwd of a service child (claude bg-pty-host): /tmp/cc-daemon-<uid>/<hash>/spare
+ok - service: Claude Code's background service runs outside the worktree, so teardown's reaper cannot reach it
+ok - guard: the viewer's process, its name border, and a clean footer read session, and the gated hooks fire
+ok - steer: fm-send's verified submit reached the session and a turn ran on it
+ok - compaction: the compacted session is told to reread its brief
+# session-list status while the question is pending: waiting
+ok - question: a pending question keeps the viewer reading session, and a digit sent through fm-send answers it
+not ok - claude 2.1.358 (Claude Code): the left arrow did not turn the viewer into the agent view (leader: other)
+
+real	0m44.047s
+user	0m2.071s
+sys	0m3.221s
+exit=1

@@ -1,0 +1,35 @@
+# harness claude 2.1.358 (Claude Code)
+# settings.local.json the scout spawn wrote (paths placeheld):
+{"top_level_keys":["attribution","hooks"],"hook_events":["SessionEnd","SessionStart","Stop","StopFailure","UserPromptSubmit"],"session_start":[{"matcher":"compact","hooks":1}]}
+[
+  {
+    "matcher": "compact",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "[ \"${GOTMPDIR:-}\" = '/tmp/fm-cplive380452/gotmp' ] || exit 0; printf '%s\\n' 'Your conversation was just compacted, and a summary can drop rules and limits. Before you continue, read your instructions again: <home>/data/cplive380452/brief.md, and any file a later message told you to follow. Where a later message changed them, the later message wins; if the summary is unclear about one, look it up in the transcript. Then carry on where you were.'"
+      }
+    ]
+  }
+]
+# accepted Claude Code's workspace trust prompt for the lab's fresh worktree
+# SessionStart attachments at the scout's fresh start: 2
+ok - A1 fresh scout start: no compaction reminder at startup
+# reminder: Your conversation was just compacted, and a summary can drop rules and limits. Before you continue, read your instructions again: <home>/data/cplive380452/brief.md, and any file a later message told you to follow. Where a later message changed them, the later message wins; if the summary is unclear about one, look it up in the transcript. Then carry on where you were.
+# reminder size: 1 line(s), 60 words, 398 bytes (~99 tokens at 4 bytes/token)
+# reminder attachments after one compaction: 1
+ok - A2 fresh scout: after /compact Claude Code hands it the reminder naming its brief
+# intruder SessionStart attachments after its compaction: 4
+SessionStart:startup	<content of the operator's own global SessionStart hook, redacted for privacy; it does not name the worker brief>
+SessionStart:startup	<content of the operator's own global SessionStart hook, redacted for privacy; it does not name the worker brief>
+SessionStart:compact	<content of the operator's own global SessionStart hook, redacted for privacy; it does not name the worker brief>
+SessionStart:compact	<content of the operator's own global SessionStart hook, redacted for privacy; it does not name the worker brief>
+ok - C other session in the worker's worktree: compacted, never told to follow the worker's brief
+# relaunch: relaunched cplive380452 harness=claude from=claude model=haiku effort=default backend=tmux endpoint=firstmate:fm-cplive380452 worktree=<lab>/pool/1/wt
+ok - B relaunched scout (fm-control relaunch): no reminder at its start, reminder after /compact
+# all compaction-reminder live checks passed
+
+real	0m46.338s
+user	0m1.014s
+sys	0m1.326s
+exit=0
